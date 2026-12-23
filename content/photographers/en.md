@@ -21,6 +21,10 @@ If you work in Lightroom Classic, our plug-in publishes photos to the album and 
 
 Logo, colour, a pair of typefaces, a light or dark theme. On the Studio plan albums open on your own domain.
 
+## Your page for new clients
+
+Choose your best shots from the albums and get a public page of your own: city, a few words about you, photos and an enquiry form. Search engines can find it, and guests reach it straight from an album. You open it yourself, once the people in the photos have agreed.
+
 ## Guests become clients
 
 After browsing, a guest can leave an enquiry: name, contact, date. It reaches you by e-mail and waits in your studio. The report shows how many people viewed your albums and how many enquiries became bookings. More in [“How wedding guests become a photographer's clients”](/en/blog/wedding-photographer-leads).

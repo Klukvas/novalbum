@@ -83,6 +83,7 @@ node e2e/photographer.mjs
 
 | Критерий | Как |
 | --- | --- |
+| Профиль фотографа: настройка, публичная страница, заявка | `node e2e/profile.mjs` |
 | Регистрация → QR за 5 минут, тариф, заявка, выбор пары, ZIP | `node e2e/photographer.mjs` |
 | Гость: 10 фото и видео с HEIC, комментарий с ответом, реакция, поиск себя, «все мои фото» | `node e2e/guest.mjs` |
 | 1500 JPEG по 12 МБ, время обработки, удаление альбома | `node scripts/synthetic.mjs --out /tmp/heavy --count 48 --edge 6000 --mb 12`, затем `node scripts/load.mjs --from /tmp/heavy --count 1500 --mbps 300` |

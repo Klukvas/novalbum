@@ -21,6 +21,10 @@ Jeśli pracujesz w Lightroom Classic, nasza wtyczka publikuje zdjęcia w albumie
 
 Logo, kolor, para krojów pisma, jasny lub ciemny motyw. W planie Studio albumy otwierają się pod Twoją domeną.
 
+## Twoja strona dla nowych klientów
+
+Wybierz najlepsze ujęcia z albumów, a w panelu powstanie Twoja publiczna strona: miasto, kilka słów o Tobie, zdjęcia i formularz zapytania. Mogą ją znaleźć wyszukiwarki, a goście przechodzą na nią prosto z albumu. Otwierasz ją samodzielnie, gdy osoby na zdjęciach zgodziły się na publikację.
+
 ## Goście stają się klientami
 
 Po obejrzeniu gość może zostawić zapytanie: imię, kontakt, data. Dostajesz je e-mailem i widzisz w panelu. Raport pokazuje, ile osób oglądało albumy i ile zapytań stało się umowami. Więcej w artykule [„Jak goście weselni stają się klientami fotografa”](/pl/blog/wedding-photographer-leads).

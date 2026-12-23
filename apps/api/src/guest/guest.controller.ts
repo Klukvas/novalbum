@@ -16,6 +16,7 @@ import { Notifier, wants } from '../notify/notifier'
 import { phrases } from '../notify/copy'
 import { albumTitle, AlbumService, mediaPath } from '../studio/album.service'
 import { ModerationService } from '../studio/moderation.service'
+import { ProfileService, studioView } from '../studio/profile.service'
 import { isEu } from '../studio/eu'
 import { isProfane } from './profanity'
 
@@ -32,13 +33,13 @@ export const toItem = (album: Album, p: ItemRow): GalleryItem => ({
 export class GuestController {
   constructor(
     private readonly db: Db, private readonly redis: RedisService, private readonly quota: Quota, private readonly storage: Storage,
-    private readonly albums: AlbumService, private readonly notifier: Notifier, private readonly moderation: ModerationService,
+    private readonly albums: AlbumService, private readonly notifier: Notifier, private readonly moderation: ModerationService, private readonly profiles: ProfileService,
   ) {}
 
   /** Public shell of the album. With a PIN it only reveals the names and the studio. */
   @Get()
   async album(@Param('token') token: string, @Req() req: AppRequest): Promise<AlbumPublic> {
-    const album = await this.db.album.findUnique({ where: { token }, include: { photographer: { include: { brand: true } } } })
+    const album = await this.db.album.findUnique({ where: { token }, include: { photographer: { include: { brand: true, profile: true } } } })
     if (!album || album.deletedAt || expired(album)) throw notFound()
     const signed = verifySigned(req.cookies?.[guestCookie(album)])
     const found = signed ? await this.db.guest.findUnique({ where: { tokenHash: hash(signed) } }) : null
@@ -56,7 +57,7 @@ export class GuestController {
     const c = cover && !pinRequired ? toItem(album, cover) : null
     return {
       token, nameA: album.nameA, nameB: album.nameB, eventDate: album.eventDate.toISOString().slice(0, 10), locale: album.locale as Locale, stage: album.stage, cover: c && { k: c.k, r: c.r, h: c.h },
-      studio: { name: b.studioName, about: b.about, logo: b.logoKey ? `${env.MEDIA_URL}/${b.logoKey}` : null, link: b.linkUrl, accent: b.accent, fontPair: b.fontPair as AlbumPublic['studio']['fontPair'], theme: b.theme as 'light' | 'dark', leadMode: b.leadMode as 'FORM' | 'LINK' | 'OFF', leadUrl: b.leadUrl },
+      studio: { ...studioView(b), profile: album.photographer.profile?.enabled && !album.photographer.deleteAfter ? album.photographer.profile.slug : null },
       guestUploads: album.guestUploads && !q.readOnly, comments: album.comments, download: album.download, downloadScope: album.downloadScope, premoderate: album.premoderate, readOnly: q.readOnly, videoSeconds: album.videoSeconds,
       faces: album.faceSearchMode === 'A' && (env.FACES_EU_ENABLED || !isEu(album.photographer.country)) && !guest?.under16,
       counts: pinRequired ? { photographer: 0, guests: 0 } : { photographer: n('PHOTOGRAPHER'), guests: n('GUEST') }, version: String(album.version), pinRequired,
@@ -244,6 +245,7 @@ export class GuestController {
       else await this.db.comment.updateMany({ where: { id: v.targetId, visibility: 'VISIBLE' }, data: { visibility: 'HIDDEN' } })
       if (count === limits.reportsToHide) await this.db.decision.create({ data: { albumId: a.id, target: v.target, targetId: v.targetId, action: 'HIDE', actor: 'SYSTEM', reason: `${count} reports` } })
       await this.albums.bump(a.id)
+      if (v.target === 'PHOTO') await this.profiles.tidy(a.id)
     }
     const owner = await this.db.photographer.findUniqueOrThrow({ where: { id: a.photographerId } })
     const locale = owner.locale as Locale

@@ -767,3 +767,59 @@ landing.forWeddings	Для весілля	Na wesele	For weddings
 landing.forPhotographers	Для фотографів	Dla fotografów	For photographers
 landing.tryTitle	Спробуйте на своєму альбомі	Wypróbuj na swoim albumie	Try it on your own album
 landing.tryText	Перший альбом безкоштовний, картка не потрібна.	Pierwszy album jest bezpłatny, karta nie jest potrzebna.	The first album is free, no card needed.
+# Public page of the studio
+errors.slug_format	Лише латинські літери, цифри й дефіс, від 3 до 40 символів.	Tylko litery łacińskie, cyfry i łącznik, od 3 do 40 znaków.	Use Latin letters, digits and hyphens, 3 to 40 characters.
+errors.slug_reserved	Цю адресу ми тримаємо для себе. Виберіть іншу.	Ten adres zostawiamy dla siebie. Wybierz inny.	We keep this address for ourselves. Choose another one.
+errors.slug_taken	Така адреса вже зайнята. Додайте місто або прізвище.	Ten adres jest już zajęty. Dodaj miasto lub nazwisko.	This address is taken. Add your city or surname.
+errors.profile_few	Щоб відкрити сторінку, виберіть щонайменше 6 фото.	Aby otworzyć stronę, wybierz co najmniej 6 zdjęć.	Choose at least 6 photos to open the page.
+errors.profile_email	Спершу підтвердьте e-mail: посилання є в листі від нас.	Najpierw potwierdź e-mail: link jest w wiadomości od nas.	Confirm your email first: the link is in our message to you.
+errors.profile_consent	Підтвердьте, що люди на фото погодилися на публікацію.	Potwierdź, że osoby na zdjęciach zgodziły się na publikację.	Confirm that the people in the photos agreed to be shown.
+errors.profile_photos	Частину вибраних фото вже приховано або видалено. Оновіть сторінку й виберіть інші.	Część wybranych zdjęć jest już ukryta lub usunięta. Odśwież stronę i wybierz inne.	Some of the chosen photos are hidden or deleted by now. Refresh the page and choose others.
+guest.studioPage	Інші роботи	Inne prace	More work
+studio.profile	Профіль	Profil	Profile
+studio.leadProfile	зі сторінки профілю	ze strony profilu	from the profile page
+studio.pfText	Одна сторінка з вашими роботами, яку можна знайти в пошуку й надіслати клієнту.	Jedna strona z Twoimi pracami, którą można znaleźć w wyszukiwarce i wysłać klientowi.	One page with your work that people can find in search and you can send to a client.
+studio.pfOpen	Сторінка відкрита	Strona jest otwarta	The page is open
+studio.pfAbout	Адреса й місто	Adres i miasto	Address and city
+studio.pfSlug	Адреса сторінки	Adres strony	Page address
+studio.pfSlugNew	Після збереження старе посилання перестане працювати.	Po zapisaniu stary link przestanie działać.	The old link stops working once you save.
+studio.pfCity	Місто	Miasto	City
+studio.pfCityPlaceholder	Львів	Kraków	Lviv
+studio.pfBrand	Назву, логотип, шрифти, колір, текст про вас і кнопку заявки беремо з розділу «Бренд».	Nazwę, logo, czcionki, kolor, tekst o Tobie i przycisk zapytania bierzemy z sekcji „Marka”.	The name, logo, fonts, colour, words about you and the enquiry button come from “Brand”.
+studio.pfPhotos	Фото	Zdjęcia	Photos
+studio.pfPhotosText	Від {min} до {max} ваших кадрів. Перший стане обкладинкою. Імена пар та альбоми на сторінці не показуються.	Od {min} do {max} Twoich kadrów. Pierwszy będzie okładką. Imion par i albumów na stronie nie widać.	From {min} to {max} of your photos. The first one becomes the cover. Couples’ names and albums are not shown.
+studio.pfPick	Вибрати фото	Wybierz zdjęcia	Choose photos
+studio.pfMore	Змінити вибір	Zmień wybór	Change the choice
+studio.pfCount	{n} з {max}	{n} z {max}	{n} of {max}
+studio.pfCover	Обкладинка	Okładka	Cover
+studio.pfBack	Пересунути назад: {name}	Przesuń wcześniej: {name}	Move back: {name}
+studio.pfForward	Пересунути вперед: {name}	Przesuń dalej: {name}	Move forward: {name}
+studio.pfRemove	Прибрати з профілю: {name}	Usuń z profilu: {name}	Take off the profile: {name}
+studio.pfMoved	Тепер {i} з {n}	Teraz {i} z {n}	Now {i} of {n}
+studio.pfShow	Показ	Widoczność	Visibility
+studio.pfConsent	Люди на цих фото погодилися, щоб я показав їх публічно. За дітей погодились батьки.	Osoby na tych zdjęciach zgodziły się na publiczne pokazanie. Za dzieci zgodzili się rodzice.	The people in these photos agreed to be shown publicly. Parents agreed for their children.
+studio.pfConsented	Згоду людей на фото підтверджено {date}	Zgodę osób na zdjęciach potwierdzono {date}	Consent of the people in the photos confirmed on {date}
+studio.pfOn	Відкрити сторінку для всіх	Otwórz stronę dla wszystkich	Open the page to everyone
+studio.pfOnHint	Її зможуть знайти в Google та Bing. Закрити можна будь-коли.	Będzie ją można znaleźć w Google i Bing. Możesz ją zamknąć w każdej chwili.	People will be able to find it in Google and Bing. You can close it at any time.
+studio.pfNeed	Спочатку виберіть щонайменше {min} фото.	Najpierw wybierz co najmniej {min} zdjęć.	Choose at least {min} photos first.
+studio.pfHidden	Коли фото менше ніж {min}, пошуковики сторінку не показують.	Gdy zdjęć jest mniej niż {min}, wyszukiwarki nie pokazują strony.	With fewer than {min} photos, search engines do not show the page.
+studio.pfUnsaved	Є незбережені зміни	Są niezapisane zmiany	There are unsaved changes
+studio.pfPreview	Попередній перегляд	Podgląd	Preview
+studio.pfSee	Відкрити сторінку	Otwórz stronę	Open the page
+studio.pfPickText	Тут лише ваші фото. Кадрів гостей і альбомів із кодом немає.	Są tu tylko Twoje zdjęcia. Bez kadrów gości i albumów z kodem.	Only your own photos are here. Guests’ photos and albums with a code are left out.
+studio.pfAlbum	Альбом	Album	Album
+studio.pfPin	захищений кодом	chroniony kodem	protected by a code
+studio.pfFull	Уже {max} фото. Приберіть одне, щоб додати інше.	Jest już {max} zdjęć. Usuń jedno, aby dodać inne.	That is {max} photos already. Take one off to add another.
+studio.pfNoPhotos	Спочатку завантажте свої фото в будь-який альбом без коду.	Najpierw prześlij swoje zdjęcia do dowolnego albumu bez kodu.	First upload your photos to any album without a code.
+profile.meta	{name}: фотограф	{name}: fotograf	{name}: photographer
+profile.metaCity	{name}: фотограф, {city}	{name}: fotograf, {city}	{name}: photographer, {city}
+profile.about	{name}. Роботи фотографа й заявка на зйомку.	{name}. Prace fotografa i zapytanie o sesję.	{name}. Photographer’s work and shoot enquiries.
+profile.aboutCity	{name}, {city}. Роботи фотографа й заявка на зйомку.	{name}, {city}. Prace fotografa i zapytanie o sesję.	{name}, {city}. Photographer’s work and shoot enquiries.
+profile.role	Фотограф	Fotograf	Photographer
+profile.roleCity	Фотограф, {city}	Fotograf, {city}	Photographer, {city}
+profile.photos	Роботи	Prace	Work
+profile.alt	{name}, фото {n}	{name}, zdjęcie {n}	{name}, photo {n}
+profile.end	Розкажіть про свою подію	Opowiedz o swoim wydarzeniu	Tell us about your event
+profile.preview	Попередній перегляд. Цю сторінку бачите лише ви.	Podgląd. Tę stronę widzisz tylko Ty.	Preview. Only you can see this page.
+profile.goneTitle	Цієї сторінки немає	Tej strony nie ma	This page does not exist
+profile.goneText	Можливо, адресу написано з помилкою або фотограф закрив сторінку.	Może w adresie jest błąd albo fotograf zamknął stronę.	The address may have a typo, or the photographer has closed the page.

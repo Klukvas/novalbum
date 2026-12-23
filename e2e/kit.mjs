@@ -19,10 +19,12 @@ export const ok = (cond, text) => { if (!cond) throw new Error(`FAILED: ${text}`
 export async function studio({ faces = false, country = 'UA', nameA = 'Леся', nameB = 'Максим' } = {}) {
   const me = client(), email = `e2e-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.com`
   await me('POST', '/auth/register', { email, password: 'e2e-password-1', studio: 'Олена Гай', locale: 'uk', country })
+  // The confirmation link from the local mail box.
+  const confirm = async () => { for (let i = 0; i < 20; i++) { const box = await (await fetch(`http://127.0.0.1:8025/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`)).json(); for (const m of box.messages) { const token = /verify\?token=([\w-]+)/.exec((await (await fetch(`http://127.0.0.1:8025/api/v1/message/${m.ID}`)).json()).Text)?.[1]; if (token) return me('POST', '/auth/verify', { token }) } await new Promise((r) => setTimeout(r, 500)) } throw new Error('no confirmation letter') }
   const { id } = await me('POST', '/studio/albums', { nameA, nameB, eventDate: '2026-06-20', locale: 'uk' })
   if (faces) await me('PUT', `/studio/albums/${id}/faces`, { enabled: true, coupleAgreed: true, guestsNotified: true })
   const settle = async () => { for (let i = 0; i < 120; i++) { const a = await me('GET', `/studio/albums/${id}`); if (!a.counts.processing) return a; await new Promise((r) => setTimeout(r, 1000)) } throw new Error('processing did not finish') }
-  return { me, id, email, base: `/studio/albums/${id}`, settle, add: (name, bytes, mime) => upload(me, `/studio/albums/${id}`, { name, bytes, mime }), album: () => me('GET', `/studio/albums/${id}`) }
+  return { me, id, email, confirm, base: `/studio/albums/${id}`, settle, add: (name, bytes, mime) => upload(me, `/studio/albums/${id}`, { name, bytes, mime }), album: () => me('GET', `/studio/albums/${id}`) }
 }
 /** The same generated person under other light, size and crop. */
 export const person = (i, name = 'found-4') => sharp(join(SOURCES, `${name}.jpg`)).resize(1500 - i * 90).modulate({ brightness: 1 - i * 0.06 }).rotate(i % 2 ? 3 : 0, { background: '#445' }).jpeg({ quality: 90 - i * 5 }).toBuffer()

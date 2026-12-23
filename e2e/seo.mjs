@@ -6,7 +6,10 @@ const get = async (u) => { const r = await fetch(u, { redirect: 'manual' }); ret
 const all = (s, re) => [...s.matchAll(re)].map((m) => m[1])
 const map = (await get(`${WEB}/sitemap.xml`)).text, urls = all(map, /<loc>([^<]+)/g), at = (u) => WEB + new URL(u).pathname
 ok(urls.length >= 24 && !/\/(a|live|studio|s3)\//.test(map), `${urls.length} addresses, none of them private`)
-const pages = await Promise.all(urls.map(async (u) => ({ u, ...(await get(at(u))) }))), titles = new Set(), links = new Set()
+const own = urls.filter((u) => !u.includes('/s/')), studios = urls.filter((u) => u.includes('/s/'))
+for (const u of studios.slice(-20)) { const { status, text } = await get(at(u)); if (status !== 200 || !text.includes('"@type":"ProfessionalService"') || !text.includes(`<link rel="canonical" href="${u}"`) || /<meta name="robots" content="[^"]*noindex/.test(text)) ok(false, `${u} ${status}`) }
+ok(true, `${studios.length} pages of studios`)
+const pages = await Promise.all(own.map(async (u) => ({ u, ...(await get(at(u))) }))), titles = new Set(), links = new Set()
 for (const { u, status, text } of pages) {
   const title = all(text, /<title>([^<]+)/g)[0], description = all(text, /<meta name="description" content="([^"]+)/g)[0], alt = all(text, /<link rel="alternate" hrefLang="[^"]+" href="([^"]+)/g)
   const bad = [status !== 200 && status, titles.has(title) && 'title repeats', text.split('<h1').length !== 2 && 'h1', !text.includes(`<link rel="canonical" href="${u}"`) && 'canonical', alt.length !== 4 && 'languages', !alt.includes(u) && 'no link to itself', !alt.every((x) => urls.includes(x)) && 'a translation is not in the sitemap', /<meta name="robots" content="[^"]*noindex/.test(text) && 'noindex', !/\/(terms|privacy|dpa)$/.test(u) && !(description?.length > 50 && description.length < 175) && `description ${description?.length}`].filter(Boolean)

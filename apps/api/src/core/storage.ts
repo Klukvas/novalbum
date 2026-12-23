@@ -45,6 +45,8 @@ export class Storage {
   }
   /** Server-side copy between the private buckets. */
   async copy(from: Exclude<Bucket, 'media'>, key: string, to: Exclude<Bucket, 'media'>) { await this.s3.send(new CopyObjectCommand({ Bucket: names[to], Key: key, CopySource: `${names[from]}/${encodeURI(key)}` })) }
+  /** Copy inside the public bucket. Type and cache headers travel along. */
+  async copyMedia(from: string, to: string) { await this.media.send(new CopyObjectCommand({ Bucket: names.media, Key: to, CopySource: `${names.media}/${encodeURI(from)}` })) }
   async remove(bucket: Bucket, keys: string[]) {
     for (let i = 0; i < keys.length; i += 1000) {
       const r = await this.of(bucket).send(new DeleteObjectsCommand({ Bucket: names[bucket], Delete: { Quiet: true, Objects: keys.slice(i, i + 1000).map((Key) => ({ Key })) } }))
@@ -119,6 +121,7 @@ export class Storage {
 const isMissing = (e: unknown) => { const x = e as { name?: string; $metadata?: { httpStatusCode?: number } }; return x?.$metadata?.httpStatusCode === 404 || x?.name === 'NoSuchKey' || x?.name === 'NoSuchUpload' || x?.name === 'NotFound' }
 
 export const originalKey = (albumId: string, photoId: string) => `a/${albumId}/o/${photoId}`
+export const mediaPath = (album: { mediaKey: string }, photo: { secret: string }) => `${album.mediaKey}/${photo.secret}`
 export const albumPrefix = (albumId: string) => `a/${albumId}/`
 
 /** Removes cached previews from the CDN edge after deletion. No-op without Cloudflare credentials. */

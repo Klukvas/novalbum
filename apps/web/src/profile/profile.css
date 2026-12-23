@@ -1,0 +1,15 @@
+/* The studio's public page. The first photo opens it like a cover of an album, the rest stand in even rows. */
+.tile{position:static;background-size:cover;background-color:var(--raised)}.tile img{width:100%;height:100%;object-fit:cover;transition:transform 700ms var(--spring)}
+.hero-photo .tile{width:100%;height:100%}.pf-hero .hero-names>.mute{margin-bottom:-4px}
+.pf-hero .names{line-height:1.02;overflow-wrap:break-word}
+.pf-rows{--row:128px;display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px;padding-top:6px}.pf-rows .tile{flex:var(--r) 1 calc(var(--r)*var(--row));aspect-ratio:var(--r);min-width:0}
+/* Takes what is left of the last row, so its photos keep the height of the others. */
+.pf-rows::after{content:'';flex:99 1 0}
+.pf-end{padding-block:clamp(56px,10vh,96px) 0;display:grid;gap:24px;justify-items:start}.pf-foot{padding-block:48px 24px}
+.pf-note{background:var(--raised);padding-block:12px;font:var(--text-s)}
+@media (min-width:640px){.pf-rows{--row:200px;gap:8px;padding-top:8px}}
+@media (min-width:1100px){.pf-rows{--row:280px;gap:10px;padding-top:32px}.pf-hero{align-items:center}.pf-hero .hero-names{padding-bottom:0}}
+
+.lb.bare .lb-in{grid-template:minmax(0,1fr) auto/minmax(0,1fr)}.lb.bare .side{display:block;height:auto;border:0;text-align:center;padding:16px var(--margin) calc(16px + env(safe-area-inset-bottom))}
+.lb.bare .slide{align-items:center;justify-items:center}.lb.bare .slide .frame{width:min(100cqw,calc(100cqh*var(--ar)))!important}.lb.bare .lb-arrow{display:grid;position:absolute;top:auto;bottom:8px;z-index:3;background:var(--bg)}.lb.bare .lb-arrow.p{left:8px}.lb.bare .lb-arrow.n{right:8px}
+@media (min-width:900px){.lb.bare .slide .frame{width:min(100cqw - 160px,calc(100cqh*var(--ar)))!important}.lb.bare .stage{margin-top:16px}.lb.bare .lb-arrow{top:50%;bottom:auto}.lb.bare .lb-arrow.p{left:16px}.lb.bare .lb-arrow.n{right:16px}}

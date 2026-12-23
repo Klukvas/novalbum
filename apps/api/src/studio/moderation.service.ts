@@ -5,12 +5,13 @@ import type { moderateInput } from '@app/shared'
 import { Db } from '../core/db'
 import { Queues } from '../core/queues'
 import { AlbumService } from './album.service'
+import { ProfileService } from './profile.service'
 
 type Input = z.infer<typeof moderateInput>
 
 @Injectable()
 export class ModerationService {
-  constructor(private readonly db: Db, private readonly albums: AlbumService, private readonly queues: Queues) {}
+  constructor(private readonly db: Db, private readonly albums: AlbumService, private readonly queues: Queues, private readonly profiles: ProfileService) {}
 
   /** Deleting something that was reported quarantines it for 30 days; anything else is removed at once. */
   async apply(album: Album, v: Input, actor: 'PHOTOGRAPHER' | 'COUPLE' | 'SYSTEM') {
@@ -33,6 +34,7 @@ export class ModerationService {
         await this.queues.images('rerender', restore.filter((p) => p.kind === 'PHOTO').map((p) => p.id))
         for (const p of restore) if (p.kind === 'VIDEO') await this.queues.video(p.id)
       }
+      if (action !== 'APPROVE') await this.profiles.tidy(album.id)
     } else {
       const comments = await this.db.comment.findMany({ where: { id: { in: v.ids }, photo: { albumId: album.id } }, select: { id: true } })
       affected = comments.map((c) => c.id)

@@ -5,14 +5,15 @@ import { Db, Tx } from '../core/db'
 import { env } from '../core/env'
 import { Queues } from '../core/queues'
 import { Quota } from '../core/quota'
-import { originalKey, purgeCdn, Storage } from '../core/storage'
+import { mediaPath, originalKey, purgeCdn, Storage } from '../core/storage'
+import { ProfileService } from './profile.service'
 
-export const mediaPath = (album: { mediaKey: string }, photo: { secret: string }) => `${album.mediaKey}/${photo.secret}`
+export { mediaPath }
 export const albumTitle = (a: { nameA: string; nameB: string | null }, locale = 'uk') => (a.nameB ? `${a.nameA} ${{ uk: 'і', pl: 'i', en: '&' }[locale] ?? '&'} ${a.nameB}` : a.nameA)
 
 @Injectable()
 export class AlbumService {
-  constructor(private readonly db: Db, private readonly storage: Storage, private readonly quota: Quota, private readonly queues: Queues) {}
+  constructor(private readonly db: Db, private readonly storage: Storage, private readonly quota: Quota, private readonly queues: Queues, private readonly profiles: ProfileService) {}
 
   /** Printed codes live for years, a studio domain may lapse with the plan. So a QR always holds the main address. */
   qrLink(album: Album) { return `${env.APP_URL}/a/${album.token}` }
@@ -32,6 +33,7 @@ export class AlbumService {
       await tx.album.updateMany({ where: { id: album.id, coverId: { in: photos.map((p) => p.id) } }, data: { coverId: null } })
       await tx.album.update({ where: { id: album.id }, data: { version: { increment: 1 } } })
     }, { timeout: 60_000 })
+    await this.profiles.tidy(album.id)
     await this.dropArchives(album.id, photos.map((p) => p.id))
     const items = photos.map((p) => ({ key: originalKey(album.id, p.id), media: mediaPath(album, p) + '/', uploadId: p.uploadId, crops: `a/${album.id}/f/${p.id}/` }))
     await this.queues.cleanup('photos', { items }, `photos-${hash(items.map((i) => i.key).join()).slice(0, 24)}`)
@@ -63,6 +65,7 @@ export class AlbumService {
 
   async markDeleted(album: Album) {
     await this.db.album.update({ where: { id: album.id }, data: { deletedAt: new Date() } })
+    await this.profiles.tidy(album.id)
     await this.queues.cleanup('album', { albumId: album.id }, `album-${album.id}`)
   }
 }

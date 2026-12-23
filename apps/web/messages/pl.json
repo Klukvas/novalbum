@@ -113,7 +113,14 @@
   "wish_broken": "Nagranie się nie udało. Spróbuj ponownie.",
   "mic_blocked": "Przeglądarka blokuje mikrofon. Zezwól na niego w ustawieniach strony lub dodaj gotowe nagranie.",
   "too_large": "Plik jest za duży. Nagraj krócej.",
-  "key_limit": "Możesz mieć do 10 kluczy. Odłącz ten, którego nie używasz."
+  "key_limit": "Możesz mieć do 10 kluczy. Odłącz ten, którego nie używasz.",
+  "slug_format": "Tylko litery łacińskie, cyfry i łącznik, od 3 do 40 znaków.",
+  "slug_reserved": "Ten adres zostawiamy dla siebie. Wybierz inny.",
+  "slug_taken": "Ten adres jest już zajęty. Dodaj miasto lub nazwisko.",
+  "profile_few": "Aby otworzyć stronę, wybierz co najmniej 6 zdjęć.",
+  "profile_email": "Najpierw potwierdź e-mail: link jest w wiadomości od nas.",
+  "profile_consent": "Potwierdź, że osoby na zdjęciach zgodziły się na publikację.",
+  "profile_photos": "Część wybranych zdjęć jest już ukryta lub usunięta. Odśwież stronę i wybierz inne."
  },
  "guest": {
   "tabPhotographer": "Fotograf",
@@ -309,7 +316,8 @@
   "pickNone": "To już maksimum dla jednego gościa. Aby dodać nowe, usuń część swoich zdjęć.",
   "pickCut": "Dodajemy pierwsze {n}. Więcej dla jednego gościa nie można",
   "joinName": "Twoje imię",
-  "joinNameHint": "Żeby było widać, kto ma dostęp. Można pominąć."
+  "joinNameHint": "Żeby było widać, kto ma dostęp. Można pominąć.",
+  "studioPage": "Inne prace"
  },
  "auth": {
   "signIn": "Zaloguj się",
@@ -690,7 +698,42 @@
   "lrUnused": "jeszcze nieużywany",
   "lrDrop": "Odłącz",
   "lrDropAsk": "Odłączyć? Wtyczka przestanie publikować",
-  "lrFromSelection": "Otwórz ten wybór w Lightroomie"
+  "lrFromSelection": "Otwórz ten wybór w Lightroomie",
+  "profile": "Profil",
+  "leadProfile": "ze strony profilu",
+  "pfText": "Jedna strona z Twoimi pracami, którą można znaleźć w wyszukiwarce i wysłać klientowi.",
+  "pfOpen": "Strona jest otwarta",
+  "pfAbout": "Adres i miasto",
+  "pfSlug": "Adres strony",
+  "pfSlugNew": "Po zapisaniu stary link przestanie działać.",
+  "pfCity": "Miasto",
+  "pfCityPlaceholder": "Kraków",
+  "pfBrand": "Nazwę, logo, czcionki, kolor, tekst o Tobie i przycisk zapytania bierzemy z sekcji „Marka”.",
+  "pfPhotos": "Zdjęcia",
+  "pfPhotosText": "Od {min} do {max} Twoich kadrów. Pierwszy będzie okładką. Imion par i albumów na stronie nie widać.",
+  "pfPick": "Wybierz zdjęcia",
+  "pfMore": "Zmień wybór",
+  "pfCount": "{n} z {max}",
+  "pfCover": "Okładka",
+  "pfBack": "Przesuń wcześniej: {name}",
+  "pfForward": "Przesuń dalej: {name}",
+  "pfRemove": "Usuń z profilu: {name}",
+  "pfMoved": "Teraz {i} z {n}",
+  "pfShow": "Widoczność",
+  "pfConsent": "Osoby na tych zdjęciach zgodziły się na publiczne pokazanie. Za dzieci zgodzili się rodzice.",
+  "pfConsented": "Zgodę osób na zdjęciach potwierdzono {date}",
+  "pfOn": "Otwórz stronę dla wszystkich",
+  "pfOnHint": "Będzie ją można znaleźć w Google i Bing. Możesz ją zamknąć w każdej chwili.",
+  "pfNeed": "Najpierw wybierz co najmniej {min} zdjęć.",
+  "pfHidden": "Gdy zdjęć jest mniej niż {min}, wyszukiwarki nie pokazują strony.",
+  "pfUnsaved": "Są niezapisane zmiany",
+  "pfPreview": "Podgląd",
+  "pfSee": "Otwórz stronę",
+  "pfPickText": "Są tu tylko Twoje zdjęcia. Bez kadrów gości i albumów z kodem.",
+  "pfAlbum": "Album",
+  "pfPin": "chroniony kodem",
+  "pfFull": "Jest już {max} zdjęć. Usuń jedno, aby dodać inne.",
+  "pfNoPhotos": "Najpierw prześlij swoje zdjęcia do dowolnego albumu bez kodu."
  },
  "live": {
   "photographer": "Fotograf",
@@ -778,5 +821,19 @@
   "forPhotographers": "Dla fotografów",
   "tryTitle": "Wypróbuj na swoim albumie",
   "tryText": "Pierwszy album jest bezpłatny, karta nie jest potrzebna."
+ },
+ "profile": {
+  "meta": "{name}: fotograf",
+  "metaCity": "{name}: fotograf, {city}",
+  "about": "{name}. Prace fotografa i zapytanie o sesję.",
+  "aboutCity": "{name}, {city}. Prace fotografa i zapytanie o sesję.",
+  "role": "Fotograf",
+  "roleCity": "Fotograf, {city}",
+  "photos": "Prace",
+  "alt": "{name}, zdjęcie {n}",
+  "end": "Opowiedz o swoim wydarzeniu",
+  "preview": "Podgląd. Tę stronę widzisz tylko Ty.",
+  "goneTitle": "Tej strony nie ma",
+  "goneText": "Może w adresie jest błąd albo fotograf zamknął stronę."
  }
 }

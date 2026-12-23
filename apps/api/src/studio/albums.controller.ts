@@ -19,6 +19,7 @@ import { phrases } from '../notify/copy'
 import { FacesService } from '../faces/faces.service'
 import { albumTitle, AlbumService, mediaPath } from './album.service'
 import { isEu } from './eu'
+import { ProfileService } from './profile.service'
 import { qrCard } from './qr-card'
 
 const VISIBLE = { status: 'READY', visibility: 'VISIBLE', faceHidden: false } as const
@@ -26,7 +27,7 @@ const VISIBLE = { status: 'READY', visibility: 'VISIBLE', faceHidden: false } as
 @Controller('api/studio/albums')
 @UseGuards(StudioGuard)
 export class AlbumsController {
-  constructor(private readonly db: Db, private readonly albums: AlbumService, private readonly quota: Quota, private readonly queues: Queues, private readonly notifier: Notifier, private readonly faces: FacesService, private readonly storage: Storage) {}
+  constructor(private readonly db: Db, private readonly albums: AlbumService, private readonly quota: Quota, private readonly queues: Queues, private readonly notifier: Notifier, private readonly faces: FacesService, private readonly storage: Storage, private readonly profiles: ProfileService) {}
 
   @Get()
   async list(@Me() me: Photographer) {
@@ -121,6 +122,7 @@ export class AlbumsController {
   async pin(@AlbumParam() a: Album, @Body() body: unknown) {
     const { pin } = parse(pinInput, body)
     await this.db.album.update({ where: { id: a.id }, data: { pinHash: pin ? await argon2.hash(pin) : null } })
+    if (pin) await this.profiles.tidy(a.id)
   }
   @Put(':albumId/faces')
   async facesMode(@Me() me: Photographer, @AlbumParam() a: Album, @Body() body: unknown) {
