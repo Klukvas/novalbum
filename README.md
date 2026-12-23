@@ -4,6 +4,13 @@
 
 Состояние: **продукт собран и проверен локально, не развёрнут**. Решения и отклонения: [docs/PLAN.md](docs/PLAN.md). Замеры: [docs/QA.md](docs/QA.md). Дизайн: [design/system/DESIGN.md](design/system/DESIGN.md).
 
+| Документ | Для кого |
+| --- | --- |
+| [Довідка для фотографа](docs/help/photographer.md), [для гостей і пари](docs/help/guest.md) | пользователи |
+| [Фичи и предложения](docs/FEATURES.md) | владелец |
+| [Архитектура](docs/ARCHITECTURE.md), [API](docs/API.md), [переменные](docs/ENV.md) | разработчик |
+| [Эксплуатация и аварии](docs/RUNBOOK.md) | тот, кто следит за сервером |
+
 ## Запуск на своей машине
 
 Нужны Docker, Node 22.12+, pnpm 10, Python 3.12, а также ffmpeg, exiftool и libheif с `heif-convert`.

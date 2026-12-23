@@ -9,7 +9,7 @@ Album service for event photographers: one QR, guests open the album in the brow
 - `services/faces` Python, ONNX Runtime, YuNet + SFace. Stateless.
 - `packages/shared` types, zod schemas, colour and layout maths. `config` brand and plans.
 - `infra` compose, Docker, Caddy, backups. `scripts` data generator, demo, load tests, deploy. `e2e` browser paths.
-- `docs/PLAN.md` decisions with reasons, `docs/QA.md` measurements, `design/system/DESIGN.md` the source of truth for UI, `legal` drafts.
+- `docs/PLAN.md` decisions with reasons, `docs/QA.md` measurements, `docs/ARCHITECTURE.md`, `docs/API.md`, `docs/ENV.md`, `docs/RUNBOOK.md` how it works and runs, `docs/FEATURES.md` ideas, `docs/help` user guides (their quotes must match dictionary.tsv), `design/system/DESIGN.md` the source of truth for UI, `legal` drafts.
 
 ## Rules
 

@@ -1,0 +1,208 @@
+# Эксплуатация
+
+> **Ничего не развёрнуто.** Первый деплой, аккаунты, ключи, домен и DNS решает владелец. Всё ниже составлено по коду; на настоящем сервере не выполнялось. Локальная репетиция описана в [QA.md](QA.md).
+
+Связанное: [README](../README.md) (раздел «Прод» и «Что нужно от владельца»), [ENV.md](ENV.md), [ARCHITECTURE.md](ARCHITECTURE.md).
+
+Сервисы compose: `caddy`, `web`, `api`, `worker`, `faces`, `postgres`, `backup`, `redis`, `migrate` (профиль `tools`).
+
+## Как подключиться к командам
+
+В корне репозитория на сервере, в отдельной bash (без `infra/.env.prod` скрипт завершит оболочку):
+
+```bash
+source scripts/_prod.sh        # функции dc и val
+export TAG=$(cat infra/.current)
+dc ps
+dc logs --since 30m api worker
+```
+
+`TAG` обязателен перед любой командой, которая может пересоздать контейнеры: иначе compose возьмёт `latest`.
+
+SQL: `dc exec postgres psql -U app -d app` (подставьте свои `POSTGRES_USER`, `POSTGRES_DB`).
+
+Метрики:
+
+```bash
+dc exec -T api sh -c 'curl -s -H "Authorization: Bearer $METRICS_TOKEN" http://127.0.0.1:4000/api/metrics' | grep '^queue_'
+```
+
+## Первая настройка сервера
+
+1. Получить согласие владельца на деплой и аккаунты.
+2. Сервер с Docker и Compose, `git`, `curl`, bash. Клонировать репозиторий.
+3. `cp .env.example infra/.env.prod`, заполнить по [ENV.md](ENV.md). Обязательно `NODE_ENV=production`, `BILLING_DRIVER=creem`, `MAIL_DRIVER=resend`.
+4. DNS: A-записи сайта на сервер, домен медиа привязать к бакету R2.
+5. Бакеты оригиналов, архива, медиа и бэкапов. Если ключ не имеет прав на настройку бакета, вручную задать: CORS originals (`PUT`, `GET`, `HEAD`, любые origin и заголовки, expose `ETag`), CORS media (`GET`, `HEAD`), lifecycle «прерывать незавершённый multipart через 3 дня».
+6. `DEPLOY_CONFIRMED=yes`, затем `scripts/deploy.sh`.
+7. `scripts/smoke.sh https://<домен>`, `scripts/restore-check.sh`, настроить uptime на `/api/health`.
+
+## Деплой
+
+`git pull`, затем `scripts/deploy.sh`. Порядок: сборка, копия БД (если уже есть `infra/.current`), миграции и seed (`migrate`), запуск с ожиданием health, smoke.
+
+Автоматический откат срабатывает, если контейнер не стал healthy или не прошёл smoke. Если не удались сборка или миграция, работает прежняя версия и откат не нужен.
+
+## Откат
+
+```bash
+scripts/rollback.sh          # тег из infra/.previous
+scripts/rollback.sh <tag>
+```
+
+Перезапускает `web`, `api`, `worker`, `faces`. База не откатывается.
+
+## Восстановление
+
+| Задача | Действие |
+| --- | --- |
+| Проверить копию (раз в месяц) | `scripts/restore-check.sh` |
+| Состояние на момент времени во временный контейнер | `scripts/restore-check.sh "2026-06-21 03:00:00+00"` |
+| Сервер потерян | та же `infra/.env.prod` и команда восстановления из [README](../README.md#бэкапы-postgres), затем `scripts/deploy.sh` |
+| Список копий | `dc exec -T -u postgres backup pgbackrest --stanza=main info` |
+| Сделать полную копию сейчас | `dc exec -T backup backup.sh once` |
+
+`restore-check.sh` удаляет временный контейнер при выходе: он проверяет копию, а не отдаёт данные. Оригиналы фото в бэкап БД не входят. Redis после потери не восстанавливают: задача `stuck` заново ставит обработку из БД; письма и архивы, ждавшие в очереди, пропадут.
+
+## Смена ключей
+
+После правки `infra/.env.prod` примените: `scripts/rollback.sh "$(cat infra/.current)"` (пересоздаёт `web`, `api`, `worker`, `faces` на той же версии).
+
+| Ключ | Порядок и последствия |
+| --- | --- |
+| `APP_SECRET` | все фотографы разлогинятся, PIN спросят снова, гости и пары теряют права. Из-за ошибки (см. ниже) гость со старой cookie получает `guest_required`, пока не очистит cookie. Менять только при утечке |
+| `FACES_TOKEN`, `METRICS_TOKEN` | просто применить |
+| `POSTGRES_PASSWORD` | сначала `ALTER ROLE ... PASSWORD` в psql, затем `POSTGRES_PASSWORD` и `DATABASE_URL`, применить; для `postgres` и `backup`: `dc up -d postgres backup` |
+| `S3_*`, `MEDIA_S3_*` | выпустить новый ключ, применить, отозвать старый. Выданные presigned-ссылки перестанут работать |
+| `BACKUP_PASSPHRASE` | на месте не меняется: нужен новый пустой бакет (или путь) и новая полная копия; старые копии читаются только старой фразой |
+| `BACKUP_S3_*` | `dc up -d postgres backup`, затем проверить `info` |
+| `RESEND_API_KEY`, `CREEM_API_KEY`, `CLOUDFLARE_API_TOKEN` | новый, применить, отозвать старый |
+| `CREEM_WEBHOOK_SECRET` | сменить в Creem и сразу в env; отклонённые события Creem нужно переотправить |
+
+Замечание про `APP_SECRET`: `GET /api/g/:token` не проверяет подпись cookie и считает гостя начавшим сессию, а остальные эндпоинты его отклоняют.
+
+## Симптом → проверка → действие
+
+### Фото остаются в обработке
+
+| Проверка | Действие |
+| --- | --- |
+| `dc ps`: `worker` healthy? | `dc up -d worker`; логи `dc logs worker` |
+| `queue_oldest_seconds`, `queue_jobs{state="failed"}` | см. «Повтор упавших задач» |
+| `select status, kind, count(*) from "Photo" group by 1,2;` | видео идут по одному с низким приоритетом, это нормально |
+| `faces` недоступен | фото всё равно становятся `READY`; не работают только поиск и индексация |
+
+`stuck` повторяет упавшие задачи `images`, `video` и `cleanup` раз в 6 часов, пока задаче меньше недели. Если ждать нельзя, повторите вручную.
+
+### Повтор упавших задач
+
+Готового скрипта нет. Команда ниже использует `Queue.retryJobs` из bullmq; **на живой очереди не запускалась**. Имя очереди: `images`, `video`, `exports`, `mail`, `cleanup`, `cron`.
+
+```bash
+dc exec -T worker node -e "const {Queue}=require('bullmq'),R=require('ioredis');const c=new R(process.env.REDIS_URL,{maxRetriesPerRequest:null});const q=new Queue('images',{connection:c});q.retryJobs({state:'failed'}).then(()=>q.close()).then(()=>c.quit())"
+```
+
+Фото в `FAILED` это не оживит: пользователь загружает файл заново.
+
+### Очередь растёт
+
+| Проверка | Действие |
+| --- | --- |
+| `queue_jobs` по очередям | `mail`, `cleanup`: читать ошибки в `dc logs worker` |
+| `docker stats` | поднять `IMAGE_CONCURRENCY` до числа ядер; после большой свадьбы очередь уходит сама |
+| `dc exec redis redis-cli info memory` | лимит 512 МБ, политика `noeviction`: при переполнении новые задачи не принимаются |
+
+### Загрузки падают с CORS или 403
+
+| Признак | Действие |
+| --- | --- |
+| CORS на PUT в хранилище | настроить CORS бакета (п. 5 первой настройки). В логах API: `bucket setup skipped` |
+| 403 от хранилища | ссылка старше часа, неверный ключ, часы сервера, `S3_PUBLIC_ENDPOINT` не тот |
+| Браузер блокирует по CSP | `S3_PUBLIC_ENDPOINT` и `S3_PATH_STYLE` в env web |
+| 403 `bad_origin` от API | `APP_URL` не совпадает с адресом в браузере |
+| 403 `uploads_off`, `robot`; 402 `read_only`; `rejected` | настройки альбома, ключи Turnstile, подписка, квота |
+
+### Не приходят письма
+
+| Проверка | Действие |
+| --- | --- |
+| `val MAIL_DRIVER` равен `resend`? | `smtp` допустим только с настоящим сервером в `SMTP_URL` |
+| `dc logs worker`, задачи `mail` | `resend 4xx`: ключ, домен, `MAIL_FROM`; 8 попыток примерно за 6 минут, затем повторить задачи очереди `mail` |
+| Записи SPF, DKIM, DMARC, журнал Resend | исправить DNS |
+| Настройки писем аккаунта, отписка гостя | это штатно |
+
+### Отклоняются вебхуки
+
+| Признак (`dc logs api`, `select "receivedAt",type,outcome from "BillingEvent" order by 1 desc limit 20;`) | Действие |
+| --- | --- |
+| 401 `bad_signature` | `CREEM_WEBHOOK_SECRET` |
+| 500, `not mapped to a plan` | `CREEM_PRODUCTS` |
+| 500, `unknown subscription state` | новый статус Creem, нужна правка `billing/creem.ts` |
+| тип `... (wrong mode)`, `ignored` | `CREEM_LIVE` не соответствует режиму. После исправления удалить строку события из `BillingEvent`, иначе повтор станет `duplicate` |
+| `conflict` | две подписки у аккаунта: решить вручную в Creem |
+| `needs a manual decision` | refund или dispute: решает владелец |
+
+Сверка в 04:15 подхватывает изменения только у уже привязанных подписок.
+
+### Кончился диск
+
+| Проверка | Действие |
+| --- | --- |
+| `df -h`, `docker system df` | старые образы деплоев никто не чистит: удалить `qr-album-*`, кроме тегов из `infra/.current` и `infra/.previous` |
+| `dc logs postgres`: ошибки `archive-push` | бакет бэкапов недоступен, WAL копится на диске. Починить доступ, проверить `dc exec -T -u postgres backup pgbackrest --stanza=main check`. Файлы из `pg_wal` руками не удалять |
+| `/tmp` воркера во время видео | подождать или снизить `VIDEO_CONCURRENCY` |
+
+Логи контейнеров ограничены (5 файлов по 20 МБ).
+
+### Не работает база
+
+| Проверка | Действие |
+| --- | --- |
+| `/api/health` отвечает 500 | `dc ps`, `dc logs postgres`, диск, память |
+| контейнер остановлен | `dc up -d postgres` |
+| данные повреждены | остановить `api`, `worker`, `backup`, сохранить том, восстановить по README |
+
+### Не выдаётся сертификат домену студии
+
+| Проверка | Действие |
+| --- | --- |
+| DNS домена: CNAME на `APP_HOST` | исправить у студии |
+| тариф с `customDomain` (Studio), домен сохранён в бренде | кабинет студии |
+| `dc exec -T api curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:4000/api/internal/domain?domain=<домен>"` | 200 нужен; 404: домен не в `Brand` или тариф не тот. Внимание: такой запрос ставит `domainReadyAt`, после него ссылки используют этот домен |
+| `dc logs caddy`; порты 80 и 443 открыты | ошибки ACME и лимиты центра сертификации |
+
+### Пришло уведомление о незаконном контенте
+
+Админки нет. Обращение лежит в `LegalNotice` и приходит на `NEXT_PUBLIC_BRAND_ABUSE_EMAIL`; заявителю уходит только подтверждение с номером, решение пишут ему вручную. Что сообщать властям и в какой срок, решает владелец с юристом; материалы, похожие на CSAM, не копировать и не пересылать.
+
+1. Найти фото: по ссылке из обращения взять токен альбома; `select p.id,p.secret,a."mediaKey",a.id from "Photo" p join "Album" a on a.id=p."albumId" where a.token='<token>';`
+2. Скрыть и сохранить доказательство:
+
+```sql
+update "Photo" set visibility='QUARANTINED', "quarantinedAt"=null, "guestId"=null where id='<id>';
+update "Album" set version=version+1 where id='<albumId>';
+update "Export" set "expiresAt"=now() where "albumId"='<albumId>';
+```
+
+`quarantinedAt=null` отключает автоудаление через 30 дней; `guestId=null` не даёт автору удалить фото.
+
+3. SQL не удаляет превью: в панели хранилища удалить всё под `<mediaKey>/<secret>/` в бакете media и очистить кэш Cloudflare для этих адресов. ZIP удалит задача `exports` в течение часа.
+4. Предупредить фотографа: он может вернуть фото из карантина или удалить весь альбом. Пара вернуть не может.
+
+### Человек просит стереть данные о лице
+
+Точечного удаления по человеку в продукте нет.
+
+| Способ | Что даёт | Чего не даёт |
+| --- | --- | --- |
+| Гость: «Не обрабатывать моё лицо» | скрывает фото с ним и новые | эмбеддинги остаются, добавляется запись в `FaceStop` |
+| Удалить фото с этим человеком | удаляет вырезки и эмбеддинги этих фото | сами фото |
+| Фотограф выключает поиск по лицу | стирает все вырезки, эмбеддинги, стоп-лист, результаты альбома | поиск для всех; скрытые фото остаются скрытыми |
+
+Если человек просит именно стереть, а не скрыть, надёжный путь: выключить поиск по альбому. Проверка:
+
+```sql
+select (select count(*) from "Face" where "albumId"='<id>') faces, (select count(*) from "FaceStop" where "albumId"='<id>') stops;
+```
+
+и убедиться в панели хранилища, что под `a/<albumId>/f/` пусто. В бэкапах данные остаются до окончания хранения (30 дней): сказать это заявителю. После восстановления из копии повторить удаление. E-mail подписки: `delete from "Subscriber" where email='<email>';`.

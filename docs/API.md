@@ -1,0 +1,175 @@
+# HTTP API
+
+Составлено по декораторам в `apps/api/src`. Всего 89 эндпоинтов. Схемы тел: `packages/shared/src/contracts.ts`. Контекст: [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Общее
+
+| Guard | Кто | Его ошибки |
+| --- | --- | --- |
+| нет | кто угодно | |
+| Studio | фотограф с cookie `sid`; альбом из `:albumId` должен быть его | 401 `signed_out`, 404 `not_found` |
+| Album | любой с токеном альбома, PIN пройден (пара без PIN) | 404 `not_found`, 401 `pin_required` |
+| Guest | Album + гостевая сессия | ещё 401 `guest_required` |
+| Couple | Guest с ролью `COUPLE` | ещё 403 `couple_only` |
+
+Везде возможны: 400 `invalid_input` (с `fields`) или `bad_request`, 403 `bad_origin` (не GET), 413 `too_large`, 500 `server_error`. Превышение лимита: 429 `rate_limited` с `retryAfter` и заголовком `Retry-After`. Ошибки guard в таблицах не повторяются. «-» в колонке тела: тела нет.
+
+## health (`health.controller.ts`)
+
+| Метод и путь | Guard | Тело | Ошибки, лимит |
+| --- | --- | --- | --- |
+| GET `/api/health/live` | нет | - | |
+| GET `/api/health` | нет | - | 500, если нет БД или Redis |
+| GET `/api/metrics` | в проде `Authorization: Bearer METRICS_TOKEN` | - | 404 без токена; Prometheus |
+
+## auth (`studio/auth.controller.ts`)
+
+| Метод и путь | Guard | Тело | Ошибки, лимит |
+| --- | --- | --- | --- |
+| POST `/api/auth/register` | нет | `registerInput` | 409 `email_taken`; 10/час на IP |
+| POST `/api/auth/login` | нет | `loginInput` | 401 `wrong_credentials`; 30/15 мин на IP, 10/15 мин на e-mail |
+| POST `/api/auth/logout` | нет | - | |
+| POST `/api/auth/forgot` | нет | `forgotInput` | всегда успех; 5/час на IP и на e-mail |
+| POST `/api/auth/reset` | нет | `resetInput` | 400 `link_expired` |
+| POST `/api/auth/verify` | нет | `tokenInput` | 400 `link_expired` |
+| POST `/api/auth/verify/resend` | Studio | - | 3/час |
+| GET `/api/auth/me` | Studio | - | |
+| PUT `/api/auth/me` | Studio | `accountInput` | |
+| DELETE `/api/auth/me` | Studio | `deleteAccountInput` | 401 `wrong_credentials` |
+| POST `/api/auth/me/restore` | Studio | - | |
+
+## Альбомы (`studio/albums.controller.ts`)
+
+Префикс `/api/studio/albums`, все Studio.
+
+| Метод и путь | Тело | Ошибки |
+| --- | --- | --- |
+| GET `/api/studio/albums` | - | |
+| POST `/api/studio/albums` | `albumCreate` | 402 `read_only`, 409 `album_limit` |
+| GET `/api/studio/albums/:albumId` | - | |
+| PUT `/api/studio/albums/:albumId` | `albumUpdate` | 400 `invalid_input` (чужая обложка) |
+| PUT `/api/studio/albums/:albumId/pin` | `pinInput` | |
+| PUT `/api/studio/albums/:albumId/faces` | `facesEnable` | 403 `faces_region`, 400 `faces_consent` |
+| DELETE `/api/studio/albums/:albumId` | - | |
+| GET `/api/studio/albums/:albumId/qr.svg` | - | |
+| GET `/api/studio/albums/:albumId/card.pdf?size=A5\|A6` | - | |
+| POST `/api/studio/albums/:albumId/invite` | `inviteInput` | |
+| POST `/api/studio/albums/:albumId/invite/reset` | - | |
+| POST `/api/studio/albums/:albumId/announce` | `announceInput` | 400 `nothing_to_announce` |
+
+## Модерация и выбор (`studio/moderation.controller.ts`)
+
+Префикс `/api/studio/albums/:albumId`, все Studio.
+
+| Метод и путь | Тело | Заметки |
+| --- | --- | --- |
+| GET `.../photos?filter=photographer\|guests\|pending\|hidden\|quarantine` | - | без пагинации |
+| GET `.../comments` | - | последние 500 |
+| GET `.../reports` | - | нерешённые |
+| GET `.../decisions` | - | последние 200 |
+| POST `.../moderate` | `moderateInput` | |
+| GET `.../selection` | - | |
+| GET `.../selection/export?format=csv\|txt` | - | файл |
+| GET `.../stats` | - | по дням |
+| PUT `.../selection/reopen` | - | |
+
+## Бренд и заявки (`studio/brand.controller.ts`)
+
+Все Studio.
+
+| Метод и путь | Тело | Ошибки |
+| --- | --- | --- |
+| PUT `/api/studio/brand` | `brandInput` | 400 `invalid_input`, 402 `plan_required`, 409 `domain_taken` |
+| POST `/api/studio/brand/logo` | байты картинки, до 8 МБ | 400 `unsupported_file` |
+| DELETE `/api/studio/brand/logo` | - | |
+| GET `/api/studio/leads` | - | до 1000 |
+| PUT `/api/studio/leads/:id` | `leadStatus` | 404 |
+| DELETE `/api/studio/leads/:id` | - | |
+
+## Загрузки (`media/uploads.controller.ts`)
+
+| Метод и путь | Guard | Тело | Ошибки, лимит |
+| --- | --- | --- | --- |
+| POST `/api/studio/albums/:albumId/uploads` | Studio | `uploadInit` | 402 `read_only` |
+| POST `/api/studio/albums/:albumId/uploads/status` | Studio | `uploadStatusInput` | |
+| POST `/api/studio/albums/:albumId/uploads/:id/parts` | Studio | `partsInput` | 404, 409 `upload_restart` |
+| POST `/api/studio/albums/:albumId/uploads/:id/complete` | Studio | - | 404, 409 `parts_missing`, `upload_restart`, `size_mismatch` |
+| DELETE `/api/studio/albums/:albumId/uploads/:id` | Studio | - | 404 |
+| POST `/api/g/:token/uploads` | Guest | `uploadInit` | 403 `uploads_off`, 402 `read_only`; 400 файлов/час на гостя |
+| POST `/api/g/:token/uploads/status` | Guest | `uploadStatusInput` | |
+| POST `/api/g/:token/uploads/:id/parts` | Guest | `partsInput` | 404, 409 `upload_restart` |
+| POST `/api/g/:token/uploads/:id/complete` | Guest | - | 404, 409 `parts_missing`, `upload_restart`, `size_mismatch` |
+| DELETE `/api/g/:token/uploads/:id` | Guest | - | 404 |
+
+Init отвечает 200 со списком планов (`UploadPlan`). Отказ по файлу приходит внутри: `action: "rejected"`, `reason`: `unsupported_type`, `photo_too_large`, `video_too_large`, `id_conflict`, `blocked`, `uploading_elsewhere`, `guest_limit`, `album_guest_limit`, `album_full`, `quota_exceeded`.
+
+## Гость (`guest/guest.controller.ts`)
+
+Префикс `/api/g/:token`.
+
+| Метод и путь | Guard | Тело | Ошибки, лимит |
+| --- | --- | --- | --- |
+| GET `/api/g/:token` | нет | - | 404; при PIN отдаёт только имена и студию |
+| GET `.../version` | нет | - | 404 |
+| POST `.../pin` | нет | `pinTry` | 403 `wrong_pin`, `pin_locked`; 429 `pin_locked`; 5/15 мин на IP и альбом |
+| POST `.../view` | Album | - | |
+| POST `.../session` | Album | `guestStart` | 400 `rude`, 403 `robot`; 400 новых/час на IP и альбом |
+| PUT `.../name` | Guest | `guestName` | 400 `rude` |
+| POST `.../join` | нет | `{ invite }` без схемы | 400 `link_expired`; 20/15 мин на IP |
+| GET `.../items?section=&limit=` | Album | - | разделы `photographer`, `guests`, `mine`, `uploads`, `selection`, `pending`; 404 на прочее или без прав; `limit` до 200 |
+| POST `.../items` | Album | `{ ids }` без схемы, до 2000 | избранное |
+| GET `.../photos/:id` | Album | - | 404 |
+| GET `.../photos/:id/download` | Album | - | 302 на presigned URL; 403 `download_off` |
+| DELETE `.../photos/:id` | Guest | - | только своё; 404 |
+| PUT `.../photos/:id/reaction` | Guest | `reactionInput` | 120/мин на гостя |
+| POST `.../photos/:id/comments` | Guest | `commentInput` | 403 `comments_off`, 400 `rude`; 20/мин на гостя, 200/мин на IP и альбом |
+| DELETE `.../comments/:id` | Guest | - | своё (404) или любое для пары |
+| POST `.../reports` | Guest | `reportInput` | 404; 20/час на гостя |
+| POST `.../subscribe` | Album | `subscribeInput` | 200/час на IP и альбом |
+| POST `.../leads` | Album | `leadInput` | 5/час на гостя или IP |
+| PUT `.../selection/:id` | Couple | `selectInput` | 409 `selection_sent`, `selection_full` |
+| POST `.../selection/send` | Couple | - | 400 `selection_empty` |
+| POST `.../moderate` | Couple | `moderateInput` | |
+
+## Поиск по лицу (`faces/faces.controller.ts`)
+
+Все Guest. Тело search и hide: байты селфи до 8 МБ, заголовок `x-biometric-consent: yes`.
+
+| Метод и путь | Ошибки, лимит |
+| --- | --- |
+| POST `/api/g/:token/faces/search` | 403 `faces_off`, 400 `faces_consent`, `unsupported_file`, `no_face`, `many_faces`, 409 `face_hidden`, 503 `faces_busy`; 10/час на гостя, 300/час на IP и альбом |
+| POST `/api/g/:token/faces/hide` | то же без `face_hidden`; лимиты общие с search |
+| DELETE `/api/g/:token/faces` | удаляет результаты поиска гостя |
+
+## Архивы (`media/exports.ts`)
+
+| Метод и путь | Guard | Тело | Ошибки, лимит |
+| --- | --- | --- | --- |
+| POST `/api/g/:token/exports` | Album | `exportInput` | 403 `download_off`, `forbidden`; 400 `nothing_to_download`; 6/час на гостя или IP |
+| POST `/api/studio/albums/:albumId/exports` | Studio | `exportInput` | 400 `nothing_to_download`; 20/час |
+| GET `/api/exports/:token` | нет (секрет в ссылке, PIN не спрашивается) | - | 404 |
+
+## Публичные (`guest/public.controller.ts`)
+
+| Метод и путь | Guard | Тело | Ошибки, лимит |
+| --- | --- | --- | --- |
+| GET `/api/plans` | нет | - | |
+| GET `/api/live/:token?mode=` | нет (`liveToken`) | - | 404; до 400 фото |
+| POST `/api/unsubscribe/:token` | нет | - | всегда успех; без проверки Origin |
+| POST `/api/legal/notice` | нет | `noticeInput` | 10/час на IP |
+| GET `/api/internal/domain?domain=` | только изнутри (Caddy) | - | 404, если домен неизвестен или тариф без своего домена |
+
+## Биллинг (`billing/billing.controller.ts`)
+
+| Метод и путь | Guard | Тело | Ошибки |
+| --- | --- | --- | --- |
+| POST `/api/webhooks/billing` | подпись `creem-signature` | событие Creem | 400 `invalid_input`, 401 `bad_signature`, 500 (неизвестный статус или товар) |
+| POST `/api/studio/billing/checkout` | Studio | `checkoutInput` | 404, 400 `invalid_input` (год выключен), 409 `same_plan`, `plan_too_small`, 503 `billing_unavailable` |
+| POST `/api/studio/billing/cancel` | Studio | - | 400 `no_subscription` |
+| POST `/api/studio/billing/portal` | Studio | - | 400 `no_subscription` |
+| POST `/api/fake-billing/pay` | нет | `{ id }` без схемы | 404, если драйвер не `fake` |
+| POST `/api/fake-billing/simulate` | Studio | `{ event }`: `past_due`, `paid`, `unpaid`, `canceled` | 404, 400 `invalid_input` |
+
+## Вне NestJS
+
+Воркер отвечает на любой путь порта `WORKER_PORT` (`ok` или 503). Сервис лиц: `GET /health`, `POST /detect?crops=0|1` с `Authorization: Bearer FACES_TOKEN` (401, 413, 422).
