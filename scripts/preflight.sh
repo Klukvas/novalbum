@@ -6,8 +6,8 @@ source "$(dirname "$0")/_prod.sh"
 export TAG=$(version)
 cores=$(nproc); mem=$(awk '/MemTotal/ {printf "%d", $2/1000000}' /proc/meminfo); disk=$(df -BG --output=avail . | tail -1 | tr -dc 0-9)
 echo "server: $cores cores, $mem GB of memory, $disk GB free"
-[ "$cores" -ge 4 ] && [ "$mem" -ge 15 ] || echo "warn server is smaller than planned (8 cores, 16 GB)"
-[ "$disk" -ge 100 ] || echo "warn less than 100 GB free: archives and imports need room"
+[ "$cores" -ge 4 ] && [ "$mem" -ge 7 ] || echo "warn server is smaller than planned (4 cores, 8 GB)"
+[ "$disk" -ge 60 ] || echo "warn less than 60 GB free: archives and imports need room"
 [ "$(stat -c %a "$ENV_FILE")" = 600 ] || echo "warn $ENV_FILE is readable by others: chmod 600 $ENV_FILE"
 docker image inspect "${IMAGE_PREFIX}qr-album-api:$TAG" >/dev/null 2>&1 || dc build api
 dc run --rm --no-deps -T ${PREFLIGHT_ARGS:-} --entrypoint node api dist/preflight.js

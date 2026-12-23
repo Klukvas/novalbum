@@ -18,13 +18,14 @@
 
 | Статья | Цена без НДС |
 | --- | --- |
-| [Сервер Hetzner CPX42](https://www.hetzner.com/cloud/regular-performance/), 8 vCPU и 16 ГБ | €59,49 в Хельсинки, €69,99 в Нюрнберге |
-| [Hetzner Object Storage](https://www.hetzner.com/storage/object-storage/) | €6,49, внутри 1 ТБ; дальше €0,0087 за ТБ в час |
-| [Cloudflare R2](https://developers.cloudflare.com/r2/pricing/) | по объёму, на старте почти ноль |
+| [Сервер netcup VPS 1000 G12.5](https://www.netcup.com/en/server/vps), 4 vCPU, 8 ГБ, 128 ГБ | €17,24 с НДС 23 %, помесячно, «No preference Europe» |
+| [Cloudflare R2](https://developers.cloudflare.com/r2/pricing/) | первые 10 ГБ бесплатно, дальше около $2 за 100 ГБ |
 | [Brevo](https://www.brevo.com/pricing/) | $0 до [300 писем в день](https://www.brevo.com/features/email-api/), внизу письма [значок «Sent with Brevo»](https://help.brevo.com/hc/en-us/articles/208580669). Перед первой большой свадьбой нужен платный тариф: гостям уходят письма «фото готовы» |
 | Creem | [3,9 % и 40 центов](https://www.creem.io/pricing) с платежа. Вывод: 7 € или 1 %, [что больше](https://docs.creem.io/merchant-of-record/finance/payouts) |
 
-Итого около €70–80 в месяц до первых клиентов, плюс домен и юрист. Свободен ли CPX42, видно только в консоли Hetzner. Замена: CCX23 (4 выделенных ядра, 16 ГБ) за €73,49; фото будут обрабатываться медленнее.
+Итого около €18 в месяц до первых клиентов, плюс домен и юрист.
+
+**Когда менять.** Сервер: если фото большой съёмки ждут обработки дольше часа или память занята больше чем на 80 %. Больший сервер: копия базы, восстановление на новом, смена записи A. Оригиналы: около 350 ГБ они станут дешевле в [Hetzner Object Storage](https://www.hetzner.com/storage/object-storage/) (€6,49 за 1 ТБ). Копии базы: до первых платящих клиентов перенесите к другому провайдеру, сейчас они в одном аккаунте с фото.
 
 ## Шаги
 
@@ -34,9 +35,9 @@
 
 1. Домен `novalbum.com` куплен 23.12.2026, оплачен до 23.12.2027, автопродление включено, зона в Cloudflare активна. Бакет для превью создавайте [в этом же аккаунте](https://developers.cloudflare.com/r2/buckets/public-buckets/).
 2. Ящики `support@novalbum.com` и `abuse@novalbum.com` созданы 23.12.2026 через Cloudflare Email Routing: письма пересылаются на почту владельца. Это только приём. Creem требует, чтобы адрес поддержки совпадал с указанным на сайте.
-3. Бакет `media` создан 23.12.2026 в юрисдикции ЕС, с CORS и удалением брошенных загрузок через 3 дня.
+3. Бакеты `media`, `originals`, `archive`, `backups` созданы 23.12.2026 в юрисдикции ЕС. Открыт только `media`. CORS и удаление брошенных загрузок настроены.
 4. Адрес `media.novalbum.com` подключён к бакету и проверен: файл открывается и попадает в кэш, после удаления и очистки по папке отвечает 404.
-5. R2 → Manage API tokens: ключ Object Read & Write только для этого бакета. Адрес S3 для ключа: `https://cfc83acb08e9aa21e14254075a014f9c.eu.r2.cloudflarestorage.com`.
+5. R2 → Manage API tokens, два ключа Object Read & Write. Первый для `originals`, `archive`, `media`: запишите его и в `S3_*`, и в `MEDIA_S3_*`. Второй только для `backups`: в `BACKUP_S3_*`. Адрес S3: `https://cfc83acb08e9aa21e14254075a014f9c.eu.r2.cloudflarestorage.com`.
 6. My Profile → API Tokens: ключ с одним правом Zone → Cache Purge для этой зоны.
 7. Turnstile → Add widget: `novalbum.com`, режим Invisible.
 8. Caching → Configuration → [CSAM Scanning Tool](https://developers.cloudflare.com/cache/reference/csam-scanning/): включите и укажите почту. Политика приватности обещает эту проверку.
@@ -55,15 +56,27 @@
 | TXT или CNAME | код Brevo и DKIM | со страницы домена в Brevo | серое | шаг 3 |
 | TXT | `_dmarc` | `v=DMARC1; p=none; rua=mailto:support@novalbum.com` | — | шаг 3 |
 
-### 2. Hetzner
+### 2. Сервер netcup
 
-1. Object Storage: бакеты `originals` и `archive` в одной локации, `backups` в другой. Имена бакетов общие для всех клиентов, поэтому добавьте к ним название.
-2. Ключ для копий создайте в отдельном проекте вместе с бакетом `backups`: ключ Hetzner открывает все бакеты своего проекта.
-3. Сервер: Ubuntu 24.04, CPX42, та же страна, ваш SSH-ключ. В поле Cloud config вставьте [infra/server-init.sh](../infra/server-init.sh): он ставит Docker, закрывает лишние порты и вход по паролю.
-4. Включите Backups сервера, если хотите ещё одну страховку (+20 % к цене).
+1. Закажите VPS 1000 G12.5, срок 1 месяц, «No preference Europe», без автобэкапа. После первого заказа netcup [просит подтвердить личность](https://netcup.com/en/helpcenter/documentation/general/identity-verification), на это 14 дней.
+2. Сервер приходит [с Debian](https://netcup.com/en/helpcenter/documentation/server/accessing-server). Поставьте Ubuntu: Server Control Panel → [Media → Images → Official Images](https://netcup.com/en/helpcenter/documentation/server/media) → Ubuntu 24.04 → Minimal → Install. В конце панель покажет новый пароль root.
+3. На своём компьютере положите на сервер свой ключ. Если ключа ещё нет, сначала `ssh-keygen -t ed25519`.
+
+```bash
+ssh-copy-id root@<адрес сервера>
+```
+
+4. Настройте сервер: скрипт ставит Docker, закрывает лишние порты и вход по паролю. Без ключа из шага 3 он остановится, чтобы не закрыть вход вам.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Klukvas/novalbum/main/infra/server-init.sh | ssh root@<адрес сервера> bash -s
+```
+
 5. DNS в Cloudflare: записи A `novalbum.com` и `www` на адрес сервера, у обеих **облачко серое (DNS only)**. `www` сам переводит на основной адрес.
 
-**Готово, когда** `ssh root@адрес docker --version` отвечает, а в `/var/log/cloud-init-output.log` последняя строка `server is ready`.
+netcup по умолчанию блокирует отправку почты по SMTP. Нам это не мешает: письма уходят через API Brevo.
+
+**Готово, когда** скрипт напечатал `server is ready`.
 
 ### 3. Brevo
 

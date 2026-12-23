@@ -162,8 +162,8 @@ docker compose --env-file infra/.env.prod -f infra/docker-compose.prod.yml run -
 | Что | Переменные | Заметки |
 | --- | --- | --- |
 | Название, домен, контактные адреса | `NEXT_PUBLIC_BRAND_*`, `APP_HOST`, `APP_URL` | Novalbum, домен `novalbum.com` куплен 23.12.2026. DNS сайта: запись A на сервер, без проксирования Cloudflare |
-| Сервер | — | 8 vCPU / 16 ГБ, Германия или Финляндия, Docker |
-| Hetzner Object Storage | `S3_*`, `BACKUP_S3_*` | бакеты для оригиналов, архива и бэкапов. Для бэкапов отдельный ключ и другая локация |
+| Сервер | — | netcup VPS 1000: 4 vCPU / 8 ГБ / 128 ГБ, ЕС, Docker |
+| Закрытые бакеты R2 | `S3_*`, `BACKUP_S3_*` | `originals`, `archive`, `backups` созданы. Для бэкапов отдельный ключ; с первыми клиентами перенести к другому провайдеру |
 | Cloudflare: зона и R2 в юрисдикции ЕС | `MEDIA_S3_*`, `S3_BUCKET_MEDIA`, `MEDIA_URL`, `CLOUDFLARE_*` | к бакету привязать домен медиа, включить кэш. CORS для GET с любых адресов |
 | CSAM Scanning Tool | — | Cloudflare → Caching → Configuration, подтвердить e-mail для уведомлений |
 | Turnstile | `TURNSTILE_*` | режим invisible |

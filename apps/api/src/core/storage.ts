@@ -17,7 +17,7 @@ const names: Record<Bucket, string> = { originals: env.S3_BUCKET_ORIGINALS, medi
 const IMMUTABLE = 'public, max-age=31536000, immutable'
 
 /**
- * S3-compatible storage. RustFS locally; in production originals live in Hetzner Object Storage and previews in Cloudflare R2.
+ * S3-compatible storage. RustFS locally; in production everything is in Cloudflare R2. Originals may move to another S3 storage later.
  * Cloudflare's terms allow a picture gallery and video on its CDN only from its own storage, hence the separate media client.
  */
 @Injectable()

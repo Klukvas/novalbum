@@ -63,7 +63,7 @@ services:
     stop_grace_period: 2m
     # Photo and video work yields to the site when the processor is busy.
     cpu_shares: 512
-    mem_limit: 6g
+    mem_limit: ${WORKER_MEMORY:-4g}
   faces:
     <<: *app
     image: ${IMAGE_PREFIX:-}qr-album-faces:${TAG:-latest}
@@ -82,11 +82,11 @@ services:
     <<: *pg
     restart: unless-stopped
     environment: { <<: *pgenv, POSTGRES_USER: "${POSTGRES_USER:-app}", POSTGRES_DB: "${POSTGRES_DB:-app}", POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}" }
-    command: ["postgres", "-c", "archive_mode=on", "-c", "archive_command=pgbackrest --stanza=main archive-push %p", "-c", "archive_timeout=300", "-c", "shared_buffers=1GB", "-c", "effective_cache_size=4GB", "-c", "work_mem=16MB", "-c", "max_wal_size=2GB"]
+    command: ["postgres", "-c", "archive_mode=on", "-c", "archive_command=pgbackrest --stanza=main archive-push %p", "-c", "archive_timeout=300", "-c", "shared_buffers=${PG_SHARED_BUFFERS:-512MB}", "-c", "effective_cache_size=2GB", "-c", "work_mem=16MB", "-c", "max_wal_size=2GB"]
     volumes: [pg:/var/lib/postgresql/data, pgsocket:/var/run/postgresql]
     healthcheck: { test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-app} -d ${POSTGRES_DB:-app}"], interval: 5s, retries: 24 }
     shm_size: 256m
-    mem_limit: 4g
+    mem_limit: ${POSTGRES_MEMORY:-2g}
   backup:
     <<: *pg
     restart: unless-stopped

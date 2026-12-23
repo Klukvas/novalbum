@@ -46,14 +46,14 @@
 
 | Переменная | Назначение | По умолчанию | Прод | Где взять |
 | --- | --- | --- | --- | --- |
-| `S3_ENDPOINT` | оригиналы и архив | `http://127.0.0.1:9000` | да | Hetzner Object Storage |
+| `S3_ENDPOINT` | оригиналы и архив | `http://127.0.0.1:9000` | да | Cloudflare R2, адрес уже в `.env.example` |
 | `S3_PUBLIC_ENDPOINT` | адрес для presigned URL и CSP | `http://127.0.0.1:9000` | да | тот же |
-| `S3_REGION` | регион | `eu-central` | да | Hetzner |
-| `S3_ACCESS_KEY` | ключ | dev | да | Hetzner |
-| `S3_SECRET_KEY` | секрет | dev | код | Hetzner |
+| `S3_REGION` | регион | `eu-central` | да | R2 |
+| `S3_ACCESS_KEY` | ключ | dev | да | R2 |
+| `S3_SECRET_KEY` | секрет | dev | код | R2 |
 | `S3_PATH_STYLE` | path-style адреса | `true` (web считает virtual-host только при `false`) | нет | |
-| `S3_BUCKET_ORIGINALS` | бакет оригиналов | `originals` | да | Hetzner |
-| `S3_BUCKET_ARCHIVE` | бакет архива | `archive` | да | Hetzner |
+| `S3_BUCKET_ORIGINALS` | бакет оригиналов | `originals` | да | R2 |
+| `S3_BUCKET_ARCHIVE` | бакет архива | `archive` | да | R2 |
 | `S3_BUCKET_MEDIA` | бакет превью | `media` | да | Cloudflare R2 |
 | `MEDIA_S3_ENDPOINT` | отдельное хранилище превью; пусто = основное | нет | да | R2 |
 | `MEDIA_S3_REGION` | регион | `auto` | нет | |
@@ -68,7 +68,7 @@
 
 | Переменная | Назначение | По умолчанию | Прод | Где взять |
 | --- | --- | --- | --- | --- |
-| `BACKUP_S3_ENDPOINT` | хост без `https://` | нет | да | отдельная локация Hetzner |
+| `BACKUP_S3_ENDPOINT` | хост без `https://` | нет | да | R2, позже другой провайдер |
 | `BACKUP_S3_REGION` | регион | нет | да | |
 | `BACKUP_S3_BUCKET` | бакет | нет | да | |
 | `BACKUP_S3_ACCESS_KEY` | ключ | нет | да | отдельный ключ |
@@ -78,6 +78,16 @@
 | `BACKUP_PING_URL` | heartbeat после успешной копии | нет | нет | uptime-сервис |
 | `BACKUP_S3_URI_STYLE` | стиль адресов pgBackRest; нет в `.env.example` | `path` | нет | |
 | `BACKUP_S3_VERIFY_TLS` | проверка TLS; нет в `.env.example` | `y` | нет (`n` только в репетиции) | |
+
+## Память сервера (только compose)
+
+По умолчанию рассчитано на 8 ГБ. На 16 ГБ поставьте значения из последнего столбца.
+
+| Переменная | Назначение | По умолчанию | 16 ГБ |
+| --- | --- | --- | --- |
+| `WORKER_MEMORY` | предел обработчика фото и видео | `4g` | `6g` |
+| `POSTGRES_MEMORY` | предел базы | `2g` | `4g` |
+| `PG_SHARED_BUFFERS` | кэш базы | `512MB` | `1GB` |
 
 ## Почта и платежи
 
