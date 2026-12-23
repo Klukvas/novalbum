@@ -14,6 +14,8 @@ site=apps/web/.next/standalone; rm -rf "$site/legal" "$site/content" "$site/apps
 cp -r legal content "$site/"; cp -r apps/web/public "$site/apps/web/"; cp -r apps/web/.next/static "$site/apps/web/.next/"
 PORT=3000 HOSTNAME=0.0.0.0 node "$site/apps/web/server.js" > "$logs/web.log" 2>&1 & pids+=($!)
 for u in http://127.0.0.1:4000/api/health http://127.0.0.1:4001/health http://127.0.0.1:3000/en/login; do curl -fsS --retry 40 --retry-delay 1 --retry-all-errors -o /dev/null "$u" 2>/dev/null || { echo "$u does not answer"; tail -30 "$logs"/*.log; exit 1; }; done
+# A finished album for the paths that only look around.
+[ -f /tmp/qr-album-demo.json ] || node scripts/demo.mjs --count 40 --guests 12 --faces > "$logs/demo.txt" 2>&1 || { echo "FAIL demo"; tail -20 "$logs/demo.txt"; exit 1; }
 bad=0
 for t in ${*:-guest photographer care comfort event profile seo}; do
   # The paths sign up many times from one address, which is what the limits are there to stop.

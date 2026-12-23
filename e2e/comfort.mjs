@@ -3,7 +3,8 @@ import { join } from 'node:path'
 import { variant } from '../scripts/synthetic.mjs'
 import { chromium, devices, DIR, looker, ok, studio, watch, WEB } from './kit.mjs'
 
-const browser = await chromium.launch(), only = process.argv[2], { shot, seen } = looker('comfort')
+// The whole browser: its cut-down headless build crashes when a page asks to read a folder.
+const browser = await chromium.launch({ channel: 'chromium' }), only = process.argv[2], { shot, seen } = looker('comfort')
 const login = async (s, o = { viewport: { width: 1440, height: 900 } }) => { const c = await browser.newContext({ locale: 'uk-UA', ...o }), p = await c.newPage(); await p.goto(`${WEB}/uk/login`); await p.getByLabel('E-mail').fill(s.email); await p.getByLabel('Пароль', { exact: true }).fill('e2e-password-1'); await p.getByRole('button', { name: 'Увійти' }).click(); await p.waitForURL(/studio/); return { c, p, bad: watch(p) } }
 const phone = async () => { const c = await browser.newContext({ ...devices['Pixel 7'], locale: 'uk-UA' }), p = await c.newPage(); return { c, p, bad: watch(p) } }
 const steps = {

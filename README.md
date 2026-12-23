@@ -24,7 +24,7 @@ brew install ffmpeg exiftool libheif python@3.12 && corepack enable
 Debian или Ubuntu:
 
 ```bash
-sudo apt-get install -y ffmpeg libimage-exiftool-perl libheif-examples fonts-dejavu-core lua5.1 unzip
+sudo apt-get install -y ffmpeg libimage-exiftool-perl libheif-examples fonts-dejavu-core lua5.1 unzip poppler-utils
 ```
 
 На Ubuntu 24.04 и новее добавьте `libheif-plugin-libde265` (HEIC с iPhone), в Debian 12 он уже внутри.

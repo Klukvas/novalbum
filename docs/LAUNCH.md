@@ -12,7 +12,7 @@
 | Creem | у владельца своя договорённость, вопрос о выплатах закрыт |
 | Возврат денег | в черновике условий: вся сумма в течение 14 дней после первой оплаты |
 | Ответственность и сроки | в черновике: не больше оплаты за 12 месяцев; об изменениях за 30 дней, о закрытии за 90 |
-| Где лежит код | закрытый репозиторий на GitHub, решено 23.12.2026. Он же проверяет, собирает и выкатывает |
+| Где лежит код | [Klukvas/novalbum](https://github.com/Klukvas/novalbum), публичный, решено 23.12.2026. Он же проверяет, собирает и выкатывает |
 
 ## Сколько стоит в месяц
 
@@ -97,7 +97,7 @@ ssh root@<адрес сервера> 'cat >> /home/deploy/.ssh/authorized_keys; 
 ssh-keyscan -t ed25519 <адрес сервера>
 ```
 
-В репозитории Settings → Secrets and variables → Actions:
+В репозитории Settings → Environments → New environment: `production`. В нём Deployment branches → Selected branches → `main`, а затем:
 
 | Что | Имя | Значение |
 | --- | --- | --- |
@@ -105,9 +105,10 @@ ssh-keyscan -t ed25519 <адрес сервера>
 | Variable | `DEPLOY_HOST` | адрес сервера |
 | Variable | `DEPLOY_HOST_KEY` | строка, которую напечатал `ssh-keyscan` |
 | Variable | `APP_URL` | `https://novalbum.com` |
-| Variable | `DEPLOY_ENABLED` | `yes` |
 
-Секрет хранится в репозитории, а не в environment: на бесплатном тарифе [environment-секреты закрытым репозиториям недоступны](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments). Этот ключ открывает весь сервер, поэтому доступ на запись в репозиторий давайте только тем, кому доверили бы сервер.
+Отдельно, в Settings → Secrets and variables → Actions → Variables, включите выкатку: `DEPLOY_ENABLED` = `yes`.
+
+Код видят все, секреты нет: чужие предложения изменений запускают только проверки, без ключей. Если закроете репозиторий, на бесплатном тарифе [environment-секреты перестанут работать](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments): перенесите `DEPLOY_SSH_KEY` и переменные в Settings → Secrets and variables → Actions. Этот ключ открывает весь сервер, поэтому доступ на запись в репозиторий давайте только тем, кому доверили бы сервер.
 
 Запустите Actions → CI → Run workflow. Первая выкатка принесёт на сервер скрипты и остановится: настроек ещё нет. На сервере под пользователем `deploy`:
 
@@ -187,7 +188,7 @@ Creem [проверяет сайт](https://docs.creem.io/merchant-of-record/acc
 - **Вернуть прошлую версию:** Actions → Rollback → Run workflow.
 - **Остановить выкатку:** переменная `DEPLOY_ENABLED` = `no`.
 - **Старые образы** удаляются сами: на сервере остаются две версии, в реестре десять.
-- **Лимиты:** на бесплатном тарифе [$12 машинного времени в месяц](https://docs.github.com/en/billing/concepts/product-billing/github-actions), это 2000 минут. Реестр образов [пока бесплатный](https://docs.github.com/en/billing/concepts/product-billing/github-packages).
+- **Лимиты:** для публичных репозиториев [проверки на обычных машинах GitHub бесплатны](https://docs.github.com/en/billing/concepts/product-billing/github-actions). У закрытого на бесплатном тарифе было бы $12 в месяц, это 2000 минут. Реестр образов [пока бесплатный](https://docs.github.com/en/billing/concepts/product-billing/github-packages).
 
 ## Что может подождать
 

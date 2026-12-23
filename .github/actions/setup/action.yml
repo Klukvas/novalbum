@@ -16,7 +16,7 @@ runs:
       shell: bash
     - if: inputs.services == 'true' || inputs.browser == 'true'
       shell: bash
-      run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg libimage-exiftool-perl libheif-examples libheif-plugin-libde265 libheif-plugin-x265 fonts-dejavu-core lua5.1 unzip >/dev/null
+      run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg libimage-exiftool-perl libheif-examples libheif-plugin-libde265 libheif-plugin-x265 fonts-dejavu-core lua5.1 unzip poppler-utils >/dev/null
     - if: inputs.services == 'true'
       uses: actions/setup-python@v7
       with: { python-version: "3.12", cache: pip, cache-dependency-path: services/faces/requirements.txt }
