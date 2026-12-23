@@ -2,7 +2,7 @@
 
 План для владельца: что сделать руками, в каком порядке и как понять, что шаг готов. Ничего из этого ещё не сделано. Цены и правила сервисов проверены 23.12.2026.
 
-Ключи не присылайте в чат. Они нужны только в файле `infra/.env.prod` на сервере.
+Ключи не присылайте в чат и никуда не вставляйте. Их кладёт в GitHub (environment `production`) скрипт `scripts/github-env.sh` с вашего компьютера: он спрашивает значение скрыто и передаёт его в `gh`, не показывая.
 
 ## Сначала решить
 
@@ -123,19 +123,21 @@ ssh-keyscan -t ed25519 <адрес сервера>
 
 Отдельно, в Settings → Secrets and variables → Actions → Variables, включите выкатку: `DEPLOY_ENABLED` = `yes`.
 
-Код видят все, секреты нет: чужие предложения изменений запускают только проверки, без ключей. Если закроете репозиторий, на бесплатном тарифе [environment-секреты перестанут работать](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments): перенесите `DEPLOY_SSH_KEY` и переменные в Settings → Secrets and variables → Actions. Этот ключ открывает весь сервер, поэтому доступ на запись в репозиторий давайте только тем, кому доверили бы сервер.
+Код видят все, секреты нет: чужие предложения изменений запускают только проверки, без ключей. Если закроете репозиторий, на бесплатном тарифе [environment-секреты перестанут работать](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments), а там лежат все ключи сайта: без них не пройдут ни выкатка, ни откат. Перед этим перенесите все секреты и переменные environment в Settings → Secrets and variables → Actions. `DEPLOY_SSH_KEY` открывает весь сервер, поэтому доступ на запись в репозиторий давайте только тем, кому доверили бы сервер.
 
-Настройки заполните на сервере под пользователем `deploy`. Скрипт сам создаст пароли и секреты, а ключи сервисов спросит по одному и не покажет на экране. Ключа ещё нет: нажмите Enter и запустите скрипт снова, когда появится.
+Настройки заполните на своём компьютере, в папке репозитория. Нужен `gh` (`brew install gh`), вход один раз:
 
 ```bash
-curl -fsSL https://codeload.github.com/Klukvas/novalbum/tar.gz/refs/heads/main | tar xz --strip-components=1 -C /opt/qr-album --wildcards '*/infra' '*/scripts' '*/.env.example'
+gh auth login
 ```
 
 ```bash
-cd /opt/qr-album && scripts/settings.sh
+scripts/github-env.sh
 ```
 
-Что откуда: [ENV.md](ENV.md). Копию `infra/.env.prod` храните ещё и в менеджере паролей: без `BACKUP_PASSPHRASE` копии базы не прочитать. В GitHub этих ключей нет.
+Скрипт сам создаст пароли и секреты, а ключи сервисов спросит по одному и не покажет на экране. Ключа ещё нет: нажмите Enter и запустите скрипт снова, когда появится. В конце он перечислит, чего ещё не хватает. Один ключ заменить: `scripts/github-env.sh ИМЯ`. Длинное значение из буфера: `pbpaste | scripts/github-env.sh ИМЯ`.
+
+Ключи хранит GitHub и не показывает их даже вам. Файл `infra/.env.prod` на сервере каждая выкатка и откат пишут заново, руками его не правят. `POSTGRES_PASSWORD` и `BACKUP_PASSPHRASE` скрипт предложит скопировать в буфер: сохраните их в менеджере паролей, без `BACKUP_PASSPHRASE` копии базы не прочитать. Что откуда: [ENV.md](ENV.md#прод-откуда-берутся-значения).
 
 Запустите Actions → CI → Run workflow. Первая выкатка остановится на товарах Creem: их создаёт скрипт ниже.
 
@@ -145,7 +147,7 @@ cd /opt/qr-album && scripts/settings.sh
 scripts/preflight.sh
 ```
 
-Товары в Creem создаёт скрипт, цены он берёт из `config/plans.ts`. Он напечатает строку `CREEM_PRODUCTS=…`, перенесите её в `.env.prod`. Повторный запуск дублей не создаёт.
+Товары в Creem создаёт скрипт, цены он берёт из `config/plans.ts`. Он запускается на сервере и напечатает строку `CREEM_PRODUCTS=…`. Скопируйте её и на своём компьютере выполните `pbpaste | scripts/github-env.sh CREEM_PRODUCTS`, затем Re-run «Roll out». Повторный запуск скрипта дублей не создаёт.
 
 ```bash
 scripts/creem-products.sh
@@ -189,16 +191,16 @@ Creem [проверяет сайт](https://docs.creem.io/merchant-of-record/acc
 5. Можно ли включать его в Украине с нынешними текстами?
 6. Как хранить данные о материалах с насилием над детьми, если их найдёт проверка, и кому сообщать?
 
-После правок и **вашего** решения: `LEGAL_PUBLISHED=true`, `LEGAL_ADDRESS`, `LEGAL_DATE` и примените: `scripts/rollback.sh "$(cat infra/.current)"`. Страницы, ссылки внизу сайта и строка при регистрации появятся сами.
+После правок и **вашего** решения: `scripts/github-env.sh LEGAL_PUBLISHED LEGAL_ADDRESS LEGAL_DATE` (значения `true`, адрес, дата), затем Actions → CI → последний запуск → Re-run job «Roll out». В адресе вместо `'` ставьте типографский апостроф ’. Страницы, ссылки внизу сайта и строка при регистрации появятся сами.
 
 ### 8. Открытие
 
-1. Creem одобрил: выключите Test Mode, создайте боевой ключ и вебхук, замените в `.env.prod` `CREEM_API_KEY` и `CREEM_WEBHOOK_SECRET`, поставьте `CREEM_LIVE=true`. Затем `scripts/creem-products.sh --live` и новая строка `CREEM_PRODUCTS`.
+1. Creem одобрил: выключите Test Mode, создайте боевой ключ и вебхук, замените их: `scripts/github-env.sh CREEM_API_KEY CREEM_WEBHOOK_SECRET CREEM_LIVE` (последнее значение `true`). Re-run «Roll out» остановится на товарах: на сервере `scripts/creem-products.sh --live`, новую строку `CREEM_PRODUCTS` через `pbpaste | scripts/github-env.sh CREEM_PRODUCTS`.
 2. Тестовые подписки в базе боевым ключом не видны. Удалите тестовые аккаунты до переключения.
 3. Actions → CI → последний запуск → Re-run job «Roll out». С боевым ключом он не пойдёт дальше, если условия не опубликованы или цена в Creem отличается от сайта.
 4. Купите Start настоящей картой и верните себе деньги через Creem.
-5. Поставьте uptime-проверку на `https://novalbum.com/api/health` и адрес для `BACKUP_PING_URL`.
-6. Создайте демо-альбом из синтетических фото или из своих с согласием людей, его ключ запишите в `DEMO_ALBUM_TOKEN`.
+5. Поставьте uptime-проверку на `https://novalbum.com/api/health` и адрес для `BACKUP_PING_URL` (`scripts/github-env.sh BACKUP_PING_URL`).
+6. Создайте демо-альбом из синтетических фото или из своих с согласием людей, его ключ запишите: `scripts/github-env.sh DEMO_ALBUM_TOKEN`, затем Re-run «Roll out».
 7. Подключите поиск: Google Search Console, Bing и `INDEXNOW_KEY`, полчаса по [SEO.md](SEO.md).
 8. Первую неделю работайте с 3–5 знакомыми фотографами и раз в день смотрите журнал ошибок: команды в [RUNBOOK.md](RUNBOOK.md).
 

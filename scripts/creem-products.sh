@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Creates the Creem products with the key from infra/.env.prod and prints the CREEM_PRODUCTS line for the same file.
+# Creates the Creem products with the key from infra/.env.prod and prints CREEM_PRODUCTS; store it with scripts/github-env.sh CREEM_PRODUCTS.
 #   scripts/creem-products.sh           test mode
 #   scripts/creem-products.sh --live    real products, needs the live key
 set -euo pipefail
