@@ -95,6 +95,9 @@ jobs:
           TAG: ${{ needs.images.outputs.tag }}
           PG_TAG: ${{ needs.images.outputs.pg }}
           IMAGE_PREFIX: ${{ needs.images.outputs.prefix }}
+          # scripts/env-render.py takes only the names from .env.example and scripts/env-prod.spec.
+          SECRETS_JSON: ${{ toJSON(secrets) }}
+          VARS_JSON: ${{ toJSON(vars) }}
         run: scripts/release.sh
 
   old-images:
