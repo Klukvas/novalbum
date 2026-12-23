@@ -1,16 +1,18 @@
-import { Body, Controller, Delete, Get, HttpCode, Post, Put, Query, Res, UseGuards } from '@nestjs/common'
-import type { Album, Photographer, Prisma } from '@prisma/client'
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query, Res, UseGuards } from '@nestjs/common'
+import { Prisma, type Album, type Photographer } from '@prisma/client'
 import type { Response } from 'express'
+import { buffer } from 'node:stream/consumers'
 import * as argon2 from 'argon2'
 import QRCode from 'qrcode'
-import { albumCreate, albumUpdate, announceInput, facesEnable, inviteInput, pinInput, type Locale } from '@app/shared'
+import { albumCreate, albumUpdate, announceInput, cardQuery, facesEnable, inviteInput, pinInput, TEMPLATE_KEYS, templateInput, type AlbumTemplate, type Locale } from '@app/shared'
 import { GB, limits } from '@app/config'
 import { randomToken } from '../core/crypto'
 import { Db } from '../core/db'
 import { env } from '../core/env'
-import { AppError, badRequest, parse } from '../core/errors'
+import { AppError, badRequest, notFound, parse, uuid } from '../core/errors'
 import { AlbumParam, Me, StudioGuard } from '../core/http'
 import { Queues } from '../core/queues'
+import { Storage } from '../core/storage'
 import { Quota } from '../core/quota'
 import { Notifier } from '../notify/notifier'
 import { phrases } from '../notify/copy'
@@ -24,7 +26,7 @@ const VISIBLE = { status: 'READY', visibility: 'VISIBLE', faceHidden: false } as
 @Controller('api/studio/albums')
 @UseGuards(StudioGuard)
 export class AlbumsController {
-  constructor(private readonly db: Db, private readonly albums: AlbumService, private readonly quota: Quota, private readonly queues: Queues, private readonly notifier: Notifier, private readonly faces: FacesService) {}
+  constructor(private readonly db: Db, private readonly albums: AlbumService, private readonly quota: Quota, private readonly queues: Queues, private readonly notifier: Notifier, private readonly faces: FacesService, private readonly storage: Storage) {}
 
   @Get()
   async list(@Me() me: Photographer) {
@@ -49,12 +51,13 @@ export class AlbumsController {
   async create(@Me() me: Photographer, @Body() body: unknown) {
     const v = parse(albumCreate, body)
     const q = await this.quota.assertWritable(me.id)
+    const { guestAlbumGb, locale, ...preset } = me.template ? templateInput.parse(me.template) : ({} as ReturnType<typeof templateInput.parse>)
     const album = await this.db.$transaction(async (tx) => {
       // Serialises creations per account, so two tabs cannot exceed the plan.
       await tx.$executeRaw`SELECT 1 FROM "Photographer" WHERE id = ${me.id}::uuid FOR UPDATE`
       const count = await tx.album.count({ where: { photographerId: me.id, deletedAt: null, passUntil: null } })
       if (q.plan.albums !== null && count >= q.plan.albums) throw new AppError(409, 'album_limit', { limit: q.plan.albums })
-      return tx.album.create({ data: { ...this.albums.newTokens(), photographerId: me.id, nameA: v.nameA, nameB: v.nameB, eventDate: new Date(v.eventDate), locale: v.locale ?? me.locale, guestAlbumBytes: BigInt(limits.guestAlbumBytes), videoSeconds: limits.videoSeconds } })
+      return tx.album.create({ data: { ...this.albums.newTokens(), photographerId: me.id, nameA: v.nameA, nameB: v.nameB, eventDate: new Date(v.eventDate), videoSeconds: limits.videoSeconds, ...preset, locale: v.locale ?? locale ?? me.locale, guestAlbumBytes: guestAlbumGb ? BigInt(guestAlbumGb) * BigInt(GB) : BigInt(limits.guestAlbumBytes) } })
     })
     return { id: album.id }
   }
@@ -104,6 +107,16 @@ export class AlbumsController {
       await this.queues.images('rerender', ids.map((p) => p.id))
     }
   }
+  /** New albums start with the settings of this one. Existing albums do not change. */
+  @Put(':albumId/template')
+  async saveTemplate(@Me() me: Photographer, @AlbumParam() a: Album) {
+    const from = { ...a, guestAlbumGb: Math.max(1, Math.round(Number(a.guestAlbumBytes) / GB)) }
+    const template: AlbumTemplate = { ...templateInput.parse(Object.fromEntries(TEMPLATE_KEYS.map((k) => [k, from[k]]))), savedAt: new Date().toISOString() }
+    await this.db.photographer.update({ where: { id: me.id }, data: { template } })
+  }
+  @Delete(':albumId/template')
+  async dropTemplate(@Me() me: Photographer) { await this.db.photographer.update({ where: { id: me.id }, data: { template: Prisma.DbNull } }) }
+
   @Put(':albumId/pin')
   async pin(@AlbumParam() a: Album, @Body() body: unknown) {
     const { pin } = parse(pinInput, body)
@@ -123,11 +136,20 @@ export class AlbumsController {
   @Get(':albumId/qr.svg')
   async qr(@AlbumParam() a: Album, @Res() res: Response) { res.type('image/svg+xml').end(await QRCode.toString(this.albums.qrLink(a), { type: 'svg', margin: 0, errorCorrectionLevel: 'M' })) }
   @Get(':albumId/card.pdf')
-  async card(@AlbumParam() a: Album, @Query('size') size: string, @Res() res: Response) {
-    const brand = await this.db.brand.findUniqueOrThrow({ where: { photographerId: a.photographerId } })
+  async card(@AlbumParam() a: Album, @Query() query: unknown, @Res() res: Response) {
+    const { size, design: wanted } = parse(cardQuery, query)
+    const [brand, cover] = await Promise.all([this.db.brand.findUniqueOrThrow({ where: { photographerId: a.photographerId } }), wanted === 'photo' ? this.coverFile(a) : null])
+    const design = wanted === 'photo' && !cover ? 'journal' : wanted
     res.setHeader('Content-Type', 'application/pdf')
-    res.setHeader('Content-Disposition', `attachment; filename="qr-${a.eventDate.toISOString().slice(0, 10)}-${size === 'A5' ? 'A5' : 'A6'}.pdf"`)
-    res.end(await qrCard({ album: a, studio: brand.studioName, link: this.albums.qrLink(a), size: size === 'A5' ? 'A5' : 'A6' }))
+    res.setHeader('Content-Disposition', `attachment; filename="qr-${a.eventDate.toISOString().slice(0, 10)}-${size === 'sheet' ? 'A4' : size}.pdf"`)
+    // Hosts without a photographer are named in the title already.
+    res.end(await qrCard({ album: a, studio: brand.leadMode === 'OFF' ? null : brand.studioName, accent: brand.accent, link: this.albums.qrLink(a), size, design, cover }))
+  }
+  private async coverFile(a: Album) {
+    const c = (await this.covers([a])).get(a.id)
+    // The large picture is made last, so right after an upload only the smaller one is there.
+    for (const size of c ? ['l', 'g'] : []) { const file = await this.storage.stream('media', `${c!.k}/${size}.jpg`).then(buffer, () => null); if (file) return file }
+    return null
   }
 
   @Post(':albumId/invite') @HttpCode(200)
@@ -141,6 +163,19 @@ export class AlbumsController {
     }
     return { url }
   }
+  /** Who holds the couple's access. */
+  @Get(':albumId/couple')
+  async couple(@AlbumParam() a: Album) { return this.db.guest.findMany({ where: { albumId: a.id, role: 'COUPLE' }, orderBy: { createdAt: 'asc' }, select: { id: true, name: true, createdAt: true } }) }
+  /** Takes the access from one person. The link changes too, or they would simply open it again. The others stay in. */
+  @Delete(':albumId/couple/:guestId')
+  async revoke(@AlbumParam() a: Album, @Param('guestId') id: string) {
+    await this.db.$transaction(async (tx) => {
+      const r = await tx.guest.updateMany({ where: { id: uuid(id), albumId: a.id, role: 'COUPLE' }, data: { role: 'GUEST' } })
+      if (!r.count) throw notFound()
+      await tx.album.update({ where: { id: a.id }, data: { inviteToken: randomToken(24) } })
+    })
+  }
+
   /** Makes every previously shared invite and couple session useless. */
   @Post(':albumId/invite/reset') @HttpCode(200)
   async resetInvite(@AlbumParam() a: Album) {

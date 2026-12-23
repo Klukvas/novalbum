@@ -164,7 +164,7 @@ guest.rename	Змінити ім’я	Zmień imię	Change name
 guest.pickTitle	Додати фото	Dodaj zdjęcia	Add photos
 guest.camera	Камера	Aparat	Camera
 guest.gallery	Галерея	Galeria	Gallery
-guest.pickText	Фото й відео до хвилини. Місце зйомки ми приберемо.	Zdjęcia i filmy do minuty. Miejsce wykonania usuniemy.	Photos and videos up to a minute. We remove the location.
+guest.pickText	Фото й відео до {length}. Місце зйомки ми приберемо.	Zdjęcia i filmy do {length}. Miejsce wykonania usuniemy.	Photos and videos up to {length}. We remove the location.
 guest.uploading	{done} <i>з</i> {total}	{done} <i>z</i> {total}	{done} <i>of</i> {total}
 guest.uploadingText	Додаємо ваші фото	Dodajemy Twoje zdjęcia	Adding your photos
 guest.minutes	{n, plural, =0 {, ще кілька секунд} one {, ще близько хвилини} few {, ще близько # хвилин} many {, ще близько # хвилин} other {, ще близько # хвилини}}	{n, plural, =0 {, jeszcze kilka sekund} one {, jeszcze około minuty} few {, jeszcze około # minut} many {, jeszcze około # minut} other {, jeszcze około # minuty}}	{n, plural, =0 {, a few seconds left} one {, about a minute left} other {, about # minutes left}}
@@ -328,9 +328,6 @@ studio.link	Instagram або сайт	Instagram lub strona	Instagram or website
 studio.skip	Пропустити	Pomiń	Skip
 studio.w3Title	QR готовий	QR gotowy	Your QR is ready
 studio.w3Text	Один код на все життя альбому: до свята, під час і коли буде готова зйомка.	Jeden kod na całe życie albumu: przed uroczystością, w jej trakcie i gdy zdjęcia będą gotowe.	One code for the whole life of the album: before the day, during it, and when the photos are ready.
-studio.cardPdf	Завантажити картку PDF	Pobierz kartę PDF	Download PDF card
-studio.cardA6	Картка A6	Karta A6	A6 card
-studio.cardA5	Картка A5	Karta A5	A5 card
 studio.copyLink	Копіювати посилання	Kopiuj link	Copy link
 studio.inviteCouple	Запросити пару	Zaproś parę	Invite the couple
 studio.openAlbum	Відкрити альбом	Otwórz album	Open album
@@ -374,12 +371,12 @@ studio.stVisitors	гостей	gości	guests
 studio.stUploads	фото від гостей	zdjęć od gości	guest photos
 studio.stSearches	пошуків за обличчям	wyszukiwań twarzy	face searches
 studio.stLeads	заявок	zapytań	enquiries
-studio.announcePeek	Повідомити про перші кадри	Powiadom o pierwszych kadrach	Announce the first shots
-studio.announceFull	Повідомити про повну зйомку	Powiadom o całym reportażu	Announce the full gallery
+studio.announcePeek	Лист: перші кадри готові	E-mail: pierwsze kadry gotowe	Email: first shots are ready
+studio.announceFull	Лист: уся зйомка готова	E-mail: cały reportaż gotowy	Email: full gallery is ready
 studio.announceAsk	Надіслати лист парі й гостям?	Wysłać e-mail do pary i gości?	Email the couple and guests?
 studio.announced	{n, plural, =0 {Готово. Адрес для листа ще немає} one {Надіслано # лист} few {Надіслано # листи} many {Надіслано # листів} other {Надіслано # листа}}	{n, plural, =0 {Gotowe. Nie ma jeszcze adresów} one {Wysłano # wiadomość} few {Wysłano # wiadomości} many {Wysłano # wiadomości} other {Wysłano # wiadomości}}	{n, plural, =0 {Done. There are no addresses yet} one {# email sent} other {# emails sent}}
 studio.announceTitle	Коли фото готові	Gdy zdjęcia są gotowe	When the photos are ready
-studio.announceText	Один лист парі й гостям, які залишили e-mail.	Jeden e-mail do pary i gości, którzy zostawili adres.	One email to the couple and guests who left their address.
+studio.announceText	Один лист парі й гостям, які залишили e-mail. Самі фото вже видно в альбомі.	Jeden e-mail do pary i gości, którzy zostawili adres. Same zdjęcia już widać w albumie.	One email to the couple and guests who left their address. The photos themselves are already in the album.
 studio.live	Слайдшоу для екрана	Pokaz slajdów na ekran	Slideshow for the screen
 studio.processing	{n, plural, other {Обробляємо # фото}}	{n, plural, one {Przetwarzamy # zdjęcie} few {Przetwarzamy # zdjęcia} many {Przetwarzamy # zdjęć} other {Przetwarzamy # zdjęcia}}	{n, plural, one {Processing # photo} other {Processing # photos}}
 studio.upProgress	{done} з {total} завантажено	Przesłano {done} z {total}	{done} of {total} uploaded
@@ -700,3 +697,42 @@ landing.once	Одна подія	Jedno wydarzenie	One event
 landing.onceText	Для весілля без фотографа чи однієї зйомки на рік. {size} на 12 місяців, один платіж.	Na wesele bez fotografa albo jedną sesję w roku. {size} na 12 miesięcy, jedna płatność.	For a wedding without a photographer or one shoot a year. {size} for 12 months, one payment.
 landing.onceStart	Створити альбом	Utwórz album	Create an album
 guest.wishFull	Ви залишили три побажання, це максимум. Щоб записати нове, видаліть одне з них.	Masz trzy nagrania, to maksimum. Aby nagrać nowe, usuń jedno z nich.	You have left three wishes, the most possible. Delete one to record another.
+studio.cardTitle	Картка на стіл	Karta na stół	Table card
+studio.cardOpen	Картки для друку	Karty do druku	Cards to print
+studio.cardDesign	Вигляд	Wygląd	Look
+studio.cd_journal	Журнал	Żurnal	Journal
+studio.cd_classic	Класична	Klasyczna	Classic
+studio.cd_photo	З фото	Ze zdjęciem	With a photo
+studio.cd_colour	Колір студії	Kolor studia	Studio colour
+studio.cardNoCover	Щоб вибрати вигляд із фото, додайте в альбом перше фото.	Aby wybrać wygląd ze zdjęciem, dodaj do albumu pierwsze zdjęcie.	To use the look with a photo, add the first photo to the album.
+studio.cardSize	Розмір	Rozmiar	Size
+studio.cs_A6	A6, на стіл	A6, na stół	A6, for tables
+studio.cs_A5	A5, для входу	A5, przy wejściu	A5, for the entrance
+studio.cs_A3	A3, плакат	A3, plakat	A3, poster
+studio.cs_sheet	A4, чотири картки	A4, cztery karty	A4, four cards
+studio.cardSheetHint	Друкуйте в масштабі 100 % і розріжте навпіл двічі.	Drukuj w skali 100% i przetnij dwa razy na pół.	Print at 100% and cut in half twice.
+studio.cardGet	Завантажити PDF	Pobierz PDF	Download PDF
+studio.tplTitle	Наступні альбоми	Kolejne albumy	Next albums
+studio.tplText	Нові альбоми відкриються з такими самими налаштуваннями гостей, завантаження й мовою. Код, термін і пошук за обличчям задаєте щоразу окремо.	Nowe albumy otworzą się z tymi samymi ustawieniami gości, pobierania i językiem. Kod, termin i wyszukiwanie po twarzy ustawiasz za każdym razem osobno.	New albums will open with the same guest settings, downloads and language. The code, the end date and face search are set each time.
+studio.tplSave	Зберегти як шаблон	Zapisz jako szablon	Save as template
+studio.tplUpdate	Оновити шаблон	Zaktualizuj szablon	Update the template
+studio.tplDrop	Прибрати шаблон	Usuń szablon	Remove the template
+studio.tplSince	Шаблон від {date}.	Szablon z {date}.	Template from {date}.
+studio.tplSaved	Нові альбоми будуть такими самими	Nowe albumy będą takie same	New albums will be the same
+studio.tplUsed	Налаштування візьмемо з вашого шаблону.	Ustawienia weźmiemy z Twojego szablonu.	Settings come from your template.
+studio.coupleWho	Хто має доступ	Kto ma dostęp	Who has access
+studio.coupleNoName	Без імені	Bez imienia	No name
+studio.coupleSince	з {date}	od {date}	since {date}
+studio.coupleDrop	Прибрати доступ	Odbierz dostęp	Remove access
+studio.coupleDropAsk	Прибрати? Посилання зміниться	Odebrać? Link się zmieni	Remove? The link will change
+studio.coupleDropped	Доступ прибрано. Для нових людей надішліть нове посилання	Dostęp odebrany. Nowym osobom wyślij nowy link	Access removed. Send the new link to anyone else
+studio.upBroken	Завантаження перервалось	Przesyłanie zostało przerwane	The upload was interrupted
+studio.upBrokenText	Готово {done} з {total}. Виберіть ті самі файли, готові пропустимо.	Gotowe {done} z {total}. Wybierz te same pliki, gotowe pominiemy.	{done} of {total} are done. Choose the same files and we skip those.
+studio.upBrokenAuto	Готово {done} з {total}. Продовжимо з тієї самої папки.	Gotowe {done} z {total}. Będziemy kontynuować z tego samego folderu.	{done} of {total} are done. We continue from the same folder.
+studio.upChoose	Вибрати файли	Wybierz pliki	Choose files
+studio.upContinue	Продовжити	Kontynuuj	Continue
+guest.pickLeft	Можна додати ще {n, plural, one {# файл} few {# файли} many {# файлів} other {# файлу}}.	Możesz dodać jeszcze {n, plural, one {# plik} few {# pliki} many {# plików} other {# pliku}}.	You can add {n, plural, one {# more file} other {# more files}}.
+guest.pickNone	Ви вже додали максимум для одного гостя. Щоб додати нові, видаліть частину своїх фото.	To już maksimum dla jednego gościa. Aby dodać nowe, usuń część swoich zdjęć.	You have added the most one guest can. Delete some of your photos to add new ones.
+guest.pickCut	Додаємо перші {n}. Більше для одного гостя не можна	Dodajemy pierwsze {n}. Więcej dla jednego gościa nie można	Adding the first {n}. One guest cannot add more
+guest.joinName	Ваше ім’я	Twoje imię	Your name
+guest.joinNameHint	Щоб було видно, хто має доступ. Можна не заповнювати.	Żeby było widać, kto ma dostęp. Można pominąć.	So it is clear who has access. You can leave it empty.

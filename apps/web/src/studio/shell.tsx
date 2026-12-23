@@ -11,6 +11,7 @@ import { setCookie } from '@/lib/prefs'
 import { Uploader } from '@/lib/uploader'
 import { Alert, Select, useErrorText, useToast } from '@/ui/controls'
 import { Sheet } from '@/ui/sheet'
+import { watchRun } from '@/lib/runs'
 import type { Me } from './types'
 
 const C = createContext<{ me: Me; uploader: (album: string) => Uploader; refresh: () => void } | null>(null)
@@ -21,7 +22,7 @@ export function StudioShell({ me, children }: { me: Me; children: ReactNode }) {
   const l = useLocale(), t = useTranslations('studio'), tc = useTranslations('common'), path = usePathname(), r = useRouter(), toast = useToast(), text = useErrorText(), [menu, setMenu] = useState(false)
   // Uploads belong to the workspace, not to a page: moving between screens does not interrupt them.
   const ups = useRef(new Map<string, Uploader>()), [active, setActive] = useState<string | null>(null)
-  const value = useMemo(() => ({ me, refresh: () => r.refresh(), uploader: (id: string) => { let u = ups.current.get(id); if (!u) { u = new Uploader(`/studio/albums/${id}`, { parallel: 6, persist: false }); u.onSettled = () => r.refresh(); u.subscribe(() => { if (u!.snapshot().total) setActive(id) }); ups.current.set(id, u) } return u } }), [me, r])
+  const value = useMemo(() => ({ me, refresh: () => r.refresh(), uploader: (id: string) => { let u = ups.current.get(id); if (!u) { u = new Uploader(`/studio/albums/${id}`, { parallel: 6, persist: false }); u.onSettled = () => r.refresh(); u.subscribe(() => { if (u!.snapshot().total) setActive(id) }); watchRun(id, u); ups.current.set(id, u) } return u } }), [me, r])
   const base = `/${l}/studio`, links = [['', 'albums'], ['/leads', 'leads'], ['/report', 'report'], ['/brand', 'brand'], ['/billing', 'billing'], ['/settings', 'settings']] as const
   const here = (h: string) => (h ? path.startsWith(base + h) : path === base || path.startsWith(`${base}/albums`) || path.startsWith(`${base}/new`))
   const nav = links.map(([h, k]) => <Link key={h} href={base + h} aria-current={here(h) ? 'page' : undefined} onClick={() => setMenu(false)}>{t(k)}{k === 'leads' && me.newLeads > 0 && <span className="num" style={{ color: 'var(--accent)' }}>{me.newLeads}</span>}</Link>)

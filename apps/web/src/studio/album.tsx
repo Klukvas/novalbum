@@ -13,6 +13,8 @@ import { Grid } from './grid'
 import { MoveCard, MoveSheet, moving } from './move'
 import { EventPass } from './pass'
 import { AlbumSettings } from './settings'
+import { CardSheet } from './card'
+import { Interrupted, keepRoots } from './resume'
 import { InviteSheet, QrActions } from './share'
 import { useStudio } from './shell'
 import type { AlbumFull, PhotoRow } from './types'
@@ -37,7 +39,7 @@ async function dropped(dt: DataTransfer): Promise<File[]> {
 export function AlbumPage({ initial, tab: wanted, paid = false }: { initial: AlbumFull; tab?: string; paid?: boolean }) {
   const [a, setA] = useState(initial), { uploader } = useStudio(), t = useTranslations('studio'), l = useLocale(), toast = useToast(), text = useErrorText(), path = `/studio/albums/${a.id}`
   const tabs = (Object.keys(LABEL) as Tab[]).filter((x) => x !== 'pending' || a.premoderate || a.counts.pending > 0), [tab, setTab] = useState<Tab>(tabs.includes(wanted as Tab) ? (wanted as Tab) : 'photographer')
-  const [invite, setInvite] = useState(false), [move, setMove] = useState(false), [over, setOver] = useState(false), input = useRef<HTMLInputElement>(null), [tick, setTick] = useState(0)
+  const [invite, setInvite] = useState(false), [move, setMove] = useState(false), [card, setCard] = useState(false), [over, setOver] = useState(false), input = useRef<HTMLInputElement>(null), [tick, setTick] = useState(0)
   const reload = useCallback(async () => { setA(await api<AlbumFull>('GET', path)); setTick((n) => n + 1) }, [path])
   useEffect(() => setA(initial), [initial])
   // While files arrive the grid catches up every few seconds, without a request per file.
@@ -51,12 +53,12 @@ export function AlbumPage({ initial, tab: wanted, paid = false }: { initial: Alb
   const announce = (stage: 'PEEK' | 'FULL') => void api<{ sent: number }>('POST', `${path}/announce`, { stage }).then((r) => { toast(t('announced', { n: r.sent })); void reload() }, (e) => toast(text(e)))
   const next = [[a.checklist.peek, 'nextPeek', () => input.current!.click()], [a.checklist.couple, 'nextCouple', () => setInvite(true)], ...(a.facesAvailable ? [[a.checklist.faces, 'nextFaces', () => go('settings')]] : [])] as [boolean, 'nextPeek', () => void][]
   return (
-    <div onDragEnter={(e) => { if (e.dataTransfer.types.includes('Files')) setOver(true) }} onDragOver={(e) => e.preventDefault()} onDragLeave={(e) => { if (!e.relatedTarget) setOver(false) }} onDrop={(e) => { e.preventDefault(); setOver(false); void dropped(e.dataTransfer).then(add) }}>
+    <div onDragEnter={(e) => { if (e.dataTransfer.types.includes('Files')) setOver(true) }} onDragOver={(e) => e.preventDefault()} onDragLeave={(e) => { if (!e.relatedTarget) setOver(false) }} onDrop={(e) => { e.preventDefault(); setOver(false); keepRoots(a.id, e.dataTransfer); void dropped(e.dataTransfer).then(add) }}>
       <div className="st-title"><div className="stack-s"><h1 className="d-l"><Title a={a} l={l} /></h1><p className="mute num">{dayText(a.eventDate, l)}{a.counts.processing > 0 && `, ${t('processing', { n: a.counts.processing })}`}</p></div><div className="st-actions"><a className="btn quiet" href={a.link} target="_blank" rel="noopener">{t('asGuest')}</a><button type="button" className="btn" onClick={() => input.current!.click()}><Upload size={20} strokeWidth={1.5} />{t('upload')}</button></div></div>
       <input ref={input} type="file" multiple hidden accept={ACCEPT} data-testid="files" onChange={(e) => { add([...(e.target.files ?? [])]); e.target.value = '' }} />
       <div className="tabs" role="tablist" style={{ marginBottom: 20 }}>{tabs.map((x) => <button type="button" role="tab" className="tab" key={x} aria-selected={tab === x} ref={tab === x ? intoView : undefined} onClick={() => go(x)}>{t(LABEL[x])}{count[x] > 0 && <span className="num" style={{ fontWeight: 400 }}>{num(count[x], l)}</span>}</button>)}</div>
-      <div className="two"><div style={{ minWidth: 0 }}><MoveCard key={a.import?.id} a={a} onChange={reload} onAgain={() => setMove(true)} />
-        {(tab === 'photographer' || tab === 'guests' || tab === 'pending' || tab === 'hidden') && <Photos key={tab} a={a} filter={tab} tick={tick} onChange={reload} onAdd={() => input.current!.click()} onMove={moving(a) ? undefined : () => setMove(true)} />}
+      <div className="two"><div style={{ minWidth: 0 }}><Interrupted id={a.id} up={up} busy={busy} onFiles={add} onPick={() => input.current!.click()} /><MoveCard key={a.import?.id} a={a} onChange={reload} onAgain={() => setMove(true)} />
+        {(tab === 'photographer' || tab === 'guests' || tab === 'pending' || tab === 'hidden') && <Photos key={tab} a={a} filter={tab} tick={tick} onChange={reload} onAdd={() => input.current!.click()} onCard={() => setCard(true)} onMove={moving(a) ? undefined : () => setMove(true)} />}
         {tab === 'selection' && <Selection a={a} onChange={reload} onInvite={() => setInvite(true)} />}{tab === 'comments' && <Comments a={a} onChange={reload} />}{tab === 'reports' && <Reports a={a} onChange={reload} />}
         {tab === 'settings' && <AlbumSettings a={a} onChange={reload} />}</div>
         <aside className="aside">
@@ -68,7 +70,8 @@ export function AlbumPage({ initial, tab: wanted, paid = false }: { initial: Alb
         </aside></div>
       {over && <div className="drop"><p className="d-l">{t('dropHere')}</p></div>}
       <MoveSheet a={a} open={move} onClose={() => setMove(false)} onChange={reload} />
-      <InviteSheet album={a} open={invite} onClose={() => setInvite(false)} onReset={() => { toast(t('inviteResetDone')); void reload() }} />
+      <InviteSheet album={a} open={invite} onClose={() => setInvite(false)} onChange={() => void reload()} onReset={() => { toast(t('inviteResetDone')); void reload() }} />
+      <CardSheet album={a} open={card} onClose={() => setCard(false)} />
     </div>
   )
 }
@@ -76,11 +79,11 @@ const Empty = ({ title, text, children }: { title: string; text?: string; childr
 const Loading = () => <div className="stack" aria-hidden><div className="sk" style={{ height: 168 }} /><div className="sk" style={{ height: 168 }} /></div>
 function useRows<T>(path: string, tick = 0) { const [rows, set] = useState<T | null>(null), toast = useToast(), text = useErrorText(); const load = useCallback(() => api<T>('GET', path).then(set, (e) => toast(text(e))), [path, toast, text]); useEffect(() => { void load() }, [load, tick]); return [rows, load] as const }
 
-function Photos({ a, filter, tick, onChange, onAdd, onMove }: { a: AlbumFull; filter: 'photographer' | 'guests' | 'pending' | 'hidden'; tick: number; onChange: () => Promise<void>; onAdd: () => void; onMove?: () => void }) {
+function Photos({ a, filter, tick, onChange, onAdd, onCard, onMove }: { a: AlbumFull; filter: 'photographer' | 'guests' | 'pending' | 'hidden'; tick: number; onChange: () => Promise<void>; onAdd: () => void; onCard: () => void; onMove?: () => void }) {
   const t = useTranslations('studio'), tc = useTranslations('common'), toast = useToast(), text = useErrorText(), path = `/studio/albums/${a.id}`, [rows, load] = useRows<PhotoRow[]>(`${path}/photos?filter=${filter}`, tick), [picked, setPicked] = useState<Set<string>>(new Set()), [reason, setReason] = useState('')
   const act = async (action: 'APPROVE' | 'HIDE' | 'DELETE') => { try { const ids = [...picked]; for (let i = 0; i < ids.length; i += 500) await api('POST', `${path}/moderate`, { target: 'PHOTO', ids: ids.slice(i, i + 500), action, reason: reason || null }); setPicked(new Set()); setReason(''); await onChange(); await load() } catch (e) { toast(text(e)) } }
   if (!rows) return <Loading />
-  if (!rows.length) return filter === 'photographer' ? <Empty title={t('emptyPhotos')} text={t('emptyPhotosText')}><button type="button" className="btn" onClick={onAdd}>{t('upload')}</button>{onMove && <button type="button" className="link" onClick={onMove}>{t('move')}</button>}</Empty> : filter === 'guests' ? <Empty title={t('emptyGuests')} text={t('emptyGuestsText')}><a className="btn" href={`/api${path}/card.pdf?size=A6`}>{t('cardPdf')}</a></Empty> : <Empty title={t(filter === 'pending' ? 'emptyPending' : 'emptyHidden')} />
+  if (!rows.length) return filter === 'photographer' ? <Empty title={t('emptyPhotos')} text={t('emptyPhotosText')}><button type="button" className="btn" onClick={onAdd}>{t('upload')}</button>{onMove && <button type="button" className="link" onClick={onMove}>{t('move')}</button>}</Empty> : filter === 'guests' ? <Empty title={t('emptyGuests')} text={t('emptyGuestsText')}><button type="button" className="btn" onClick={onCard}>{t('cardOpen')}</button></Empty> : <Empty title={t(filter === 'pending' ? 'emptyPending' : 'emptyHidden')} />
   return <><Grid items={rows.map((p) => ({ ...p, tag: p.visibility === 'HIDDEN' && filter !== 'hidden' ? t('tabHidden') : p.visibility === 'PENDING' && filter !== 'pending' ? t('tabPending') : p.author }))} picked={picked} setPicked={setPicked} />
     {picked.size > 0 && <div className="dock" role="toolbar"><span className="num t-b">{t('selected', { n: picked.size })}</span><button type="button" className="link" onClick={() => setPicked(picked.size === rows.length ? new Set() : new Set(rows.map((r) => r.id)))}>{t(picked.size === rows.length ? 'clear' : 'selectAll')}</button><input className="input" style={{ width: 'min(260px,100%)' }} aria-label={t('reason')} placeholder={t('reason')} title={t('reasonHint')} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} /><span className="grow" />
       {picked.size === 1 && !rows.find((r) => picked.has(r.id))?.video && <button type="button" className="btn quiet" onClick={() => void api('PUT', path, { coverId: [...picked][0] }).then(() => { toast(t('coverSet')); setPicked(new Set()); void onChange() }, (e) => toast(text(e)))}>{t('setCover')}</button>}

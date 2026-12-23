@@ -4,14 +4,14 @@ import { useLocale, useTranslations } from 'next-intl'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { api } from '@/lib/api'
 import { ACCEPT, Uploader, type Entry } from '@/lib/uploader'
-import { bytes } from '@/lib/format'
+import { bytes, tag } from '@/lib/format'
 import { Alert, useErrorText, useToast } from '@/ui/controls'
 import { Sheet } from '@/ui/sheet'
 import { useAlbum } from './context'
 
 /** One button, two sources, one progress screen. */
 export function useGuestUpload(onArrived: () => void, onWish?: () => void) {
-  const { base, album, introduce } = useAlbum(), t = useTranslations('guest'), toast = useToast()
+  const { base, album, introduce } = useAlbum(), t = useTranslations('guest'), toast = useToast(), locale = useLocale()
   const [up] = useState(() => new Uploader(base, { parallel: 3, persist: true })), [pick, setPick] = useState(false), [open, setOpen] = useState(false)
   const cam = useRef<HTMLInputElement>(null), gal = useRef<HTMLInputElement>(null)
   const snap = useSyncExternalStore(up.subscribe, up.snapshot, up.snapshot)
@@ -32,15 +32,18 @@ export function useGuestUpload(onArrived: () => void, onWish?: () => void) {
     return () => clearInterval(timer)
   }, [snap.done, base, up, onArrived]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const chosen = useCallback(async (list: FileList | null) => { const files = [...(list ?? [])]; setPick(false); if (!files.length || !(await introduce())) return; if (!up.snapshot().active) up.clear(); up.add(files); setOpen(true) }, [introduce, up])
+  // Files on their way are not in the album's own number yet.
+  const text = useErrorText(), left = Math.max(0, album.viewer.filesLeft - snap.entries.filter((e) => e.state !== 'done' && e.state !== 'duplicate' && e.state !== 'failed').length)
+  const length = new Intl.NumberFormat(tag(locale), { style: 'unit', unit: album.videoSeconds % 60 ? 'second' : 'minute', unitDisplay: 'short' }).format(album.videoSeconds % 60 ? album.videoSeconds : album.videoSeconds / 60)
+  const chosen = useCallback(async (list: FileList | null) => { let files = [...(list ?? [])]; setPick(false); if (!files.length || !(await introduce())) return; if (files.length > left) { if (!left) { toast(text('guest_limit')); return } files = files.slice(0, left); toast(t('pickCut', { n: left })) } if (!up.snapshot().active) up.clear(); up.add(files); setOpen(true) }, [introduce, up, left, t, text, toast])
   const ui = (
     <>
       <input ref={cam} type="file" accept="image/*,video/*" capture="environment" hidden onChange={(e) => { void chosen(e.target.files); e.target.value = '' }} />
       <input ref={gal} type="file" accept={ACCEPT} multiple hidden data-testid="gallery" onChange={(e) => { void chosen(e.target.files); e.target.value = '' }} />
       <Sheet open={pick} onClose={() => setPick(false)} label={t('pickTitle')}>
         <h2 className="d-m">{t('pickTitle')}</h2>
-        <div className="row" style={{ gap: 8, margin: '18px 0 14px' }}><button type="button" className="btn quiet grow" onClick={() => cam.current!.click()}><Camera size={20} strokeWidth={1.5} />{t('camera')}</button><button type="button" className="btn grow" onClick={() => gal.current!.click()}><Images size={20} strokeWidth={1.5} />{t('gallery')}</button></div>
-        <p className="mute t-s">{t('pickText')}</p>
+        <div className="row" style={{ gap: 8, margin: '18px 0 14px' }}><button type="button" className="btn quiet grow" disabled={!left} onClick={() => cam.current!.click()}><Camera size={20} strokeWidth={1.5} />{t('camera')}</button><button type="button" className="btn grow" disabled={!left} onClick={() => gal.current!.click()}><Images size={20} strokeWidth={1.5} />{t('gallery')}</button></div>
+        <p className="mute t-s">{t('pickText', { length })} {left > 0 && t('pickLeft', { n: left })}</p>{!left && <Alert>{t('pickNone')}</Alert>}
         {onWish && <button type="button" className="btn quiet full" style={{ marginTop: 20 }} onClick={() => { setPick(false); onWish() }}><Mic size={20} strokeWidth={1.5} />{t('wish')}</button>}
       </Sheet>
       {open && snap.total > 0 && <Progress up={up} onClose={() => { setOpen(false); if (!snap.active) up.clear() }} onMore={() => setPick(true)} />}

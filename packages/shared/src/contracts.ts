@@ -49,6 +49,14 @@ export const albumUpdate = z.object({
   videoSeconds: z.number().int().min(10).max(600),
   expiresAt: day.nullable(), coverId: z.uuid().nullable(),
 }).partial()
+/** What a template carries over. Names, dates, the code and face search belong to one event and stay out. */
+export const TEMPLATE_KEYS = ['locale', 'guestUploads', 'premoderate', 'comments', 'wishes', 'download', 'downloadScope', 'watermark', 'keepGps', 'selectionLimit', 'guestAlbumGb', 'videoSeconds'] as const
+export const templateInput = albumUpdate.pick({ guestUploads: true, premoderate: true, comments: true, wishes: true, download: true, downloadScope: true, watermark: true, keepGps: true, selectionLimit: true, guestAlbumGb: true, videoSeconds: true }).extend({ locale: locale.optional() })
+export type AlbumTemplate = z.infer<typeof templateInput> & { savedAt: string }
+export const CARD_DESIGNS = ['journal', 'classic', 'photo', 'colour'] as const
+/** `sheet` is A4 with four A6 cards, for a printer at home. */
+export const CARD_SIZES = ['A6', 'A5', 'A3', 'sheet'] as const
+export const cardQuery = z.object({ size: z.enum(CARD_SIZES).catch('A6'), design: z.enum(CARD_DESIGNS).catch('journal') })
 export const pinInput = z.object({ pin: z.string().regex(/^\d{4,8}$/).nullable() })
 export const facesEnable = z.object({ enabled: z.boolean(), coupleAgreed: z.boolean().optional(), guestsNotified: z.boolean().optional() })
 export const inviteInput = z.object({ email: email.nullish() })
@@ -110,7 +118,7 @@ export interface AlbumPublic {
   guestUploads: boolean; comments: boolean; download: 'OFF' | 'WEB' | 'ORIGINAL'; downloadScope: 'ALL' | 'GUESTS'
   faces: boolean; premoderate: boolean; readOnly: boolean; videoSeconds: number
   counts: { photographer: number; guests: number }; version: string; pinRequired: boolean
-  viewer: { role: 'GUEST' | 'COUPLE' | null; name: string | null; started: boolean; under16: boolean }
+  viewer: { role: 'GUEST' | 'COUPLE' | null; name: string | null; started: boolean; under16: boolean; /** How many more files this guest may add. */ filesLeft: number }
   selection: { limit: number; count: number; sentAt: string | null } | null
   /** `on`: guests may record. The number is for the couple only. */
   wishes: { on: boolean; count: number }

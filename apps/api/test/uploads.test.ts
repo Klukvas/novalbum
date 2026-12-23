@@ -103,7 +103,7 @@ describe('quota', () => {
 describe('access', () => {
   test('one photographer never reaches another photographer’s album', async () => {
     const s = await studio(), other = await studio(), a = await album(s)
-    for (const [m, p] of [['GET', ''], ['PUT', ''], ['DELETE', ''], ['GET', '/photos'], ['POST', '/uploads'], ['GET', '/reports'], ['GET', '/selection'], ['GET', '/qr.svg'], ['GET', '/card.pdf'], ['POST', '/invite'], ['POST', '/announce'], ['POST', '/exports'], ['PUT', '/faces'], ['GET', '/decisions'], ['POST', '/moderate']] as const) {
+    for (const [m, p] of [['GET', ''], ['PUT', ''], ['DELETE', ''], ['GET', '/photos'], ['POST', '/uploads'], ['GET', '/reports'], ['GET', '/selection'], ['GET', '/qr.svg'], ['GET', '/card.pdf'], ['PUT', '/template'], ['DELETE', '/template'], ['GET', '/couple'], ['DELETE', '/couple/01900000-0000-7000-8000-000000000000'], ['POST', '/imports'], ['POST', '/pass'], ['POST', '/invite'], ['POST', '/announce'], ['POST', '/exports'], ['PUT', '/faces'], ['GET', '/decisions'], ['POST', '/moderate']] as const) {
       expect((await other.req(m, `/studio/albums/${a.id}${p}`, m === 'GET' ? undefined : {})).status, `${m} ${p}`).toBe(404)
       expect((await new Client().req(m, `/studio/albums/${a.id}${p}`, m === 'GET' ? undefined : {})).status, `${m} ${p}`).toBe(401)
     }

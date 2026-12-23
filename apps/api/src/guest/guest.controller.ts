@@ -60,7 +60,7 @@ export class GuestController {
       guestUploads: album.guestUploads && !q.readOnly, comments: album.comments, download: album.download, downloadScope: album.downloadScope, premoderate: album.premoderate, readOnly: q.readOnly, videoSeconds: album.videoSeconds,
       faces: album.faceSearchMode === 'A' && (env.FACES_EU_ENABLED || !isEu(album.photographer.country)) && !guest?.under16,
       counts: pinRequired ? { photographer: 0, guests: 0 } : { photographer: n('PHOTOGRAPHER'), guests: n('GUEST') }, version: String(album.version), pinRequired,
-      viewer: { role: guest ? (guest.role as 'GUEST' | 'COUPLE') : null, name: guest?.name ?? null, started: !!guest, under16: guest?.under16 ?? false },
+      viewer: { role: guest ? (guest.role as 'GUEST' | 'COUPLE') : null, name: guest?.name ?? null, started: !!guest, under16: guest?.under16 ?? false, filesLeft: Math.max(0, limits.guestFiles - (guest?.files ?? 0)) },
       selection: guest?.role === 'COUPLE' ? { limit: album.selectionLimit, count: selected, sentAt: album.selectionSentAt?.toISOString() ?? null } : null,
       wishes: { on: album.wishes && !q.readOnly && !pinRequired, count: wishes },
     }
@@ -126,14 +126,15 @@ export class GuestController {
   }
 
   @Post('join') @HttpCode(200)
-  async join(@Param('token') token: string, @Body() body: { invite?: string }, @Req() req: AppRequest, @Res({ passthrough: true }) res: Response) {
+  async join(@Param('token') token: string, @Body() body: { invite?: string; name?: string | null }, @Req() req: AppRequest, @Res({ passthrough: true }) res: Response) {
     const a = await this.db.album.findUnique({ where: { token } })
     if (!a || a.deletedAt) throw notFound()
     await this.redis.limit('join', [req.ip], 20, 900)
     if (typeof body?.invite !== 'string' || !safeEqual(body.invite, a.inviteToken)) throw badRequest('link_expired')
-    const signed = req.cookies?.[guestCookie(a)] as string | undefined
-    const known = signed ? await this.db.guest.updateMany({ where: { tokenHash: hash(signed), albumId: a.id }, data: { role: 'COUPLE' } }) : { count: 0 }
-    if (!known.count) await this.createGuest(a, res, { role: 'COUPLE' })
+    const { name } = parse(guestName, { name: body.name }), signed = req.cookies?.[guestCookie(a)] as string | undefined
+    if (name && isProfane(name)) throw badRequest('rude')
+    const known = signed ? await this.db.guest.updateMany({ where: { tokenHash: hash(signed), albumId: a.id }, data: { role: 'COUPLE', ...(name ? { name } : {}) } }) : { count: 0 }
+    if (!known.count) await this.createGuest(a, res, { role: 'COUPLE', name })
   }
 
   @Get('items') @UseGuards(AlbumGuard)

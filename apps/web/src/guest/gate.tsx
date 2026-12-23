@@ -12,7 +12,7 @@ export function Pin({ token }: { token: string }) {
 }
 /** A click, not a redirect: link previews in messengers must not use up or trigger the invitation. */
 export function Join({ token }: { token: string }) {
-  const t = useTranslations('guest'), a = useAction(), r = useRouter(), [invite, setInvite] = useState('')
+  const t = useTranslations('guest'), a = useAction(), r = useRouter(), [invite, setInvite] = useState(''), [name, setName] = useState('')
   useEffect(() => { setInvite(new URLSearchParams(location.search).get('i') ?? ''); history.replaceState(null, '', location.pathname) }, [])
-  return <div className="stack-s"><button type="button" className="btn" aria-busy={a.busy} onClick={() => void a.run(async () => { await api('POST', `/g/${token}/join`, { invite }); r.replace(`/a/${token}`) })}>{t('pinOpen')}</button>{a.error && <p className="msg" role="alert">{a.error}</p>}</div>
+  return <form className="stack" style={{ maxWidth: 420 }} onSubmit={(e) => { e.preventDefault(); void a.run(async () => { await api('POST', `/g/${token}/join`, { invite, name: name.trim() || null }); r.replace(`/a/${token}`) }) }}><Field label={t('joinName')} value={name} maxLength={40} autoComplete="given-name" hint={t('joinNameHint')} error={a.error} onChange={(e) => setName(e.target.value)} /><button className="btn full" aria-busy={a.busy}>{t('pinOpen')}</button></form>
 }

@@ -4,16 +4,14 @@ import { createRequire } from 'node:module'
 import { createServer } from 'node:http'
 import { join } from 'node:path'
 import { variant } from '../scripts/synthetic.mjs'
-import { devices, DIR, ok, person, studio, watch, WEB } from './kit.mjs'
+import { devices, looker, ok, person, studio, watch, WEB } from './kit.mjs'
 
 const raw = createRequire(import.meta.url)('playwright'), only = process.argv[2]
-const browser = await raw.chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'], env: { ...process.env, LC_ALL: 'C.UTF-8' } }), { default: Axe } = await import(createRequire(import.meta.url).resolve('@axe-core/playwright'))
-/** A picture for the eye and a scan for WCAG 2.2 AA in both themes. */
-const seen = async (p, n) => { await shot(p, n); for (const theme of ['light', 'dark']) { await p.evaluate((t) => { document.documentElement.dataset.theme = t }, theme); await p.waitForTimeout(400); if (theme === 'dark') await shot(p, `${n}-dark`); const r = await new Axe({ page: p }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze(); if (r.violations.length) throw new Error(`axe ${n} ${theme}: ${r.violations.map((v) => `${v.id} ${v.nodes[0].target} ${v.nodes[0].failureSummary}`).join('; ')}`) } await p.evaluate(() => { document.documentElement.dataset.theme = 'light' }) }
+const browser = await raw.chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'], env: { ...process.env, LC_ALL: 'C.UTF-8' } })
 const phone = async (o = {}) => { const c = await browser.newContext({ ...devices['Pixel 7'], locale: 'uk-UA', ...o }), p = await c.newPage(); return { c, p, bad: watch(p) } }
 const desk = async () => { const c = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'uk-UA' }), p = await c.newPage(); return { p, bad: watch(p) } }
 const login = async (s) => { const d = await desk(); await d.p.goto(`${WEB}/uk/login`); await d.p.getByLabel('E-mail').fill(s.email); await d.p.getByLabel('Пароль', { exact: true }).fill('e2e-password-1'); await d.p.getByRole('button', { name: 'Увійти' }).click(); await d.p.waitForURL(/studio/); return d }
-const shot = (p, n) => p.screenshot({ path: join(DIR, 'shots', `event-${n}.png`) })
+const { shot, seen } = looker('event')
 const flat = (p) => p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
 const steps = {
   async wish() {

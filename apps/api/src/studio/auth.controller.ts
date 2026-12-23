@@ -3,7 +3,7 @@ import type { Photographer } from '@prisma/client'
 import * as argon2 from 'argon2'
 import type { Response } from 'express'
 import { limits } from '@app/config'
-import { accountInput, defaultNotify, deleteAccountInput, forgotInput, loginInput, registerInput, resetInput, tokenInput, type Locale } from '@app/shared'
+import { type AlbumTemplate, accountInput, defaultNotify, deleteAccountInput, forgotInput, loginInput, registerInput, resetInput, tokenInput, type Locale } from '@app/shared'
 import { hash, issueSigned, randomToken, verifySigned } from '../core/crypto'
 import { Db, isUnique } from '../core/db'
 import { env } from '../core/env'
@@ -123,6 +123,7 @@ export class AuthController {
     ])
     return {
       id: me.id, email: me.email, verified: !!me.emailVerifiedAt, locale: me.locale, country: me.country, notify: { ...defaultNotify, ...(me.notify as object) }, deleteAfter: me.deleteAfter, newLeads,
+      template: (me.template as AlbumTemplate | null) && { savedAt: (me.template as AlbumTemplate).savedAt, locale: (me.template as AlbumTemplate).locale ?? me.locale },
       brand: { ...brand, logo: brand.logoKey ? `${env.MEDIA_URL}/${brand.logoKey}` : null },
       facesAvailable: env.FACES_EU_ENABLED || !isEu(me.country),
       plan: { id: q.plan.id, name: q.plan.name, bytes: q.plan.bytes, albums: q.plan.albums, customDomain: q.plan.customDomain, status: q.sub.status, interval: q.sub.interval, readOnly: q.readOnly, graceUntil: q.graceUntil, bonusUntil: q.bonusUntil, periodEnd: q.sub.periodEnd, cancelAt: q.sub.cancelAt, hasCustomer: !!q.sub.customerId },

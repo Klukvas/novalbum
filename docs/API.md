@@ -53,7 +53,10 @@
 | PUT `/api/studio/albums/:albumId/faces` | `facesEnable` | 403 `faces_region`, 400 `faces_consent` |
 | DELETE `/api/studio/albums/:albumId` | - | |
 | GET `/api/studio/albums/:albumId/qr.svg` | - | |
-| GET `/api/studio/albums/:albumId/card.pdf?size=A5\|A6` | - | |
+| GET `/api/studio/albums/:albumId/card.pdf?size=A6\|A5\|A3\|sheet&design=journal\|classic\|photo\|colour` | - | неверное значение: A6, `journal`; `photo` без обложки: `journal` |
+| PUT, DELETE `/api/studio/albums/:albumId/template` | - | шаблон аккаунта из этого альбома |
+| GET `/api/studio/albums/:albumId/couple` | - | `[{ id, name, createdAt }]` |
+| DELETE `/api/studio/albums/:albumId/couple/:guestId` | - | 404; ссылка для пары меняется |
 | POST `/api/studio/albums/:albumId/invite` | `inviteInput` | |
 | POST `/api/studio/albums/:albumId/invite/reset` | - | |
 | POST `/api/studio/albums/:albumId/announce` | `announceInput` | 400 `nothing_to_announce` |
@@ -138,7 +141,7 @@ Init отвечает 200 со списком планов (`UploadPlan`). От�
 | POST `.../view` | Album | - | |
 | POST `.../session` | Album | `guestStart` | 400 `rude`, 403 `robot`; 400 новых/час на IP и альбом |
 | PUT `.../name` | Guest | `guestName` | 400 `rude` |
-| POST `.../join` | нет | `{ invite }` без схемы | 400 `link_expired`; 20/15 мин на IP |
+| POST `.../join` | нет | `{ invite, name? }` без схемы | 400 `link_expired`; 20/15 мин на IP |
 | GET `.../items?section=&limit=` | Album | - | разделы `photographer`, `guests`, `mine`, `uploads`, `selection`, `pending`; 404 на прочее или без прав; `limit` до 200 |
 | POST `.../items` | Album | `{ ids }` без схемы, до 2000 | избранное |
 | GET `.../photos/:id` | Album | - | 404 |

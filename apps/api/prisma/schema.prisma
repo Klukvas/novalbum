@@ -101,6 +101,8 @@ model Photographer {
   authTokens      AuthToken[]
   leads           Lead[]
   passes          Pass[]
+  /// Album settings that every new album starts with, see `templateInput`.
+  template        Json?
   refCode           String    @unique @default(dbgenerated("substr(md5((gen_random_uuid())::text), 1, 10)"))
   invitedById       String?   @db.Uuid
   invitedBy         Photographer?  @relation("Invites", fields: [invitedById], references: [id], onDelete: SetNull)

@@ -41,3 +41,10 @@ export async function phoneFiles(n = 10) {
 }
 export async function throttle(page, { down = 9, up = 5, latency = 85 } = {}) { const c = await page.context().newCDPSession(page); await c.send('Network.enable'); await c.send('Network.emulateNetworkConditions', { offline: false, downloadThroughput: (down * 1e6) / 8, uploadThroughput: (up * 1e6) / 8, latency }); return c }
 export function watch(page) { const bad = []; page.on('pageerror', (e) => bad.push(String(e))); page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) bad.push(m.text()) }); return bad }
+
+/** `shot` is a picture for the eye, `seen` also scans both themes for WCAG 2.2 AA. */
+export function looker(prefix) {
+  const shot = (p, n) => p.screenshot({ path: join(DIR, 'shots', `${prefix}-${n}.png`) })
+  const seen = async (p, n) => { const { default: Axe } = await import(createRequire(import.meta.url).resolve('@axe-core/playwright')); await shot(p, n); for (const theme of ['light', 'dark']) { await p.evaluate((t) => { document.documentElement.dataset.theme = t }, theme); await p.waitForTimeout(400); if (theme === 'dark') await shot(p, `${n}-dark`); const r = await new Axe({ page: p }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze(); if (r.violations.length) throw new Error(`axe ${n} ${theme}: ${r.violations.map((v) => `${v.id} ${v.nodes[0].target} ${v.nodes[0].failureSummary}`).join('; ')}`) } await p.evaluate(() => { document.documentElement.dataset.theme = 'light' }) }
+  return { shot, seen }
+}
