@@ -43,8 +43,8 @@ test('the guest knows in advance how many files are left', async () => {
   await upload(g, `/g/${a.token}`, await jpeg()); expect(await left()).toBe(299)
   await w.db.guest.updateMany({ where: { albumId: a.id }, data: { files: 300 } }); expect(await left()).toBe(0)
 })
-/** Read the way a phone does, with an independent decoder. */
-const read = (file: string) => execFileSync(join(__dirname, '../../../services/faces/.venv/bin/python'), ['-c', 'import sys, cv2\nprint(cv2.QRCodeDetector().detectAndDecode(cv2.imread(sys.argv[1]))[0])', file]).toString()
+/** Read the way a phone does, with an independent decoder. The older QRCodeDetector misses about one good card in 360. */
+const read = (file: string) => execFileSync(join(__dirname, '../../../services/faces/.venv/bin/python'), ['-c', 'import sys, cv2\nprint(cv2.QRCodeDetectorAruco().detectAndDecode(cv2.imread(sys.argv[1]))[0])', file]).toString()
 test('every card opens as one page of its size and the code on it is readable', async () => {
   const s = await studio(), a = await album(s), dir = mkdtempSync(join(tmpdir(), 'card-'))
   await upload(s, `/studio/albums/${a.id}`, await jpeg()); await until(async () => (await s.get(`/studio/albums/${a.id}`)).body.cover)
