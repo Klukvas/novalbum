@@ -120,6 +120,8 @@ guest.findTitle	Знайдіть себе	Znajdź siebie	Find yourself
 guest.findText	Зробіть селфі, і ми покажемо фото, на яких ви є.	Zrób selfie, a pokażemy zdjęcia, na których jesteś.	Take a selfie and we will show the photos with you in them.
 guest.findButton	Знайти себе	Znajdź mnie	Find me
 guest.findAgain	Спробувати інше селфі	Spróbuj z innym selfie	Try another selfie
+guest.forget	Забути мене	Zapomnij mnie	Forget me
+guest.forgotten	Результат пошуку видалено	Wynik wyszukiwania usunięty	Your search result is deleted
 guest.findNone	Вас поки не знайшли	Jeszcze Cię nie znaleźliśmy	We have not found you yet
 guest.findNoneText	Залиште e-mail, і ми напишемо, коли фотограф завантажить зйомку.	Zostaw e-mail, a napiszemy, gdy fotograf prześle zdjęcia.	Leave your email and we will write when the photographer uploads the photos.
 guest.foundOf	фото, на яких ви є.	{n, plural, one {zdjęcie, na którym jesteś.} few {zdjęcia, na których jesteś.} many {zdjęć, na których jesteś.} other {zdjęcia, na których jesteś.}}	{n, plural, one {photo with you in it.} other {photos with you in them.}}
@@ -243,7 +245,7 @@ guest.viewOnly	Альбом зараз лише для перегляду	Album 
 guest.play	Відтворити відео	Odtwórz film	Play video
 # Sign in
 auth.signIn	Увійти	Zaloguj się	Sign in
-auth.signInTitle	З поверненням	Witaj ponownie	Welcome back
+auth.signInTitle	З поверненням	Witaj ponownie	Welcome back
 auth.signUp	Створити акаунт	Załóż konto	Create account
 auth.signUpTitle	Почнімо з назви	Zacznijmy od nazwy	Let us start with a name
 auth.signUpText	Пробний тариф безкоштовний, картка не потрібна.	Plan próbny jest bezpłatny, karta nie jest potrzebna.	The trial is free, no card needed.
@@ -469,6 +471,7 @@ studio.planAlbums	{n, plural, one {# альбом} few {# альбоми} many {
 studio.planUnlimited	Альбоми без обмежень	Albumy bez limitu	Unlimited albums
 studio.planDomain	Власний домен	Własna domena	Custom domain
 studio.planCurrent	Ваш тариф	Twój plan	Your plan
+studio.planTip	Радимо	Polecamy	Recommended
 studio.planChoose	Вибрати {name}	Wybierz {name}	Choose {name}
 studio.planChanged	Тариф змінено	Plan zmieniony	Plan changed
 studio.planPaid	Оплату отримано, тариф активний	Płatność otrzymana, plan jest aktywny	Payment received, the plan is active
@@ -541,6 +544,7 @@ landing.lead	Гості сканують QR, бачать ваші кадри й
 landing.start	Створити альбом	Utwórz album	Create an album
 landing.demo	Відкрити демо	Otwórz demo	Open the demo
 landing.demoNav	Демо-альбом	Album demo	Demo album
+landing.startPlan	Спробувати безкоштовно	Wypróbuj za darmo	Try for free
 landing.prices	Ціни	Ceny	Pricing
 landing.description	Весільна галерея для фотографів: один QR для гостей, пари й повної зйомки.	Galeria ślubna dla fotografów: jeden QR dla gości, pary i całego reportażu.	A wedding gallery for photographers: one QR code for guests, the couple and the full set.
 landing.dayTitle	Один QR <i>від запрошення до останнього кадру</i>	Jeden QR <i>od zaproszenia do ostatniego kadru</i>	One QR <i>from the invitation to the last photo</i>

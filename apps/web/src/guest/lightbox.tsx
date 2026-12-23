@@ -157,7 +157,7 @@ function Slide({ item, offset, zoomed, label }: { item: GalleryItem; offset: num
 
 function Panel({ item, index, total, tall, setTall, lead, onLead, onRemoved }: { item: GalleryItem; index: number; total: number; tall: boolean; setTall: (v: boolean) => void; lead: boolean; onLead: () => void; onRemoved: (id: string) => void }) {
   const { album, setAlbum, base, begin, introduce, favourites, toggleFavourite } = useAlbum(), t = useTranslations('guest'), tc = useTranslations('common'), locale = useLocale(), toast = useToast(), text = useErrorText()
-  const [d, setD] = useState<PhotoDetail | null>(null), [smile, setSmile] = useState(false), [body, setBody] = useState(''), [reply, setReply] = useState<CommentView | null>(null), [menu, setMenu] = useState(false), [report, setReport] = useState<{ target: 'PHOTO' | 'COMMENT'; id: string } | null>(null)
+  const [d, setD] = useState<PhotoDetail | null>(null), [smile, setSmile] = useState(false), [body, setBody] = useState(''), [reply, setReply] = useState<CommentView | null>(null), [menu, setMenu] = useState(false), [hit, setHit] = useState(false), [report, setReport] = useState<{ target: 'PHOTO' | 'COMMENT'; id: string } | null>(null)
   const say = useAction(), box = useRef<HTMLTextAreaElement>(null), couple = album.viewer.role === 'COUPLE', fav = favourites.has(item.id), path = `${base}/photos/${item.id}`
   const load = useCallback(() => api<PhotoDetail>('GET', path).then(setD, () => {}), [path])
   // Quick swiping does not fire a request per photo. New comments arrive every ten seconds.
@@ -168,7 +168,7 @@ function Panel({ item, index, total, tall, setTall, lead, onLead, onRemoved }: {
     if (d) { const r = { ...d.reactions }; if (d.myReaction) r[d.myReaction] = Math.max(0, (r[d.myReaction] ?? 1) - 1); if (kind) r[kind] = (r[kind] ?? 0) + 1; setD({ ...d, reactions: r, myReaction: kind }) }
     try { await begin(); await api('PUT', `${path}/reaction`, { kind }) } catch (e) { setD(before); toast(text(e)) }
   }
-  const heart = () => { const on = toggleFavourite(item.id); if (on && d?.myReaction !== 'heart') void react('heart'); if (!on && d?.myReaction === 'heart') void react(null) }
+  const heart = () => { setHit(false); requestAnimationFrame(() => setHit(true)); navigator.vibrate?.(8); const on = toggleFavourite(item.id); if (on && d?.myReaction !== 'heart') void react('heart'); if (!on && d?.myReaction === 'heart') void react(null) }
   const share = async () => { const url = `${location.origin}/a/${album.token}?p=${item.id}`; try { if (navigator.share && matchMedia('(pointer:coarse)').matches) await navigator.share({ url }); else { await navigator.clipboard.writeText(url); toast(tc('copied')) } } catch { /* share sheet closed */ } }
   const send = () => say.run(async () => { if (!body.trim() || !(await introduce())) return; await api('POST', `${path}/comments`, { body: body.trim(), parentId: reply?.id }); setBody(''); setReply(null); await load() })
   const remove = async (c: CommentView) => { try { await api('DELETE', `${base}/comments/${c.id}`); await load() } catch (e) { toast(text(e)) } }
@@ -192,7 +192,7 @@ function Panel({ item, index, total, tall, setTall, lead, onLead, onRemoved }: {
         <div className="acts">
           <div className="mute num t-s"><span className="sr" aria-live="polite">{t('position', { i: index + 1, n: total })}</span><span aria-hidden>{t('position', { i: index + 1, n: total })}</span></div>
           <div>
-            <button type="button" className="icon num" aria-pressed={fav} aria-label={`${t(fav ? 'unfav' : 'fav')}${hearts > 0 ? `, ${hearts}` : ''}`} onClick={heart}><Heart strokeWidth={1.5} size={22} style={fav ? { fill: 'var(--accent)', stroke: 'var(--accent)' } : undefined} />{hearts > 0 && hearts}</button>
+            <button type="button" className={`icon num heart${hit && fav ? ' hit' : ''}`} aria-pressed={fav} aria-label={`${t(fav ? 'unfav' : 'fav')}${hearts > 0 ? `, ${hearts}` : ''}`} onClick={heart}><Heart strokeWidth={1.5} size={22} style={fav ? { fill: 'var(--accent)', stroke: 'var(--accent)' } : undefined} />{hearts > 0 && hearts}</button>
             <button type="button" className="icon" aria-expanded={smile} aria-label={t('react')} onClick={() => setSmile(!smile)}><SmilePlus strokeWidth={1.5} size={22} /></button>
             <button type="button" className="icon" aria-label={t('share')} onClick={() => void share()}><Share strokeWidth={1.5} size={22} /></button>
             {(d ? d.canDownload : album.download !== 'OFF' && album.downloadScope === 'ALL') && <a className="icon" href={`/api${path}/download`} aria-label={tc('download')}><Download strokeWidth={1.5} size={22} /></a>}

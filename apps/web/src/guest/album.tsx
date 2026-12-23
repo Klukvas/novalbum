@@ -1,5 +1,5 @@
 'use client'
-import { Download, Menu, Plus, X } from 'lucide-react'
+import { Download, Menu, Plus, ScanFace, X } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 import dynamic from 'next/dynamic'
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
@@ -87,12 +87,18 @@ function Inner({ first, hero, brand, tab: wanted, photo }: { first: { section: '
   const go = (tb: Tab) => {
     setPicked(null); setTab(tb); history.replaceState(null, '', url(null, tb))
     const y = bar.current!.getBoundingClientRect().top; if (y <= 0) window.scrollTo({ top: window.scrollY + y, behavior: 'instant' })
+    if (tb !== tab && !matchMedia('(prefers-reduced-motion:reduce)').matches) document.getElementById('feed')?.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.22,1,.36,1)' })
   }
   const keys = (e: KeyboardEvent) => { const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (!d) return; e.preventDefault(); const n = tabs[(tabs.indexOf(tab) + d + tabs.length) % tabs.length]!; go(n); document.getElementById(`t-${n}`)?.focus() }
 
+  const forget = () => void api('DELETE', `${base}/faces`).then(() => { flag.clear(`searched:${album.token}`); setSearched(false); setData((d) => ({ ...d, mine: [] })); toast(t('forgotten')) }, (e) => toast(text(e)))
   const removed = (ids: string[]) => setData((d) => Object.fromEntries(Object.entries(d).map(([k, v]) => [k, v?.filter((i) => !ids.includes(i.id))])))
   const up = useGuestUpload(useCallback(() => { void reload().catch(() => {}) }, [reload]))
   const bulk = async (action: 'APPROVE' | 'HIDE' | 'DELETE') => { const ids = [...picked!]; try { await api('POST', `${base}/moderate`, { target: 'PHOTO', ids, action }); toast(t(action === 'HIDE' ? 'hidden' : action === 'DELETE' ? 'deleted' : 'published')); if (action !== 'APPROVE' || tab === 'pending') removed(ids); if (action === 'APPROVE') void reload(); setPicked(null) } catch (e) { toast(text(e)) } }
+
+  // The add button is spelled out until the guest starts to look around, then it steps aside.
+  const [resting, setResting] = useState(true)
+  useEffect(() => { const on = () => setResting(scrollY < 160); on(); addEventListener('scroll', on, { passive: true }); return () => removeEventListener('scroll', on) }, [])
 
   const items = data[tab], canDownload = album.download !== 'OFF' && album.counts.guests + (album.downloadScope === 'ALL' ? album.counts.photographer : 0) > 0, n = held[tab] ? held[tab]!.length - (items?.length ?? 0) : 0
   const alt = t(tab === 'photographer' ? 'altPhotographer' : tab === 'guests' ? 'altGuest' : 'altPhotographer')
@@ -108,7 +114,7 @@ function Inner({ first, hero, brand, tab: wanted, photo }: { first: { section: '
       <header className="page top" style={{ alignItems: 'center' }}>{brand}<button type="button" className="icon" style={{ marginRight: -10 }} aria-label={t('menu')} onClick={() => setSheet('menu')}><Menu strokeWidth={1.5} /></button></header>
       <main>
         {hero}
-        {album.faces && <p className="page t-s mute" style={{ padding: '16px var(--margin) 0' }}>{t('facesNotice')} <button type="button" className="link" style={{ minHeight: 24 }} onClick={() => setFace('hide')}>{t('facesNoticeMore')}</button></p>}
+        {album.faces && <div className="page faces">{tab !== 'mine' && album.counts.photographer + album.counts.guests > 0 && <button type="button" className="btn quiet" onClick={() => { go('mine'); if (!searched) setFace('find') }}><ScanFace size={20} strokeWidth={1.5} />{t(searched ? 'tabMine' : 'findButton')}</button>}<p className="t-s mute">{t('facesNotice')} <button type="button" className="link" style={{ minHeight: 24 }} onClick={() => setFace('hide')}>{t('facesNoticeMore')}</button></p></div>}
         <div className="sticky page" ref={bar}>
           <div className="tabs" role="tablist" onKeyDown={keys}>{tabs.map((x) => <button type="button" role="tab" className="tab" key={x} id={`t-${x}`} aria-selected={tab === x} aria-controls="feed" tabIndex={tab === x ? 0 : -1} onClick={() => go(x)}>{t(({ photographer: 'tabPhotographer', guests: 'tabGuests', mine: 'tabMine', favourites: 'tabFavourites', selection: 'tabSelection', pending: 'tabPending' } as const)[x])}</button>)}</div>
         </div>
@@ -136,7 +142,7 @@ function Inner({ first, hero, brand, tab: wanted, photo }: { first: { section: '
           {couple && <button type="button" className="btn quiet" disabled={!picked.size} onClick={() => void bulk('HIDE')}>{tc('hide')}</button>}
           {canDownload && tab !== 'pending' && <button type="button" className="btn" disabled={!picked.size} onClick={() => setZip({ scope: 'SELECTED', ids: [...picked] })}><Download size={20} strokeWidth={1.5} />{tc('download')}</button>}
         </div>
-      ) : album.guestUploads && tab !== 'pending' && tab !== 'selection' && (up.busy || !(items && !items.length && (tab === 'photographer' || tab === 'guests'))) && <button type="button" className="fab num" aria-label={t('add')} onClick={up.busy ? up.show : up.ask}>{up.busy ? `${Math.floor(up.share * 100)}%` : <Plus strokeWidth={1.5} size={28} />}</button>}
+      ) : album.guestUploads && tab !== 'pending' && tab !== 'selection' && (up.busy || !(items && !items.length && (tab === 'photographer' || tab === 'guests'))) && <button type="button" className={`fab num${resting && !up.busy && (tab === 'photographer' || tab === 'guests') ? ' wide' : ''}`} aria-label={up.busy ? `${t('add')}, ${Math.floor(up.share * 100)}%` : t('add')} onClick={up.busy ? up.show : up.ask}>{up.busy ? <><svg className="ring" viewBox="0 0 52 52" aria-hidden><circle cx="26" cy="26" r="23" /><circle cx="26" cy="26" r="23" pathLength={100} style={{ strokeDashoffset: 100 - up.share * 100 }} /></svg><small className="t-xs">{Math.floor(up.share * 100)}%</small></> : <><Plus strokeWidth={1.5} size={28} aria-hidden /><span aria-hidden><b>{t('add')}</b></span></>}</button>}
       {up.ui}
       {open && at >= 0 && <Lightbox items={list} index={at} onIndex={(i) => { const id = list[i]!.id; history.replaceState(null, '', url(id)); setOpen({ section: open.section, id }) }} onClose={close} onLead={() => { close(); lead() }}
         onRemoved={(id) => { const next = list[at + 1] ?? list[at - 1]; removed([id]); if (next) setOpen({ section: open.section, id: next.id }); else close() }} />}
@@ -161,7 +167,7 @@ function Inner({ first, hero, brand, tab: wanted, photo }: { first: { section: '
       <>
         {album.faces && (found ? <>
           <div className="page stack-s" style={{ paddingBlock: '20px 28px' }}><h2><span className="big num" style={{ display: 'block' }}>{new Intl.NumberFormat(locale).format(found)}</span><span className="t-l" style={{ display: 'block', marginTop: 16 }}>{t('foundOf', { n: found })}</span></h2><p className="mute">{t('selfieGone')}</p>
-            <div className="stack-s" style={{ marginTop: 12, justifyItems: 'start', paddingRight: 88 }}>{canDownload && <button type="button" className="btn" onClick={() => setZip({ scope: 'MINE' })}>{t('downloadMine', { n: found })}</button>}<button type="button" className="link" onClick={() => setFace('find')}>{t('findAgain')}</button></div></div>
+            <div className="stack-s" style={{ marginTop: 12, justifyItems: 'start', paddingRight: 88 }}>{canDownload && <button type="button" className="btn" onClick={() => setZip({ scope: 'MINE' })}>{t('downloadMine', { n: found })}</button>}<button type="button" className="link" onClick={() => setFace('find')}>{t('findAgain')}</button><button type="button" className="link" onClick={forget}>{t('forget')}</button></div></div>
           {feed('mine')}
         </> : <div className="page"><div className="empty" style={{ paddingBottom: own ? 40 : undefined }}>{searched ? <><h2 className="d-l">{t('findNone')}</h2><p className="t-l mute">{t('findNoneText')}</p>{!subscribed && <button type="button" className="btn" onClick={() => setSheet('notify')}>{t('notifyButton')}</button>}<button type="button" className="link" onClick={() => setFace('find')}>{t('findAgain')}</button></> : <><h2 className="d-l">{t('findTitle')}</h2><p className="t-l mute">{t('findText')}</p><button type="button" className="btn" onClick={() => setFace('find')}>{t('findButton')}</button></>}</div></div>)}
         {own > 0 && <><h2 className="d-m page" style={{ padding: '40px var(--margin) 16px' }}>{t('myUploads')}</h2>{feed('uploads', true)}</>}

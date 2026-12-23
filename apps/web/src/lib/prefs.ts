@@ -1,7 +1,7 @@
 /** Interface choices live in cookies, so the server renders the right language and theme at once. */
 const YEAR = 31_536_000
 export const setCookie = (k: string, v: string) => { document.cookie = `${k}=${v}; path=/; max-age=${YEAR}; samesite=lax` }
-export const flag = { get: (k: string) => { try { return localStorage.getItem(k) === '1' } catch { return false } }, set: (k: string) => { try { localStorage.setItem(k, '1') } catch { /* storage blocked */ } } }
+export const flag = { get: (k: string) => { try { return localStorage.getItem(k) === '1' } catch { return false } }, set: (k: string) => { try { localStorage.setItem(k, '1') } catch { /* storage blocked */ } }, clear: (k: string) => { try { localStorage.removeItem(k) } catch { /* storage blocked */ } } }
 /** Selfies leave the phone no larger than the search needs. Re-encoding also drops EXIF. */
 export async function shrinkSelfie(file: Blob, edge = 640): Promise<Blob | null> {
   try {

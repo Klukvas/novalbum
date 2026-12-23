@@ -17,7 +17,7 @@ export function Photo({ k, r, h, sizes, use = ['t', 'g'], alt = '', eager }: { k
   return (
     <span style={{ display: 'block', width: '100%', height: '100%', overflow: 'hidden', background: 'var(--raised)', backgroundImage: placeholder(h), backgroundSize: 'cover' }}>
       <img ref={ref} src={imageUrl(media, k, use[use.length - 1]!, 'jpg')} srcSet={srcSet(media, k, r, use)} sizes={sizes} alt={alt} decoding="async" fetchPriority={eager ? 'high' : undefined} draggable={false} onLoad={() => setReady(true)}
-        style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: ready ? 1 : 0, transition: 'opacity var(--t-fast)' }} />
+        style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: ready ? 1 : 0, transition: 'opacity var(--t-fast), transform 700ms var(--spring)' }} />
     </span>
   )
 }

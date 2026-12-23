@@ -1,4 +1,5 @@
 'use client'
+import { X } from 'lucide-react'
 import { useEffect, useRef, type PointerEvent, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 
@@ -16,6 +17,7 @@ export function Sheet({ open, onClose, label, children }: { open: boolean; onClo
   return (
     <dialog ref={ref} className="sheet" aria-label={label} onClose={() => { if (open) onClose() }} onCancel={(e) => { e.preventDefault(); onClose() }} onClick={(e) => { if (e.target === ref.current) onClose() }}>
       <button type="button" className="grab" aria-label={t('close')} onClick={(e) => { if (e.detail === 0) onClose() }} onPointerDown={(e) => { drag.current = { y: e.clientY, t: e.timeStamp }; e.currentTarget.setPointerCapture(e.pointerId) }} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
+      {open && <button type="button" className="icon sheet-x" aria-label={t('close')} onClick={onClose}><X strokeWidth={1.5} /></button>}
       {open && children}
     </dialog>
   )

@@ -9,7 +9,7 @@ import { Alert, Field, Select, useAction } from '@/ui/controls'
 
 export function Frame({ title, text, children }: { title: string; text?: string; children: ReactNode }) {
   const { brand } = useConfig(), l = useLocale()
-  return <><header className="page top"><Link href={`/${l}`} className="brand">{brand.name}</Link></header><main className="page" style={{ paddingBlock: 'clamp(24px,8vh,88px) 72px' }}><div className="stack" style={{ maxWidth: 420 }}><h1 className="d-l">{title}</h1>{text && <p className="t-l mute" style={{ marginBottom: 8 }}>{text}</p>}{children}</div></main></>
+  return <div className="auth"><header className="page top"><Link href={`/${l}`} className="brand">{brand.name}</Link></header><div className="auth-pic" aria-hidden /><main className="page" style={{ paddingBlock: 'clamp(24px,8vh,88px) 72px' }}><div className="stack" style={{ maxWidth: 420 }}><h1 className="d-l">{title}</h1>{text && <p className="t-l mute" style={{ marginBottom: 8 }}>{text}</p>}{children}</div></main></div>
 }
 const COUNTRIES = 'UA PL AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PT RO SK SI ES SE NO IS CH GB MD GE US CA IL TR AU'.split(' ')
 export function Countries({ value, onChange }: { value?: string; onChange?: (v: string) => void }) {

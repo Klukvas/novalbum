@@ -46,6 +46,8 @@ for (const [label, device] of [['android', devices['Pixel 7']], ['iphone', devic
   await page.getByRole('heading', { name: 'Архів готовий' }).waitFor({ timeout: 40_000 }); await shot('9-archive')
   const href = await page.locator('a.btn').getAttribute('href'), zip = Buffer.from(await (await fetch(href)).arrayBuffer())
   ok(zip.readUInt32LE(0) === 0x04034b50 && zip.length > 50_000, `the archive downloads (${Math.round(zip.length / 1000)} KB)`)
+  await page.goto(link); await page.getByRole('tab', { name: 'Мої фото' }).tap(); await page.getByRole('button', { name: 'Забути мене' }).tap(); await page.getByRole('heading', { name: 'Знайдіть себе' }).waitFor()
+  await page.reload(); await page.getByRole('tab', { name: 'Мої фото' }).tap(); await page.getByRole('heading', { name: 'Знайдіть себе' }).waitFor(); ok(!(await page.locator('.big').count()), 'the search result can be deleted and stays deleted')
   ok(!bad.length, `no browser errors ${bad.join(' | ')}`)
   await ctx.close()
 }
