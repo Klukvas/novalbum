@@ -168,7 +168,7 @@ docker compose --env-file infra/.env.prod -f infra/docker-compose.prod.yml run -
 | CSAM Scanning Tool | — | Cloudflare → Caching → Configuration, подтвердить e-mail для уведомлений |
 | Turnstile | `TURNSTILE_*` | режим invisible |
 | Creem: аккаунт, три товара подписки и один разовый, вебхук на `/api/webhooks/billing` | `CREEM_*`, `BILLING_DRIVER=creem` | сначала тестовый режим; реальный обмен с Creem не проверен |
-| Resend и записи SPF, DKIM, DMARC | `RESEND_API_KEY`, `MAIL_FROM`, `MAIL_DRIVER=resend` | реальная доставка не проверена |
+| Brevo и записи DKIM, DMARC | `BREVO_API_KEY`, `MAIL_FROM`, `MAIL_DRIVER=brevo` | реальная доставка не проверена |
 | Sentry, uptime | `SENTRY_DSN*`, `BACKUP_PING_URL` | по желанию |
 | Юрист: `legal/` | `FACES_EU_ENABLED` | до вашего подтверждения тексты не опубликованы, поиск по лицу для ЕС выключен |
 | Вычитка носителями | `apps/web/messages/dictionary.tsv` | таблица: ключ, uk, pl, en. Польский и английский писал не носитель |

@@ -21,7 +21,7 @@
 | [Сервер Hetzner CPX42](https://www.hetzner.com/cloud/regular-performance/), 8 vCPU и 16 ГБ | €59,49 в Хельсинки, €69,99 в Нюрнберге |
 | [Hetzner Object Storage](https://www.hetzner.com/storage/object-storage/) | €6,49, внутри 1 ТБ; дальше €0,0087 за ТБ в час |
 | [Cloudflare R2](https://developers.cloudflare.com/r2/pricing/) | по объёму, на старте почти ноль |
-| [Resend](https://resend.com/pricing) | $0 до 100 писем в день; $20 с первой настоящей свадьбы: гостям уходят письма «фото готовы» |
+| [Brevo](https://www.brevo.com/pricing/) | $0 до [300 писем в день](https://www.brevo.com/features/email-api/), внизу письма [значок «Sent with Brevo»](https://help.brevo.com/hc/en-us/articles/208580669). Перед первой большой свадьбой нужен платный тариф: гостям уходят письма «фото готовы» |
 | Creem | [3,9 % и 40 центов](https://www.creem.io/pricing) с платежа. Вывод: 7 € или 1 %, [что больше](https://docs.creem.io/merchant-of-record/finance/payouts) |
 
 Итого около €70–80 в месяц до первых клиентов, плюс домен и юрист. В день проверки CPX42 в Хельсинки был недоступен для заказа. Замена: CCX23 (4 выделенных ядра, 16 ГБ) за €73,49; фото будут обрабатываться медленнее.
@@ -55,7 +55,7 @@
 | A | `www` | адрес сервера | серое | шаг 2 |
 | CNAME | `media` | создаёт сам Cloudflare, когда домен привязан к бакету | оранжевое | этот шаг |
 | MX, TXT | `novalbum.com` | Email Routing для `support@` и `abuse@` | — | **готово** |
-| MX, TXT | `mail` и его поддомены | со вкладки Records в Resend | — | шаг 3 |
+| TXT или CNAME | код Brevo и DKIM | со страницы домена в Brevo | серое | шаг 3 |
 | TXT | `_dmarc` | `v=DMARC1; p=none; rua=mailto:support@novalbum.com` | — | шаг 3 |
 
 ### 2. Hetzner
@@ -68,13 +68,16 @@
 
 **Готово, когда** `ssh root@адрес docker --version` отвечает, а в `/var/log/cloud-init-output.log` последняя строка `server is ready`.
 
-### 3. Resend
+### 3. Brevo
 
-1. Domains → Add: [отдельный поддомен](https://resend.com/docs/dashboard/domains/introduction), например `mail.novalbum.com`, регион Ireland. Данные о письмах Resend хранит в США в любом регионе, это уже написано в политике.
-2. Перенесите в Cloudflare записи с вкладки Records точно как есть, без проксирования. Добавьте DMARC: TXT `_dmarc`, значение `v=DMARC1; p=none; rua=mailto:support@novalbum.com`.
-3. Ключ с правом Sending access.
+1. Settings → Senders, Domains & Dedicated IPs → Domains → Add a domain: `novalbum.com`, ручная настройка.
+2. Перенесите в Cloudflare записи, которые покажет Brevo, без проксирования. Почтовые записи `MX` и `v=spf1`, которые уже есть, не трогайте: на них держится приём писем на `support@`.
+3. DMARC: TXT `_dmarc`, значение `v=DMARC1; p=none; rua=mailto:support@novalbum.com`. Запись должна быть одна.
+4. SMTP & API → API Keys: новый ключ, записать в `BREVO_API_KEY`.
+5. Security → [Authorised IPs](https://developers.brevo.com/docs/ip-security): если блокировка чужих адресов включена, добавьте адрес сервера.
+6. Settings → Transactional emails → Tracking: включите анонимный учёт. Полностью отключить отслеживание открытий и ссылок Brevo позволяет не на всех тарифах, поэтому юристу скажите об этом до публикации политики.
 
-**Готово, когда** домен имеет статус Verified. Обычно до 15 минут, иногда до 72 часов.
+**Готово, когда** домен в Brevo имеет статус Authenticated.
 
 ### 4. Creem в тестовом режиме
 

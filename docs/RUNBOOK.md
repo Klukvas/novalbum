@@ -33,7 +33,7 @@ dc exec -T api sh -c 'curl -s -H "Authorization: Bearer $METRICS_TOKEN" http://1
 
 1. Получить согласие владельца на деплой и аккаунты.
 2. Сервер с Docker и Compose, `git`, `curl`, bash. Клонировать репозиторий.
-3. `cp .env.example infra/.env.prod`, заполнить по [ENV.md](ENV.md). Обязательно `NODE_ENV=production`, `BILLING_DRIVER=creem`, `MAIL_DRIVER=resend`.
+3. `cp .env.example infra/.env.prod`, заполнить по [ENV.md](ENV.md). Обязательно `NODE_ENV=production`, `BILLING_DRIVER=creem`, `MAIL_DRIVER=brevo`.
 4. DNS: A-записи сайта на сервер, домен медиа привязать к бакету R2.
 5. Бакеты оригиналов, архива, медиа и бэкапов. Если ключ не имеет прав на настройку бакета, вручную задать: CORS originals (`PUT`, `GET`, `HEAD`, любые origin и заголовки, expose `ETag`), CORS media (`GET`, `HEAD`), lifecycle «прерывать незавершённый multipart через 3 дня».
 6. `scripts/preflight.sh`, исправить все `FAIL`. Затем `DEPLOY_CONFIRMED=yes` и `scripts/deploy.sh`.
@@ -78,7 +78,7 @@ scripts/rollback.sh <tag>
 | `S3_*`, `MEDIA_S3_*` | выпустить новый ключ, применить, отозвать старый. Выданные presigned-ссылки перестанут работать |
 | `BACKUP_PASSPHRASE` | на месте не меняется: нужен новый пустой бакет (или путь) и новая полная копия; старые копии читаются только старой фразой |
 | `BACKUP_S3_*` | `dc up -d postgres backup`, затем проверить `info` |
-| `RESEND_API_KEY`, `CREEM_API_KEY`, `CLOUDFLARE_API_TOKEN` | новый, применить, отозвать старый |
+| `BREVO_API_KEY`, `CREEM_API_KEY`, `CLOUDFLARE_API_TOKEN` | новый, применить, отозвать старый |
 | `CREEM_WEBHOOK_SECRET` | сменить в Creem и сразу в env; отклонённые события Creem нужно переотправить |
 
 Замечание про `APP_SECRET`: `GET /api/g/:token` не проверяет подпись cookie и считает гостя начавшим сессию, а остальные эндпоинты его отклоняют.
@@ -128,9 +128,10 @@ dc exec -T worker node -e "const {Queue}=require('bullmq'),R=require('ioredis');
 
 | Проверка | Действие |
 | --- | --- |
-| `val MAIL_DRIVER` равен `resend`? | `smtp` допустим только с настоящим сервером в `SMTP_URL` |
-| `dc logs worker`, задачи `mail` | `resend 4xx`: ключ, домен, `MAIL_FROM`; 8 попыток примерно за 6 минут, затем повторить задачи очереди `mail` |
-| Записи SPF, DKIM, DMARC, журнал Resend | исправить DNS |
+| `val MAIL_DRIVER` равен `brevo`? | `smtp` допустим только с настоящим сервером в `SMTP_URL` |
+| `dc logs worker`, задачи `mail` | `brevo 4xx`: ключ, домен, `MAIL_FROM`; 8 попыток примерно за 6 минут, затем повторить задачи очереди `mail` |
+| Письма встали после 300 за день | бесплатный тариф Brevo кончился: перейти на платный, затем повторить задачи очереди `mail` |
+| Записи SPF, DKIM, DMARC, журнал Brevo | исправить DNS |
 | Настройки писем аккаунта, отписка гостя | это штатно |
 
 ### Отклоняются вебхуки

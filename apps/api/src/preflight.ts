@@ -84,15 +84,12 @@ async function names() {
 }
 
 async function mail() {
-  if (env.MAIL_DRIVER !== 'resend') return say('warn', 'mail', 'SMTP is used, delivery is not checked')
+  if (env.MAIL_DRIVER !== 'brevo') return say('warn', 'mail', 'SMTP is used, delivery is not checked')
   const domain = (/@([^>\s]+)/.exec(env.MAIL_FROM)?.[1] ?? '').toLowerCase()
-  await check(`Resend: ${domain}`, async () => {
-    const r = await get('https://api.resend.com/domains?limit=100', { headers: { authorization: `Bearer ${env.RESEND_API_KEY}` } })
-    // A key that may only send is the safer one, but it cannot read the list of domains.
-    if (r.status === 401 && /restricted/i.test(await r.clone().text())) { say('warn', 'Resend', 'the key may only send: check the domain in the Resend panel'); return 'the key is accepted' }
-    must(r.ok, `answered ${r.status}`)
-    const d = ((await r.json()) as { data: { name: string; status: string }[] }).data.find((x) => x.name === domain)
-    must(d, 'the domain of MAIL_FROM is not in this account'); must(d!.status === 'verified', `status is ${d!.status}`)
+  await check(`Brevo: ${domain}`, async () => {
+    const r = await get(`https://api.brevo.com/v3/senders/domains/${encodeURIComponent(domain)}`, { headers: { 'api-key': env.BREVO_API_KEY! } })
+    must(r.status !== 401, 'the key is refused, or this server is not among the authorised IPs: Brevo, Security, Authorised IPs'); must(r.status !== 404, 'the domain of MAIL_FROM is not in this account'); must(r.ok, `answered ${r.status}`)
+    const d = (await r.json()) as { verified: boolean; authenticated: boolean }; must(d.verified && d.authenticated, `verified: ${d.verified}, authenticated: ${d.authenticated}. Check the DNS records`)
   })
   await check(`DMARC: ${domain}`, async () => { const { resolveTxt } = await import('node:dns/promises'), own = await resolveTxt(`_dmarc.${domain}`).catch(() => []), up = own.length ? own : await resolveTxt(`_dmarc.${domain.split('.').slice(-2).join('.')}`); must(up.flat().join('').startsWith('v=DMARC1'), 'no record') }, 'warn')
 }

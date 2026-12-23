@@ -32,10 +32,10 @@ const schema = z.object({
   S3_BUCKET_MEDIA: z.string().default('media'),
   S3_BUCKET_ARCHIVE: z.string().default('archive'),
 
-  MAIL_DRIVER: z.enum(['smtp', 'resend']).default('smtp'),
+  MAIL_DRIVER: z.enum(['smtp', 'brevo']).default('smtp'),
   MAIL_FROM: z.string().default('no-reply@example.com'),
   SMTP_URL: z.string().default('smtp://127.0.0.1:1025'),
-  RESEND_API_KEY: optional,
+  BREVO_API_KEY: optional,
 
   BILLING_DRIVER: z.enum(['fake', 'creem']).default('fake'),
   CREEM_API_KEY: optional,
@@ -76,8 +76,8 @@ const schema = z.object({
   if (v.MEDIA_S3_ENDPOINT) { need(v.MEDIA_S3_ACCESS_KEY, 'MEDIA_S3_ACCESS_KEY'); need(v.MEDIA_S3_SECRET_KEY, 'MEDIA_S3_SECRET_KEY') }
   // Local stand-ins would give paid plans away and lose every letter without a word.
   need(v.BILLING_DRIVER === 'creem' || process.env.REHEARSAL === 'yes', 'BILLING_DRIVER')
-  need(v.MAIL_DRIVER === 'resend' || !v.SMTP_URL.includes('127.0.0.1'), 'MAIL_DRIVER')
-  if (v.MAIL_DRIVER === 'resend') need(v.RESEND_API_KEY, 'RESEND_API_KEY')
+  need(v.MAIL_DRIVER === 'brevo' || !v.SMTP_URL.includes('127.0.0.1'), 'MAIL_DRIVER')
+  if (v.MAIL_DRIVER === 'brevo') need(v.BREVO_API_KEY, 'BREVO_API_KEY')
   if (v.BILLING_DRIVER === 'creem') { need(v.CREEM_API_KEY, 'CREEM_API_KEY'); need(v.CREEM_WEBHOOK_SECRET !== 'whsec_local', 'CREEM_WEBHOOK_SECRET') }
 })
 

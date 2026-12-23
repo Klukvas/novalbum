@@ -52,7 +52,7 @@ LEGAL_ADDRESS=Kyiv
 LEGAL_DATE=01.01.2030
 LOG_LEVEL=info
 CREEM_API_KEY=
-RESEND_API_KEY=
+BREVO_API_KEY=
 X
 source scripts/_prod.sh
 keep=; build=1; for a in "$@"; do [ "$a" = --keep ] && keep=1; [ "$a" = --no-build ] && build=; done

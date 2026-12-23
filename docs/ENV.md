@@ -83,9 +83,9 @@
 
 | Переменная | Назначение | По умолчанию | Прод | Где взять |
 | --- | --- | --- | --- | --- |
-| `MAIL_DRIVER` | `smtp` или `resend` | `smtp` | код: `resend` или `smtp` с нелокальным `SMTP_URL` | |
+| `MAIL_DRIVER` | `smtp` или `brevo` | `smtp` | код: `brevo` или `smtp` с нелокальным `SMTP_URL` | |
 | `MAIL_FROM` | адрес отправителя | `no-reply@example.com` | да | домен с SPF, DKIM, DMARC |
-| `RESEND_API_KEY` | ключ Resend | нет | код при `resend` | Resend |
+| `BREVO_API_KEY` | ключ Brevo | нет | код при `brevo` | Brevo |
 | `SMTP_URL` | SMTP | `smtp://127.0.0.1:1025` | при `smtp` | |
 | `BILLING_DRIVER` | `fake` или `creem` | `fake` | код: `creem`. С `fake` процесс в проде не стартует, исключение только для репетиции (`REHEARSAL=yes`) | |
 | `CREEM_API_KEY` | ключ API | нет | код при `creem` | Creem |
@@ -148,4 +148,4 @@
 
 ## Проверка
 
-`scripts/preflight.sh` сверяет заполненный файл с настоящими сервисами: DNS, хранилища и CORS, CDN, очистка кэша, бакет копий, Resend, DMARC, товары и цены в Creem. `scripts/deploy.sh` запускает её сам после сборки и останавливается на `FAIL`. `SKIP_PREFLIGHT=yes` в `infra/.env.prod` отключает её, если лежит сам внешний сервис, а выпустить исправление нужно.
+`scripts/preflight.sh` сверяет заполненный файл с настоящими сервисами: DNS, хранилища и CORS, CDN, очистка кэша, бакет копий, Brevo, DMARC, товары и цены в Creem. `scripts/deploy.sh` запускает её сам после сборки и останавливается на `FAIL`. `SKIP_PREFLIGHT=yes` в `infra/.env.prod` отключает её, если лежит сам внешний сервис, а выпустить исправление нужно.

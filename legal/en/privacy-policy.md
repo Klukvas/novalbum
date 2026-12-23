@@ -18,7 +18,7 @@ Version 0.1. Effective: {date}.
 | Selfie | one search | explicit consent | deleted immediately |
 | Shoot enquiry | passing to the photographer | consent | until the photographer deletes it |
 
-**Who receives data.** Hetzner Online GmbH (servers, originals, backups; Germany or Finland), Cloudflare (previews and form protection; storage in the EU jurisdiction, delivery worldwide), Resend (e-mail; USA), Creem (payments, Merchant of Record), Sentry (technical errors). We do not sell data. Transfers outside the EEA: standard contractual clauses.
+**Who receives data.** Hetzner Online GmbH (servers, originals, backups; Germany or Finland), Cloudflare (previews and form protection; storage in the EU jurisdiction, delivery worldwide), Brevo (e-mail; France, EU), Creem (payments, Merchant of Record), Sentry (technical errors). We do not sell data. Transfers outside the EEA: standard contractual clauses.
 
 **Cookies.** Only necessary ones: photographer session, album guest identifier, PIN confirmation, language and theme. No advertising or analytics cookies, hence no banner.
 

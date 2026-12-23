@@ -18,7 +18,7 @@ Wersja 0.1. Obowiązuje od: {date}.
 | Selfie | jedno wyszukanie | wyraźna zgoda | usuwane natychmiast |
 | Zapytanie o sesję | przekazanie fotografowi | zgoda | do usunięcia przez fotografa |
 
-**Komu przekazujemy.** Hetzner Online GmbH (serwery, oryginały, kopie zapasowe; Niemcy lub Finlandia), Cloudflare (podglądy i ochrona formularzy; magazyn w jurysdykcji UE, dostarczanie globalne), Resend (wiadomości; USA), Creem (płatności, Merchant of Record), Sentry (błędy techniczne). Danych nie sprzedajemy. Przekazywanie poza EOG: standardowe klauzule umowne.
+**Komu przekazujemy.** Hetzner Online GmbH (serwery, oryginały, kopie zapasowe; Niemcy lub Finlandia), Cloudflare (podglądy i ochrona formularzy; magazyn w jurysdykcji UE, dostarczanie globalne), Brevo (wiadomości; Francja, UE), Creem (płatności, Merchant of Record), Sentry (błędy techniczne). Danych nie sprzedajemy. Przekazywanie poza EOG: standardowe klauzule umowne.
 
 **Cookie.** Tylko niezbędne: sesja fotografa, identyfikator gościa w albumie, potwierdzenie PIN, język i motyw. Bez reklamowych i analitycznych, dlatego nie ma banera.
 
