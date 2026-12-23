@@ -15,10 +15,10 @@
 
 ## Что сделать вам после запуска (30 минут)
 
-1. **[Google Search Console](https://search.google.com/search-console)** → добавить ресурс → «Префикс URL» → способ «HTML-тег». Код из `content="…"` запишите в `GOOGLE_SITE_VERIFICATION`, запустите `scripts/deploy.sh`, нажмите «Подтвердить». Если домен в Cloudflare, можно выбрать «Домен» и запись DNS, тогда код в файле не нужен.
+1. **[Google Search Console](https://search.google.com/search-console)** → добавить ресурс → «Префикс URL» → способ «HTML-тег». Код из `content="…"` запишите: `scripts/github-env.sh GOOGLE_SITE_VERIFICATION`, затем Re-run «Roll out», нажмите «Подтвердить». Если домен в Cloudflare, можно выбрать «Домен» и запись DNS, тогда код в файле не нужен.
 2. Там же: Sitemaps → `sitemap.xml` → отправить. Затем «Проверка URL» для главной и двух страниц `/for/…` → «Запросить индексирование».
 3. **[Bing Webmaster Tools](https://www.bing.com/webmasters)** → «Импорт из Google Search Console». Bing питает и часть других поисковиков.
-4. `INDEXNOW_KEY`: `openssl rand -hex 16`, вписать в `infra/.env.prod` до деплоя.
+4. `INDEXNOW_KEY`: открытый ключ, `openssl rand -hex 16 | scripts/github-env.sh INDEXNOW_KEY` (или `gh variable set INDEXNOW_KEY --env production`), затем Re-run «Roll out».
 5. **Google Business Profile** заводите, только если есть реальный адрес или выезд к клиентам. Для чистого онлайн-сервиса правила этого не допускают.
 
 ## Чего ждать

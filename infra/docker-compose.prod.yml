@@ -1,5 +1,5 @@
 # Production on one server.
-# Usage: scripts/deploy.sh. Values come from infra/.env.prod (template: .env.example).
+# Usage: scripts/deploy.sh. Values come from infra/.env.prod, which every rollout writes from the GitHub environment production.
 name: qr-album
 x-app: &app
   env_file: ${APP_ENV_FILE:-.env.prod}

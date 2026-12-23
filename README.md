@@ -101,9 +101,11 @@ node e2e/photographer.mjs
 
 ## Прод
 
-> Выкатывает GitHub Actions после каждого изменения в `main`, порядок в [LAUNCH.md](docs/LAUNCH.md). `scripts/deploy.sh` не запустится, пока в `infra/.env.prod` нет `DEPLOY_CONFIRMED=yes`.
+> Выкатывает GitHub Actions после каждого изменения в `main`, порядок в [LAUNCH.md](docs/LAUNCH.md). Настройки и ключи хранит GitHub environment `production`: каждая выкатка и откат пишут из него `infra/.env.prod` на сервере (`scripts/env-render.py`), задаются они с компьютера владельца через `scripts/github-env.sh`, см. [ENV.md](docs/ENV.md#прод-откуда-берутся-значения).
 
 Один сервер, `infra/docker-compose.prod.yml`: Caddy, сайт, API, воркер, сервис лиц, Postgres, Redis, бэкапы.
+
+Без GitHub Actions (своя установка) файл заполняют руками. `scripts/deploy.sh` не запустится, пока в нём нет `DEPLOY_CONFIRMED=yes`:
 
 ```bash
 cp .env.example infra/.env.prod
@@ -139,13 +141,13 @@ scripts/restore-check.sh
 scripts/restore-check.sh "2026-06-21 03:00:00+00"
 ```
 
-Восстановление после потери сервера: заполнить `infra/.env.prod` теми же значениями, затем
+Восстановление после потери сервера: новый сервер и Re-run «Roll out», он запишет `infra/.env.prod` из environment `production` (порядок в [RUNBOOK](docs/RUNBOOK.md#восстановление)), затем
 
 ```bash
 docker compose --env-file infra/.env.prod -f infra/docker-compose.prod.yml run --rm --no-deps --user root --entrypoint bash backup -c 'install -d -o postgres -g postgres -m 700 "$PGDATA" && su postgres -s /bin/bash -c restore.sh'
 ```
 
-и `scripts/deploy.sh`. Оригиналы фото в этот бэкап не входят: их хранит Object Storage.
+и снова «Roll out». Оригиналы фото в этот бэкап не входят: их хранит Object Storage.
 
 ### Мониторинг
 
@@ -157,7 +159,7 @@ docker compose --env-file infra/.env.prod -f infra/docker-compose.prod.yml run -
 
 По шагам, с ценами и проверками: [docs/LAUNCH.md](docs/LAUNCH.md).
 
-Ничего из этого не создано. Всё подставляется в `infra/.env.prod`.
+Ничего из этого не создано. Ключи кладёт в GitHub environment `production` скрипт `scripts/github-env.sh`, на сервер их приносит выкатка.
 
 | Что | Переменные | Заметки |
 | --- | --- | --- |

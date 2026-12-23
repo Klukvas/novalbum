@@ -33,15 +33,15 @@ dc exec -T api sh -c 'curl -s -H "Authorization: Bearer $METRICS_TOKEN" http://1
 
 1. Получить согласие владельца на деплой и аккаунты.
 2. Сервер из `infra/server-init.sh`, ключ GitHub для пользователя `deploy`, переменные репозитория. Скрипты приносит первая выкатка.
-3. `cp .env.example infra/.env.prod`, заполнить по [ENV.md](ENV.md). Обязательно `NODE_ENV=production`, `BILLING_DRIVER=creem`, `MAIL_DRIVER=brevo`.
+3. Environment `production` в GitHub и `scripts/github-env.sh` со своего компьютера ([ENV.md](ENV.md#прод-откуда-берутся-значения)). `infra/.env.prod` на сервере пишет каждая выкатка и откат, руками его не заполняют.
 4. DNS: A-записи сайта на сервер, домен медиа привязать к бакету R2.
 5. Бакеты оригиналов, архива, медиа и бэкапов. Если ключ не имеет прав на настройку бакета, вручную задать: CORS originals (`PUT`, `GET`, `HEAD`, любые origin и заголовки, expose `ETag`), CORS media (`GET`, `HEAD`), lifecycle «прерывать незавершённый multipart через 3 дня».
-6. `scripts/preflight.sh`, исправить все `FAIL`. Затем `DEPLOY_CONFIRMED=yes` и `scripts/deploy.sh`.
+6. Actions → CI → Run workflow: выкатка запускает `scripts/preflight.sh`, исправить все `FAIL` и повторить «Roll out».
 7. `scripts/smoke.sh https://<домен>`, `scripts/restore-check.sh`, настроить uptime на `/api/health`.
 
 ## Деплой
 
-Сам, после изменения в `main` (`.github/workflows/ci.yml`). `scripts/release.sh` приносит на сервер `infra/` и `scripts/`, затем `scripts/deploy.sh`. Порядок: образы, проверка настроек, копия БД (если уже есть `infra/.current`), миграции и seed (`migrate`), запуск с ожиданием health, smoke, удаление старых образов (`scripts/clean-images.sh`).
+Сам, после изменения в `main` (`.github/workflows/ci.yml`). `scripts/release.sh` собирает настройки из environment `production`, приносит на сервер `infra/` и `scripts/`, записывает `infra/.env.prod`, затем `scripts/deploy.sh`. Порядок: образы, проверка настроек, копия БД (если уже есть `infra/.current`), миграции и seed (`migrate`), запуск с ожиданием health, smoke, удаление старых образов (`scripts/clean-images.sh`).
 
 Автоматический откат срабатывает, если контейнер не стал healthy или не прошёл smoke. Если не удались сборка или миграция, работает прежняя версия и откат не нужен.
 
@@ -62,26 +62,41 @@ scripts/rollback.sh <tag>
 | --- | --- |
 | Проверить копию (раз в месяц) | `scripts/restore-check.sh` |
 | Состояние на момент времени во временный контейнер | `scripts/restore-check.sh "2026-06-21 03:00:00+00"` |
-| Сервер потерян | та же `infra/.env.prod` и команда восстановления из [README](../README.md#бэкапы-postgres), затем `scripts/deploy.sh` |
+| Сервер потерян | новый сервер (`DEPLOY_HOST`, `DEPLOY_HOST_KEY`), Re-run «Roll out»: он принесёт скрипты и запишет `infra/.env.prod` из environment. Затем команда восстановления из [README](../README.md#бэкапы-postgres) и снова «Roll out». Первая выкатка поднимет сервис на пустой базе; этот порядок ещё не репетировался |
 | Список копий | `dc exec -T -u postgres backup pgbackrest --stanza=main info` |
 | Сделать полную копию сейчас | `dc exec -T backup backup.sh once` |
 
 `restore-check.sh` удаляет временный контейнер при выходе: он проверяет копию, а не отдаёт данные. Оригиналы фото в бэкап БД не входят. Redis после потери не восстанавливают: задача `stuck` заново ставит обработку из БД; письма и архивы, ждавшие в очереди, пропадут.
 
+## Настройки
+
+Значения живут в GitHub environment `production`. Каждая выкатка и откат собирают из них `infra/.env.prod` и заменяют файл на сервере целиком (`scripts/env-install.sh`); правки на сервере пропадают. Порядок и пометки: [ENV.md](ENV.md#прод-откуда-берутся-значения).
+
+Изменить значение: на своём компьютере `scripts/github-env.sh ИМЯ`, затем Actions → CI → последний запуск → Re-run job «Roll out» (или Actions → Rollback с текущей версией: он тоже пишет файл и пересоздаёт `web`, `api`, `worker`, `faces`).
+
+`APP_SECRET`, `POSTGRES_PASSWORD` и `BACKUP_PASSPHRASE` после появления базы (том `qr-album_pg`) `scripts/env-install.sh` заменить не даст: выкатка остановится с `ИМЯ differs from the value this server already uses`, старый файл останется. `scripts/github-env.sh` такие секреты тоже не перезаписывает. Вернуть в GitHub значение с сервера:
+
+```bash
+gh secret delete POSTGRES_PASSWORD --env production
+ssh deploy@<сервер> "grep '^POSTGRES_PASSWORD=' /opt/qr-album/infra/.env.prod" | cut -d= -f2- | tr -d "'\"" | scripts/github-env.sh POSTGRES_PASSWORD
+```
+
+Сменить такой секрет намеренно (утечка): выполнить шаги из таблицы ниже, на сервере удалить строку (`sed -i '/^POSTGRES_PASSWORD=/d' infra/.env.prod`), задать новое значение через `gh secret delete` и `scripts/github-env.sh ИМЯ` и повторить «Roll out». Пустое старое значение замена не трогает.
+
 ## Смена ключей
 
-После правки `infra/.env.prod` примените: `scripts/rollback.sh "$(cat infra/.current)"` (пересоздаёт `web`, `api`, `worker`, `faces` на той же версии).
+Новое значение через `scripts/github-env.sh ИМЯ` и Re-run «Roll out», см. «Настройки» выше.
 
 | Ключ | Порядок и последствия |
 | --- | --- |
 | `APP_SECRET` | все фотографы разлогинятся, PIN спросят снова, гости и пары теряют права. Из-за ошибки (см. ниже) гость со старой cookie получает `guest_required`, пока не очистит cookie. Менять только при утечке |
 | `FACES_TOKEN`, `METRICS_TOKEN` | просто применить |
-| `POSTGRES_PASSWORD` | сначала `ALTER ROLE ... PASSWORD` в psql, затем `POSTGRES_PASSWORD` и `DATABASE_URL`, применить; для `postgres` и `backup`: `dc up -d postgres backup` |
+| `POSTGRES_PASSWORD` | сначала `ALTER ROLE ... PASSWORD` в psql, затем новый секрет по «Настройки» выше (`DATABASE_URL` соберётся сам), «Roll out»; для `postgres` и `backup`: `dc up -d postgres backup` |
 | `S3_*`, `MEDIA_S3_*` | выпустить новый ключ, применить, отозвать старый. Выданные presigned-ссылки перестанут работать |
 | `BACKUP_PASSPHRASE` | на месте не меняется: нужен новый пустой бакет (или путь) и новая полная копия; старые копии читаются только старой фразой |
 | `BACKUP_S3_*` | `dc up -d postgres backup`, затем проверить `info` |
 | `BREVO_API_KEY`, `CREEM_API_KEY`, `CLOUDFLARE_API_TOKEN` | новый, применить, отозвать старый |
-| `CREEM_WEBHOOK_SECRET` | сменить в Creem и сразу в env; отклонённые события Creem нужно переотправить |
+| `CREEM_WEBHOOK_SECRET` | сменить в Creem и сразу в environment (`scripts/github-env.sh`), Re-run «Roll out»; отклонённые события Creem нужно переотправить |
 
 Замечание про `APP_SECRET`: `GET /api/g/:token` не проверяет подпись cookie и считает гостя начавшим сессию, а остальные эндпоинты его отклоняют.
 

@@ -1,5 +1,5 @@
 /**
- * Creates the products in Creem with the prices of config/plans.ts and prints the line for infra/.env.prod.
+ * Creates the products in Creem with the prices of config/plans.ts and prints CREEM_PRODUCTS for the environment production.
  * Running it again changes nothing twice: every product carries our own key.
  *   CREEM_API_KEY=creem_test_... node scripts/creem-products.mjs
  *   CREEM_API_KEY=creem_...      node scripts/creem-products.mjs --live
@@ -25,3 +25,4 @@ for (const { k, ...p } of products) {
   console.error(`${k}  $${p.price / 100}  ${out[k]}`)
 }
 console.log(`CREEM_PRODUCTS=${JSON.stringify(out)}`)
+console.error('Store the JSON after = on your computer: pbpaste | scripts/github-env.sh CREEM_PRODUCTS, then re-run "Roll out".')
