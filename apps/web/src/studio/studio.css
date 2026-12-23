@@ -55,3 +55,4 @@
 @media (hover:hover){.card-o:hover .card-p{transform:translateY(-2px)}}
 @media (max-width:479px){.cards{grid-template-columns:1fr 1fr;gap:20px 16px}.card-p{width:min(100%,132px);margin-inline:auto}}
 @media (prefers-reduced-motion:reduce){.card-p{transition:none}}
+.steps-n{display:grid;gap:8px;padding-left:20px;list-style:decimal}.steps-n li::marker{color:var(--ink-2);font-variant-numeric:tabular-nums}#lightroom{scroll-margin-top:24px}

@@ -27,13 +27,14 @@ import { AlbumService } from './studio/album.service'
 import { AlbumsController } from './studio/albums.controller'
 import { AuthController } from './studio/auth.controller'
 import { BrandController } from './studio/brand.controller'
+import { AppKeyGuard, LightroomController, LightroomKeysController } from './studio/lightroom.controller'
 import { ModerationController } from './studio/moderation.controller'
 import { ModerationService } from './studio/moderation.service'
 
-const services = [Notifier, AlbumService, ModerationService, FacesService, UploadService, ExportService, BillingService, { provide: PaymentProvider, useClass: env.BILLING_DRIVER === 'creem' ? CreemProvider : FakeProvider }]
+const services = [Notifier, AppKeyGuard, AlbumService, ModerationService, FacesService, UploadService, ExportService, BillingService, { provide: PaymentProvider, useClass: env.BILLING_DRIVER === 'creem' ? CreemProvider : FakeProvider }]
 @Module({
   imports: [CoreModule],
-  controllers: [HealthController, AuthController, AlbumsController, ModerationController, BrandController, StudioUploadsController, GuestUploadsController, ExportsController, FacesController, GuestController, WishesController, ImportsController, PublicController, BillingController],
+  controllers: [HealthController, LightroomKeysController, LightroomController, AuthController, AlbumsController, ModerationController, BrandController, StudioUploadsController, GuestUploadsController, ExportsController, FacesController, GuestController, WishesController, ImportsController, PublicController, BillingController],
   providers: services,
 })
 export class ApiModule {}

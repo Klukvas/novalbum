@@ -20,6 +20,8 @@ export class Queues implements OnModuleDestroy {
   /** Job ids make enqueueing idempotent while a job is still waiting or running. */
   /** `calm`: a whole shoot being moved in must not hold up guests at a party. */
   image(kind: ImageJob, photoId: string, calm = false) { return this.all.images.add(kind, { photoId }, { priority: calm ? PRIORITY.large : PRIORITY[kind], jobId: `${kind}-${photoId}` }) }
+  /** The file behind a photo changed. A job that failed on the old one still holds its id, so it goes first. */
+  async again(photoId: string) { for (const k of ['thumb', 'large', 'faces']) await this.all.images.remove(`${k}-${photoId}`).catch(() => 0); await this.image('thumb', photoId) }
   images(kind: ImageJob, ids: string[]) { return this.all.images.addBulk(ids.map((photoId) => ({ name: kind, data: { photoId }, opts: { priority: PRIORITY[kind], jobId: `${kind}-${photoId}` } }))) }
   video(photoId: string) { return this.all.video.add('transcode', { photoId }, { jobId: `video-${photoId}`, attempts: 2 }) }
   voice(id: string) { return this.all.voice.add('voice', { id }, { jobId: `voice-${id}`, attempts: 3 }) }

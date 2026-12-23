@@ -45,19 +45,26 @@ export function cardLayout(c: CardInput, measure: Measure): CardItem[] {
   }
   /** Long studio names lose their end, never the layout. */
   const cut = (s: string, w: number, size: number) => { if (measure(s, 't', size) <= w) return s; let v = s; while (v && measure(`${v}…`, 't', size) > w) v = v.slice(0, -1); return `${v.trimEnd()}…` }
-  const second = (x: number, y: number, size: number, center = false) => {
-    const and = `${t.and} `, wa = measure(and, 'i', size), at = center ? x + (inner - wa - measure(c.nameB!, 'd', size, true)) / 2 : x
-    line(and, at, y, inner, size, 'i', ink); line(c.nameB!, at + wa, y, inner, size, 'd', ink, 'l', true)
+  // A long title of an event without a second name takes that name's line instead of shrinking to nothing.
+  const words = c.nameB ? [] : c.nameA.split(' '), half = words.length < 2 || c.nameA.length < 16 ? 0 : words.reduce((best, _, i) => { const off = (n: number) => Math.abs(words.slice(0, n).join(' ').length - c.nameA.length / 2); return i && off(i) < off(best) ? i : best }, 1)
+  const first = half ? words.slice(0, half).join(' ') : c.nameA, rest = half ? words.slice(half).join(' ') : c.nameB, and = half || !rest ? '' : `${t.and} `
+  const size = (w: number, max: number) => { let s = Math.min(max, fitNames(first, rest && (half ? rest.slice(2) : rest), w, max)); const widest = () => Math.max(measure(first, 'd', s, true), rest ? (and ? measure(and, 'i', s) : 0) + measure(rest, 'd', s, true) : 0); while (s > 9 && widest() > w) s -= 0.5; return s }
+  /** Both lines of names from the baseline `y`. Returns the last baseline. */
+  const names = (w: number, y: number, s: number, center = false) => {
+    const short = (v: string, room: number) => { let o = v; while (o && measure(o === v ? o : `${o}…`, 'd', s, true) > room) o = o.slice(0, -1); return o === v ? v : `${o.trimEnd()}…` }
+    line(short(first, w), M, y, w, s, 'd', ink, center ? 'c' : 'l', true)
+    if (!rest) return y
+    const wa = and ? measure(and, 'i', s) : 0, text = short(rest, w - wa), at = center ? M + (w - wa - measure(text, 'd', s, true)) / 2 : M
+    if (and) line(and, at, y + s, w, s, 'i', ink)
+    line(text, at + wa, y + s, w, s, 'd', ink, 'l', true)
+    return y + s
   }
-  const fit = (w: number, max: number) => { let s = Math.min(max, fitNames(c.nameA, c.nameB, w, max)); const widest = () => Math.max(measure(c.nameA, 'd', s, true), c.nameB ? measure(`${t.and} `, 'i', s) + measure(c.nameB, 'd', s, true) : 0); while (s > 8 && widest() > w) s *= 0.97; return s }
   const notice = (align: Align = 'l') => para(t.faces, M, H - M - 13.6, inner, 6.4, 1.3, soft, align)
 
   rect(0, 0, W, H, back)
   if (c.design === 'classic') {
     line(c.studio ? cut(c.studio, inner, 8) : c.date, M, M + 8, inner, 8, 't', c.studio ? ink : soft, 'c')
-    const s = fit(inner, 42); let y = 62 + s * 0.75
-    line(c.nameA, M, y, inner, s, 'd', ink, 'c', true)
-    if (c.nameB) { y += s; second(M, y, s, true) }
+    const s = size(inner, 42), y = names(inner, 62 + s * 0.75, s, true)
     if (c.studio) line(c.date, M, y + 22, inner, 8, 't', soft, 'c')
     const box = 132, top = Math.max(y + 38, 178)
     out.push({ is: 'qr', x: (W - box) / 2, y: top, s: box, fill: ink })
@@ -70,21 +77,18 @@ export function cardLayout(c: CardInput, measure: Measure): CardItem[] {
     const h = 206, r = c.coverRatio ?? 1.5, wide = r > W / h, w = wide ? h * r : W, ih = wide ? h : W / r
     // Heads are usually above the middle, so a tall picture keeps more of its top.
     out.push({ is: 'photo', x: 0, y: 0, w: W, h, at: { x: (W - w) / 2, y: (h - ih) * 0.3, w, h: ih } })
-    const box = 96, top = h + 22, left = inner - box - 16, s = fit(left, 30); let y = top + s * 0.72
+    const box = 96, top = h + 22, left = inner - box - 16, s = size(left, 30), y = names(left, top + s * 0.72, s)
     out.push({ is: 'qr', x: W - M - box, y: top, s: box, fill: ink })
-    line(c.nameA, M, y, left, s, 'd', ink, 'l', true)
-    if (c.nameB) { y += s; second(M, y, s) }
     line(c.studio ? cut(`${c.date}. ${c.studio}`, left, 7.5) : c.date, M, y + 16, left, 7.5, 't', soft)
     line(t.scan, M, top + box + 20, inner, 11, 't', ink)
     para(t.hint, M, top + box + 34, inner, 8, 1.35, soft)
     notice()
     return out
   }
-  const s = fit(inner, 44); let y = M + 26 + s * 0.8
+  const s = size(inner, 44)
   if (c.studio) line(cut(c.studio, inner * 0.62, 8), M, M + 8, inner, 8, 't', ink)
   line(c.date, M, M + 8, inner, 8, 't', ink, c.studio ? 'r' : 'l')
-  line(c.nameA, M, y, inner, s, 'd', ink, 'l', true)
-  if (c.nameB) { y += s; second(M, y, s) }
+  names(inner, M + 26 + s * 0.8, s)
   if (c.design === 'colour') {
     // The code itself always stays dark on light: phones read an inverted one badly.
     const panel = 158, pad = 14, top = H - M - 44 - panel

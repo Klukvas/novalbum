@@ -18,6 +18,7 @@ Album service for event photographers: one QR, guests open the album in the brow
 - UI: neutral palette and one accent, no gradients, glass, coloured shadows or emoji in the interface. Check 360, 768 and 1440.
 - Quota is reserved with one conditional UPDATE. Subscription state changes only from a signed webhook or the daily reconcile.
 - Face data belongs to one album. Every query on faces filters by `albumId`. No ANN index. Never use InsightFace weights.
+- The Lightroom plug-in (`apps/api/lightroom/plugin`, Lua 5.1) keeps its texts in `Strings.lua`. Use only SDK calls found in the reference, see `docs/LIGHTROOM.md`.
 - Test pictures derive from `design/synthetic-photos`. Never add photos of real people.
 - Previews and videos are public by unguessable key; originals only by presigned URL.
 

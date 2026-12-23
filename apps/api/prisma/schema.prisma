@@ -98,6 +98,7 @@ model Photographer {
   subscription    Subscription?
   albums          Album[]
   sessions        Session[]
+  appKeys         AppKey[]
   authTokens      AuthToken[]
   leads           Lead[]
   passes          Pass[]
@@ -116,6 +117,16 @@ model Photographer {
   @@index([invitedById])
 }
 
+/// Lets the Lightroom plug-in act for a photographer, see `AppKeyGuard`.
+model AppKey {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  tokenHash      String       @unique
+  photographerId String       @db.Uuid
+  photographer   Photographer @relation(fields: [photographerId], references: [id], onDelete: Cascade)
+  createdAt      DateTime     @default(now()) @db.Timestamptz
+  usedAt         DateTime?    @db.Timestamptz
+  @@index([photographerId])
+}
 model Session {
   id             String       @id
   photographerId String       @db.Uuid

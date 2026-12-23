@@ -3,6 +3,7 @@ name: qr-album-dev
 services:
   postgres:
     image: pgvector/pgvector:pg17
+    command: postgres -c max_connections=300 # test parts run side by side, each with its own pools
     environment: { POSTGRES_USER: app, POSTGRES_PASSWORD: app, POSTGRES_DB: app }
     ports: ["127.0.0.1:5433:5432"]
     volumes: [pg:/var/lib/postgresql/data]

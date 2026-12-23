@@ -112,7 +112,8 @@
   "wish_limit": "Masz już trzy nagrane życzenia. Usuń jedno, aby nagrać nowe.",
   "wish_broken": "Nagranie się nie udało. Spróbuj ponownie.",
   "mic_blocked": "Przeglądarka blokuje mikrofon. Zezwól na niego w ustawieniach strony lub dodaj gotowe nagranie.",
-  "too_large": "Plik jest za duży. Nagraj krócej."
+  "too_large": "Plik jest za duży. Nagraj krócej.",
+  "key_limit": "Możesz mieć do 10 kluczy. Odłącz ten, którego nie używasz."
  },
  "guest": {
   "tabPhotographer": "Fotograf",
@@ -672,7 +673,23 @@
   "upBrokenText": "Gotowe {done} z {total}. Wybierz te same pliki, gotowe pominiemy.",
   "upBrokenAuto": "Gotowe {done} z {total}. Będziemy kontynuować z tego samego folderu.",
   "upChoose": "Wybierz pliki",
-  "upContinue": "Kontynuuj"
+  "upContinue": "Kontynuuj",
+  "lrText": "Publikuj zdjęcia w albumie prosto z Lightroom Classic i oglądaj wybór pary jako kolekcję w katalogu. Zmieniony kadr zastąpi stary, a komentarze i wybór zostaną.",
+  "lrStep1": "Pobierz wtyczkę i rozpakuj archiwum w stałym folderze.",
+  "lrStep2": "W Lightroomie otwórz File, Plug-in Manager, kliknij Add i wybierz folder qr-album.lrplugin.",
+  "lrStep3": "Utwórz klucz i wklej go w ustawieniach usługi publikowania.",
+  "lrGet": "Pobierz wtyczkę",
+  "lrNew": "Utwórz klucz",
+  "lrKey": "Twój klucz",
+  "lrKeyHint": "Pokazujemy go tylko raz. Nie wysyłaj go nikomu: daje dostęp do Twoich albumów.",
+  "lrCopy": "Kopiuj klucz",
+  "lrCopied": "Klucz skopiowany",
+  "lrSince": "Klucz z {date}",
+  "lrUsed": "ostatnio {date}",
+  "lrUnused": "jeszcze nieużywany",
+  "lrDrop": "Odłącz",
+  "lrDropAsk": "Odłączyć? Wtyczka przestanie publikować",
+  "lrFromSelection": "Otwórz ten wybór w Lightroomie"
  },
  "live": {
   "photographer": "Fotograf",

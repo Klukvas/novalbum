@@ -736,3 +736,20 @@ guest.pickNone	Ви вже додали максимум для одного г�
 guest.pickCut	Додаємо перші {n}. Більше для одного гостя не можна	Dodajemy pierwsze {n}. Więcej dla jednego gościa nie można	Adding the first {n}. One guest cannot add more
 guest.joinName	Ваше ім’я	Twoje imię	Your name
 guest.joinNameHint	Щоб було видно, хто має доступ. Можна не заповнювати.	Żeby było widać, kto ma dostęp. Można pominąć.	So it is clear who has access. You can leave it empty.
+errors.key_limit	Можна мати до 10 ключів. Відключіть той, яким не користуєтесь.	Możesz mieć do 10 kluczy. Odłącz ten, którego nie używasz.	You can have up to 10 keys. Disconnect one you do not use.
+studio.lrText	Публікуйте фото в альбом прямо з Lightroom Classic і бачте вибір пари колекцією в каталозі. Змінений кадр замінить старий, а коментарі й вибір залишаться.	Publikuj zdjęcia w albumie prosto z Lightroom Classic i oglądaj wybór pary jako kolekcję w katalogu. Zmieniony kadr zastąpi stary, a komentarze i wybór zostaną.	Publish photos to an album straight from Lightroom Classic and see the couple’s selection as a collection in your catalog. An edited shot replaces the old one, comments and choices stay.
+studio.lrStep1	Завантажте плагін і розпакуйте архів у постійну папку.	Pobierz wtyczkę i rozpakuj archiwum w stałym folderze.	Download the plug-in and unpack it into a permanent folder.
+studio.lrStep2	У Lightroom відкрийте File, Plug-in Manager, натисніть Add і виберіть папку qr-album.lrplugin.	W Lightroomie otwórz File, Plug-in Manager, kliknij Add i wybierz folder qr-album.lrplugin.	In Lightroom open File, Plug-in Manager, press Add and choose the folder qr-album.lrplugin.
+studio.lrStep3	Створіть ключ і вставте його в налаштуваннях служби публікації.	Utwórz klucz i wklej go w ustawieniach usługi publikowania.	Create a key and paste it in the publish service settings.
+studio.lrGet	Завантажити плагін	Pobierz wtyczkę	Download the plug-in
+studio.lrNew	Створити ключ	Utwórz klucz	Create a key
+studio.lrKey	Ваш ключ	Twój klucz	Your key
+studio.lrKeyHint	Показуємо один раз. Не надсилайте його нікому: він дає доступ до ваших альбомів.	Pokazujemy go tylko raz. Nie wysyłaj go nikomu: daje dostęp do Twoich albumów.	Shown only once. Do not send it to anyone: it gives access to your albums.
+studio.lrCopy	Копіювати ключ	Kopiuj klucz	Copy the key
+studio.lrCopied	Ключ скопійовано	Klucz skopiowany	Key copied
+studio.lrSince	Ключ від {date}	Klucz z {date}	Key from {date}
+studio.lrUsed	востаннє {date}	ostatnio {date}	last used {date}
+studio.lrUnused	ще не використано	jeszcze nieużywany	not used yet
+studio.lrDrop	Відключити	Odłącz	Disconnect
+studio.lrDropAsk	Відключити? Плагін перестане публікувати	Odłączyć? Wtyczka przestanie publikować	Disconnect? The plug-in will stop publishing
+studio.lrFromSelection	Відкрити цей вибір у Lightroom	Otwórz ten wybór w Lightroomie	Open this selection in Lightroom

@@ -19,7 +19,7 @@ ARG NEXT_PUBLIC_BRAND_NAME NEXT_PUBLIC_BRAND_DOMAIN NEXT_PUBLIC_BRAND_SUPPORT_EM
 ARG API_URL=http://api:4000
 ENV API_URL=$API_URL
 RUN DATABASE_URL=postgresql://build pnpm build
-RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm --filter @app/api deploy --legacy --prod /out/api && cp -r apps/api/dist /out/api/ && cp -r apps/api/prisma apps/api/prisma.config.ts /out/api/
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm --filter @app/api deploy --legacy --prod /out/api && cp -r apps/api/dist /out/api/ && cp -r apps/api/prisma apps/api/prisma.config.ts apps/api/lightroom /out/api/
 # `pnpm deploy` makes a fresh dependency tree, which has the Prisma package but not the client generated for this schema.
 RUN cp -r "$(realpath apps/api/node_modules/@prisma/client)/../../.prisma" "$(realpath /out/api/node_modules/@prisma/client)/../../" && cd /out/api && node -e "require('@prisma/client').PrismaClient"
 

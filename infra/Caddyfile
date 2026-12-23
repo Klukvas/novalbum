@@ -16,7 +16,13 @@
 
 (site) {
 	encode zstd gzip
-	request_body {
+	# The Lightroom plug-in sends a finished photo in one request, everything else is small.
+	@photo path /api/lightroom/*
+	@small not path /api/lightroom/*
+	request_body @photo {
+		max_size 105MB
+	}
+	request_body @small {
 		max_size 12MB
 	}
 	header {

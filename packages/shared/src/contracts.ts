@@ -69,6 +69,8 @@ export const fileInput = z.object({
 export type FileInput = z.infer<typeof fileInput>
 export const uploadInit = z.object({ files: z.array(fileInput).min(1).max(50) })
 export const importInput = z.object({ url: z.string().trim().min(1).max(2000) })
+export const lightroomUpload = z.object({ name: text(255), replace: z.uuid().optional() })
+export const lightroomDelete = z.object({ ids: z.array(z.uuid()).min(1).max(500) })
 export const partsInput = z.object({ parts: z.array(z.number().int().min(1).max(10000)).min(1).max(50) })
 export const uploadStatusInput = z.object({ ids: z.array(z.uuid()).min(1).max(200) })
 /** What the client must do next with one file. */

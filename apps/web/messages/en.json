@@ -112,7 +112,8 @@
   "wish_limit": "You have left three wishes. Delete one to record another.",
   "wish_broken": "The recording did not work. Try again.",
   "mic_blocked": "The browser blocks the microphone. Allow it in the page settings or add a ready recording.",
-  "too_large": "The file is too large. Make it shorter."
+  "too_large": "The file is too large. Make it shorter.",
+  "key_limit": "You can have up to 10 keys. Disconnect one you do not use."
  },
  "guest": {
   "tabPhotographer": "Photographer",
@@ -672,7 +673,23 @@
   "upBrokenText": "{done} of {total} are done. Choose the same files and we skip those.",
   "upBrokenAuto": "{done} of {total} are done. We continue from the same folder.",
   "upChoose": "Choose files",
-  "upContinue": "Continue"
+  "upContinue": "Continue",
+  "lrText": "Publish photos to an album straight from Lightroom Classic and see the couple’s selection as a collection in your catalog. An edited shot replaces the old one, comments and choices stay.",
+  "lrStep1": "Download the plug-in and unpack it into a permanent folder.",
+  "lrStep2": "In Lightroom open File, Plug-in Manager, press Add and choose the folder qr-album.lrplugin.",
+  "lrStep3": "Create a key and paste it in the publish service settings.",
+  "lrGet": "Download the plug-in",
+  "lrNew": "Create a key",
+  "lrKey": "Your key",
+  "lrKeyHint": "Shown only once. Do not send it to anyone: it gives access to your albums.",
+  "lrCopy": "Copy the key",
+  "lrCopied": "Key copied",
+  "lrSince": "Key from {date}",
+  "lrUsed": "last used {date}",
+  "lrUnused": "not used yet",
+  "lrDrop": "Disconnect",
+  "lrDropAsk": "Disconnect? The plug-in will stop publishing",
+  "lrFromSelection": "Open this selection in Lightroom"
  },
  "live": {
   "photographer": "Photographer",

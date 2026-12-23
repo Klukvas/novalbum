@@ -44,6 +44,14 @@ const steps = {
     }, { id: s.id, extra })
     await q.reload(); await q.getByRole('button', { name: 'Продовжити' }).click(); for (let i = 0; i < 30 && (await s.album()).counts.photographer < 15; i++) await q.waitForTimeout(700); ok((await s.album()).counts.photographer === 15, 'where the browser keeps the folder, one press continues')
   },
+  async lightroom() {
+    const s = await studio(), { c, p, bad } = await login(s); await c.grantPermissions(['clipboard-read', 'clipboard-write']); await p.goto(`${WEB}/uk/studio/settings#lightroom`)
+    const [zip] = await Promise.all([p.waitForEvent('download'), p.getByRole('link', { name: 'Завантажити плагін' }).click()]); ok(zip.suggestedFilename() === 'qr-album-lightroom.zip', 'the plug-in downloads')
+    await p.getByRole('button', { name: 'Створити ключ' }).click(); await p.getByRole('button', { name: 'Копіювати ключ' }).click(); await p.getByText('Ключ скопійовано').waitFor(); const key = await p.evaluate(() => navigator.clipboard.readText()), call = () => fetch(`${WEB}/api/lightroom`, { headers: { authorization: `Bearer ${key}` } })
+    ok((await call()).status === 200, 'the copied key works'); await p.locator('#lightroom').scrollIntoViewIfNeeded(); await seen(p, 'lightroom'); await p.reload(); await p.getByText('востаннє').waitFor(); ok(!(await p.getByLabel('Ваш ключ').count()), 'the key is shown once')
+    await p.setViewportSize({ width: 360, height: 780 }); await p.locator('#lightroom').scrollIntoViewIfNeeded(); await shot(p, 'lightroom-360'); ok(await p.evaluate(() => document.documentElement.scrollWidth <= 360), 'fits 360')
+    const off = p.locator('#lightroom li', { hasText: 'Ключ від' }).getByRole('button'); await off.click(); await off.click(); await p.getByText('Ключ від').waitFor({ state: 'detached' }); ok((await call()).status === 401 && !bad.length, `a disconnected key stops at once ${bad}`)
+  },
   async limit() {
     const s = await studio(), a = await s.album(); await s.me('PUT', s.base, { videoSeconds: 90 }); const { p, bad } = await phone()
     await p.goto(a.link); await p.getByRole('button', { name: 'Додати фото' }).first().tap(); await p.getByText(/до 90/).waitFor(); await p.waitForTimeout(500); await seen(p, 'limit'); ok(await p.getByText('Можна додати ще 300 файлів').isVisible() && !bad.length, `length and number of files are said in advance ${bad}`)

@@ -10,6 +10,7 @@ part api-uploads env TEST_SLOT=3 pnpm --filter @app/api exec vitest run test/upl
 part api-pipeline env TEST_SLOT=4 pnpm --filter @app/api exec vitest run test/pipeline
 part api-events env TEST_SLOT=5 pnpm --filter @app/api exec vitest run test/events test/outbound
 part api-studio env TEST_SLOT=6 pnpm --filter @app/api exec vitest run test/studio
+part api-lightroom env TEST_SLOT=7 pnpm --filter @app/api exec vitest run test/lightroom
 part faces bash -c 'cd services/faces && .venv/bin/python -m pytest -q'
 bad=0
 for i in "${!pids[@]}"; do if wait "${pids[$i]}"; then echo "pass ${names[$i]}: $(grep -E 'Tests |passed' "$out/${names[$i]}" | tail -1)"; else bad=1; echo "FAIL ${names[$i]}"; tail -60 "$out/${names[$i]}"; fi; done

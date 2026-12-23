@@ -6,6 +6,7 @@ import { api } from '@/lib/api'
 import { dayText } from '@/lib/format'
 import { Alert, Check, Confirm, Field, Select, Switch, useAction, useToast } from '@/ui/controls'
 import { Countries } from './auth'
+import { Lightroom } from './lightroom'
 import { Language, useStudio } from './shell'
 import type { AlbumFull } from './types'
 
@@ -31,5 +32,6 @@ export function AccountSettings() {
   return <><div className="st-title"><h1 className="d-l">{t('settings')}</h1></div><div className="set">
     <section><h2 className="d-m">{t('setAccount')}</h2><p className="mute" style={{ paddingBottom: 12 }}>{me.email}</p><div className="stack"><Language /><Countries value={me.country} onChange={(country) => void a.run(async () => { await api('PUT', '/auth/me', { country }); toast(tc('saved')); refresh() })} /><div><button type="button" className="btn quiet" onClick={() => void api('POST', '/auth/logout').finally(() => { location.href = `/${l}` })}>{t('signOut')}</button></div></div></section>
     <section><h2 className="d-m">{t('setNotify')}</h2>{([['firstUpload', 'nFirst'], ['digest', 'nDigest'], ['reports', 'nReports'], ['leads', 'nLeads'], ['quota', 'nQuota']] as const).map(([k, label]) => <Switch key={k} label={t(label)} checked={n[k]} onChange={(e) => { const v = { ...n, [k]: e.target.checked }; setN(v); void a.run(() => api('PUT', '/auth/me', { notify: v })) }} />)}<p className="t-s mute" style={{ paddingTop: 12 }}>{t('nAlways')}</p></section>
+    {me.brand.leadMode !== 'OFF' && <Lightroom />}
     {!me.deleteAfter && <section><h2 className="d-m">{t('deleteAccount')}</h2><form className="stack" onSubmit={(e) => { e.preventDefault(); const password = String(new FormData(e.currentTarget).get('password')); void a.run(async () => { await api('DELETE', '/auth/me', { password }); refresh() }) }}><p className="mute">{t('deleteAccountText')}</p><Field label={t('deletePassword')} name="password" type="password" autoComplete="current-password" required error={a.error} /><div><button className="btn danger" aria-busy={a.busy}>{t('deleteAccount')}</button></div></form></section>}</div></>
 }

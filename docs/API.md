@@ -202,3 +202,23 @@ Init отвечает 200 со списком планов (`UploadPlan`). От�
 ## Вне NestJS
 
 Воркер отвечает на любой путь порта `WORKER_PORT` (`ok` или 503). Сервис лиц: `GET /health`, `POST /detect?crops=0|1` с `Authorization: Bearer FACES_TOKEN` (401, 413, 422).
+
+## Плагин Lightroom (`studio/lightroom.controller.ts`)
+
+Ключи, доступ по сессии фотографа:
+
+| Метод и путь | Ответ |
+| --- | --- |
+| GET `/api/studio/lightroom` | `[{ id, createdAt, usedAt }]` |
+| POST `/api/studio/lightroom` | `{ key }`, один раз; 409 `key_limit` |
+| DELETE `/api/studio/lightroom/:id` | 404 |
+| GET `/api/studio/lightroom/plugin.zip` | архив с адресом сайта и языком |
+
+Плагин, доступ по `Authorization: Bearer lr_…`; без ключа 401 `key_unknown`, чужой или удалённый альбом 404 `album_gone`:
+
+| Метод и путь | Тело, ответ |
+| --- | --- |
+| GET `/api/lightroom` | `{ studio, albums: [{ id, title, date }] }` |
+| POST `/api/lightroom/albums/:albumId/photos?name=&replace=` | multipart `file`, JPEG до 100 МБ; `{ id, url }`; 402 `read_only`; 409 `quota_exceeded`, `pass_full`, `photo_busy`, `photo_archived`, `duplicate_photo`, `blocked` |
+| POST `/api/lightroom/albums/:albumId/photos/delete` | `{ ids }`; только фото фотографа |
+| GET `/api/lightroom/albums/:albumId/selection` | `{ title, sent, items: [{ id, name, note, takenAt }] }` |

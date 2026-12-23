@@ -13,7 +13,7 @@
 
 ## Запуск на своей машине
 
-Нужны Docker, Node 22.12+, pnpm 10, Python 3.12, а также ffmpeg, exiftool и libheif с `heif-convert`.
+Нужны Docker, Node 22.12+, pnpm 10, Python 3.12, а также ffmpeg, exiftool и libheif с `heif-convert`. Для тестов плагина Lightroom ещё `lua5.1` и `unzip`.
 
 macOS:
 
@@ -24,7 +24,7 @@ brew install ffmpeg exiftool libheif python@3.12 && corepack enable
 Debian или Ubuntu:
 
 ```bash
-sudo apt-get install -y ffmpeg libimage-exiftool-perl libheif-examples fonts-dejavu-core
+sudo apt-get install -y ffmpeg libimage-exiftool-perl libheif-examples fonts-dejavu-core lua5.1 unzip
 ```
 
 На Ubuntu 24.04 и новее добавьте `libheif-plugin-libde265` (HEIC с iPhone), в Debian 12 он уже внутри.

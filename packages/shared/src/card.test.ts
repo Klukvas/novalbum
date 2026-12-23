@@ -6,7 +6,7 @@ import { luminance } from './color'
 const wide: Measure = (t, f, s) => t.length * s * (f === 't' ? 0.56 : 0.6)
 const designs: CardDesign[] = ['journal', 'classic', 'photo', 'colour']
 test('nothing leaves the card and the code keeps its place, whatever the names are', () => {
-  for (const design of designs) for (const [nameA, nameB] of [['Ян', null], ['Леся', 'Максим'], ['Александрина-Марія-Вікторія Коваль', 'Володимир-Святослав Багатозначний']] as const) for (const locale of ['uk', 'pl', 'en'] as const) for (const studio of [null, 'Студія', 'Дуже довга назва весільної фотостудії з Києва та Львова, відділ портретів']) {
+  for (const design of designs) for (const [nameA, nameB] of [['Ян', null], ['Леся', 'Максим'], ['Александрина-Марія-Вікторія Коваль', 'Володимир-Святослав Багатозначний'], ['День народження компанії «Північний вітер» і друзів', null], ['Ж'.repeat(60), 'Щ'.repeat(60)]] as const) for (const locale of ['uk', 'pl', 'en'] as const) for (const studio of [null, 'Студія', 'Дуже довга назва весільної фотостудії з Києва та Львова, відділ портретів']) {
     const items = cardLayout({ design, locale, nameA, nameB, date: '20.06.2026', studio, accent: '#F5E6A0', coverRatio: 0.66 }, wide), at = `${design} ${locale} ${nameA} ${studio}`
     const qr = items.find((i) => i.is === 'qr')!
     assert.ok(qr.is === 'qr' && qr.s >= 90 && qr.y + qr.s < CARD_H - 40, at)

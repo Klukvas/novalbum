@@ -98,7 +98,7 @@ export class AuthController {
   async reset(@Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     const v = parse(resetInput, body)
     const id = await this.consume(v.token, 'reset')
-    await this.db.$transaction([this.db.photographer.update({ where: { id }, data: { passwordHash: await argon2.hash(v.password), emailVerifiedAt: new Date() } }), this.db.session.deleteMany({ where: { photographerId: id } })])
+    await this.db.$transaction([this.db.photographer.update({ where: { id }, data: { passwordHash: await argon2.hash(v.password), emailVerifiedAt: new Date() } }), this.db.session.deleteMany({ where: { photographerId: id } }), this.db.appKey.deleteMany({ where: { photographerId: id } })])
     await this.welcome(id)
     await this.open(id, res)
   }
