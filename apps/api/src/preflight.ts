@@ -58,16 +58,21 @@ async function storage() {
     const open = await get(url.split('?')[0]!); must(!open.ok, 'originals can be read without a signature')
     await s.remove('originals', [key])
   })
+  const dir = `preflight/${randomUUID()}`, pic = `${dir}/t.jpg`, cf = !!env.CLOUDFLARE_ZONE_ID && !!env.CLOUDFLARE_API_TOKEN
   await check('previews through the CDN', async () => {
-    await s.put('media', key, body, 'text/plain')
+    await s.put('media', pic, body, 'image/jpeg')
     try {
-      const r = await get(`${env.MEDIA_URL}/${key}`, { headers: { origin: env.APP_URL } }); must(r.ok, `${new URL(env.MEDIA_URL).host} answered ${r.status}: is the domain attached to the bucket?`)
+      const look = () => get(`${env.MEDIA_URL}/${pic}`, { headers: { origin: env.APP_URL } }), state = (r: Response) => r.headers.get('cf-cache-status')
+      const r = await look(); must(r.ok, `${new URL(env.MEDIA_URL).host} answered ${r.status}: is the domain attached to the bucket?`)
       must(r.headers.get('access-control-allow-origin'), `CORS is not set on ${env.S3_BUCKET_MEDIA}`)
-      const again = await get(`${env.MEDIA_URL}/${key}`)
-      return `edge cache: ${again.headers.get('cf-cache-status') ?? 'not Cloudflare'}`
-    } finally { await s.remove('media', [key]) }
+      const again = await look(); if (rehearsal || !cf) return `edge cache: ${state(again) ?? 'not Cloudflare'}`
+      must(state(again) === 'HIT', `the second request was not served from the edge: ${state(again)}`)
+      await s.remove('media', [pic]); await purgeCdn([dir])
+      let last = 200; for (let i = 0; i < 10 && last !== 404; i++) { await new Promise((ok) => setTimeout(ok, 1000)); last = (await look()).status }
+      must(last === 404, 'a deleted picture is still served from the edge'); return 'cached, and gone after deletion'
+    } finally { await s.remove('media', [pic]) }
   })
-  if (!rehearsal) await check('Cloudflare cache purge', async () => { must(env.CLOUDFLARE_ZONE_ID && env.CLOUDFLARE_API_TOKEN, 'CLOUDFLARE_* is empty: deleted photos stay in the edge cache'); await purgeCdn([key]) })
+  if (!rehearsal) await check('Cloudflare keys', async () => { must(cf, 'CLOUDFLARE_* is empty: deleted photos stay in the edge cache') })
   if (!rehearsal) await check('storage: backups', async () => {
     const c = new S3Client({ endpoint: `https://${e.BACKUP_S3_ENDPOINT}`, region: e.BACKUP_S3_REGION, forcePathStyle: true, credentials: { accessKeyId: e.BACKUP_S3_ACCESS_KEY ?? '', secretAccessKey: e.BACKUP_S3_SECRET_KEY ?? '' } })
     await c.send(new ListObjectsV2Command({ Bucket: e.BACKUP_S3_BUCKET, MaxKeys: 1 }))

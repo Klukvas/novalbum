@@ -16,7 +16,7 @@ import { randomToken } from '../core/crypto'
 import { Db } from '../core/db'
 import { env } from '../core/env'
 import { Queues, type ImageJob } from '../core/queues'
-import { originalKey, purgeCdn, Storage } from '../core/storage'
+import { originalKey, Storage } from '../core/storage'
 import { FacesService } from '../faces/faces.service'
 import { Notifier, wants } from '../notify/notifier'
 import { albumTitle, AlbumService, mediaPath } from '../studio/album.service'
@@ -151,7 +151,7 @@ export class ImageProcessor {
     const secret = randomToken(12)
     await this.render(album, photo, input, ['l', 'g', 'm', 't'], secret)
     await this.db.$transaction([this.db.photo.update({ where: { id: photo.id }, data: { secret, hasLarge: true } }), this.db.album.update({ where: { id: album.id }, data: { version: { increment: 1 } } })])
-    await purgeCdn(await this.storage.removePrefix('media', mediaPath(album, photo) + '/'))
+    await this.albums.dropPreviews(mediaPath(album, photo))
   }
   async fail(photoId: string, reason: string) {
     const r = await this.db.photo.updateMany({ where: { id: photoId, status: 'PROCESSING' }, data: { status: 'FAILED', error: reason } })

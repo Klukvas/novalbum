@@ -124,13 +124,17 @@ export const originalKey = (albumId: string, photoId: string) => `a/${albumId}/o
 export const mediaPath = (album: { mediaKey: string }, photo: { secret: string }) => `${album.mediaKey}/${photo.secret}`
 export const albumPrefix = (albumId: string) => `a/${albumId}/`
 
-/** Removes cached previews from the CDN edge after deletion. No-op without Cloudflare credentials. */
-export async function purgeCdn(keys: string[]) {
+/**
+ * Removes everything under these folders from the CDN edge. By folder, because the cache keeps a separate copy for every site
+ * that asks with an Origin header, and a purge by address misses those. No-op without Cloudflare credentials.
+ */
+export async function purgeCdn(paths: string[]) {
   if (!env.CLOUDFLARE_ZONE_ID || !env.CLOUDFLARE_API_TOKEN) return
-  for (let i = 0; i < keys.length; i += 30) {
+  const base = env.MEDIA_URL.replace(/^https?:\/\//, '')
+  for (let i = 0; i < paths.length; i += 100) {
     const res = await fetch(`https://api.cloudflare.com/client/v4/zones/${env.CLOUDFLARE_ZONE_ID}/purge_cache`, {
       method: 'POST', headers: { authorization: `Bearer ${env.CLOUDFLARE_API_TOKEN}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ files: keys.slice(i, i + 30).map((k) => `${env.MEDIA_URL}/${k}`) }), signal: AbortSignal.timeout(10_000),
+      body: JSON.stringify({ prefixes: paths.slice(i, i + 100).map((p) => `${base}/${p.replace(/\/$/, '')}`) }), signal: AbortSignal.timeout(10_000),
     })
     if (!res.ok) throw new Error(`cdn purge ${res.status}`)
   }

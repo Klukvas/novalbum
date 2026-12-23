@@ -22,9 +22,10 @@ export class ModerationService {
       affected = photos.map((p) => p.id)
       if (action === 'DELETE') {
         const reported = new Set((await this.db.report.findMany({ where: { target, targetId: { in: affected } }, select: { targetId: true } })).map((r) => r.targetId))
-        const keep = photos.filter((p) => reported.has(p.id) && p.visibility !== 'QUARANTINED')
+        // Those already in quarantine go through again: the first attempt may have stopped before the files were gone.
+        const keep = photos.filter((p) => reported.has(p.id))
         await this.albums.deletePhotos(album, photos.filter((p) => !reported.has(p.id)))
-        for (const p of keep) { await this.db.photo.update({ where: { id: p.id }, data: { visibility: 'QUARANTINED', quarantinedAt: new Date() } }); await this.albums.hideFiles(album, p) }
+        for (const p of keep) { await this.db.photo.updateMany({ where: { id: p.id, visibility: { not: 'QUARANTINED' } }, data: { visibility: 'QUARANTINED', quarantinedAt: new Date() } }); await this.albums.hideFiles(album, p) }
         await this.albums.dropArchives(album.id, keep.map((p) => p.id))
       } else {
         await this.db.photo.updateMany({ where: { id: { in: affected } }, data: { visibility: action === 'APPROVE' ? 'VISIBLE' : 'HIDDEN', quarantinedAt: null } })

@@ -3,6 +3,7 @@ import type { Photographer } from '@prisma/client'
 import sharp from 'sharp'
 import { brandInput, leadStatus, reportPeriod } from '@app/shared'
 import { randomToken } from '../core/crypto'
+import { Cdn } from '../core/cdn'
 import { Db, isUnique } from '../core/db'
 import { env } from '../core/env'
 import { AppError, badRequest, parse, uuid, notFound } from '../core/errors'
@@ -13,7 +14,7 @@ import { Storage } from '../core/storage'
 @Controller('api/studio')
 @UseGuards(StudioGuard)
 export class BrandController {
-  constructor(private readonly db: Db, private readonly storage: Storage, private readonly quota: Quota) {}
+  constructor(private readonly db: Db, private readonly storage: Storage, private readonly quota: Quota, private readonly cdn: Cdn) {}
 
   @Put('brand')
   async update(@Me() me: Photographer, @Body() body: unknown) {
@@ -37,14 +38,14 @@ export class BrandController {
     await this.storage.put('media', logoKey, out, 'image/png')
     const old = await this.db.brand.findUniqueOrThrow({ where: { photographerId: me.id } })
     await this.db.brand.update({ where: { photographerId: me.id }, data: { logoKey } })
-    if (old.logoKey) await this.storage.remove('media', [old.logoKey])
+    if (old.logoKey) { await this.storage.remove('media', [old.logoKey]); await this.cdn.forget(old.logoKey) }
     return { logo: `${env.MEDIA_URL}/${logoKey}` }
   }
   @Delete('brand/logo')
   async removeLogo(@Me() me: Photographer) {
     const old = await this.db.brand.findUniqueOrThrow({ where: { photographerId: me.id } })
     await this.db.brand.update({ where: { photographerId: me.id }, data: { logoKey: null } })
-    if (old.logoKey) await this.storage.remove('media', [old.logoKey])
+    if (old.logoKey) { await this.storage.remove('media', [old.logoKey]); await this.cdn.forget(old.logoKey) }
   }
 
   @Get('leads')

@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common'
 import type { Album, Photo } from '@prisma/client'
 import { hash, randomToken } from '../core/crypto'
+import { Cdn } from '../core/cdn'
 import { Db, Tx } from '../core/db'
 import { env } from '../core/env'
 import { Queues } from '../core/queues'
 import { Quota } from '../core/quota'
-import { mediaPath, originalKey, purgeCdn, Storage } from '../core/storage'
+import { mediaPath, originalKey, Storage } from '../core/storage'
 import { ProfileService } from './profile.service'
 
 export { mediaPath }
@@ -13,7 +14,7 @@ export const albumTitle = (a: { nameA: string; nameB: string | null }, locale = 
 
 @Injectable()
 export class AlbumService {
-  constructor(private readonly db: Db, private readonly storage: Storage, private readonly quota: Quota, private readonly queues: Queues, private readonly profiles: ProfileService) {}
+  constructor(private readonly db: Db, private readonly storage: Storage, private readonly quota: Quota, private readonly queues: Queues, private readonly profiles: ProfileService, private readonly cdn: Cdn) {}
 
   /** Printed codes live for years, a studio domain may lapse with the plan. So a QR always holds the main address. */
   qrLink(album: Album) { return `${env.APP_URL}/a/${album.token}` }
@@ -44,17 +45,19 @@ export class AlbumService {
     for (const e of rows) { await this.db.export.update({ where: { id: e.id }, data: { status: 'EXPIRED' } }); await this.storage.removePrefix('originals', `a/${albumId}/z/${e.token}/`) }
   }
   async wipePhotoFiles(items: { key: string; media: string; uploadId: string | null; crops: string }[]) {
+    await this.cdn.forget(...items.map((i) => i.media))
     for (const i of items) {
       if (i.uploadId) await this.storage.abortMultipart(i.key, i.uploadId)
-      const gone = await this.storage.removePrefix('media', i.media)
+      await this.storage.removePrefix('media', i.media)
       await this.storage.removePrefix('originals', i.crops)
       await this.storage.remove('originals', [i.key])
       await this.storage.remove('archive', [i.key])
-      await purgeCdn(gone)
     }
+    await this.cdn.forget(...items.map((i) => i.media))
   }
   /** Removes public previews but keeps the original and the row: used for quarantine. */
-  async hideFiles(album: Album, photo: Photo) { await purgeCdn(await this.storage.removePrefix('media', mediaPath(album, photo) + '/')) }
+  async hideFiles(album: Album, photo: Photo) { await this.dropPreviews(mediaPath(album, photo)) }
+  async dropPreviews(path: string) { await this.cdn.forget(path); await this.storage.removePrefix('media', path + '/'); await this.cdn.forget(path) }
 
   /** Runs after every media job: whatever was deleted or quarantined meanwhile must not leave files behind. */
   async sweepAfterJob(before: Photo & { album: Album }) {

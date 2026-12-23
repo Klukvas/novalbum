@@ -3,12 +3,13 @@ import { Prisma, type Brand, type Photographer, type ProfilePhoto } from '@prism
 import type { z } from 'zod'
 import { PROFILE_MIN, slugify, slugProblem, type Locale, type profileInput, type ProfilePublic, type StudioPublic } from '@app/shared'
 import { randomToken } from '../core/crypto'
+import { Cdn } from '../core/cdn'
 import { Db, isUnique, Tx } from '../core/db'
 import { env } from '../core/env'
 import { AppError, badRequest, notFound } from '../core/errors'
 import { log } from '../core/log'
 import { RedisService } from '../core/redis'
-import { mediaPath, purgeCdn, Storage } from '../core/storage'
+import { mediaPath, Storage } from '../core/storage'
 
 /** The only pictures a public page may show: the photographer's own, not hidden by anyone, from an album that is open to every guest. */
 const ALLOWED = { kind: 'PHOTO', source: 'PHOTOGRAPHER', status: { in: ['READY', 'PROCESSING'] }, visibility: 'VISIBLE', faceHidden: false, album: { deletedAt: null, pinHash: null } } satisfies Prisma.PhotoWhereInput
@@ -26,7 +27,7 @@ const pageUrl = (slug: string) => `${env.APP_URL}/s/${slug}`
  */
 @Injectable()
 export class ProfileService {
-  constructor(private readonly db: Db, private readonly storage: Storage, private readonly redis: RedisService) {}
+  constructor(private readonly db: Db, private readonly storage: Storage, private readonly redis: RedisService, private readonly cdn: Cdn) {}
 
   // --- workspace
   async mine(me: Photographer) {
@@ -115,7 +116,7 @@ export class ProfileService {
 
   // --- copies
   private lock(tx: Tx, id: string) { return tx.$executeRaw`SELECT 1 FROM "Profile" WHERE "photographerId" = ${id}::uuid FOR UPDATE` }
-  private async wipe(...prefixes: string[]) { const keys = prefixes.flatMap((k) => FILES.map((f) => `${k}/${f}`)); await this.storage.remove('media', keys); await purgeCdn(keys) }
+  private async wipe(...prefixes: string[]) { await this.cdn.forget(...prefixes); const keys = prefixes.flatMap((k) => FILES.map((f) => `${k}/${f}`)); await this.storage.remove('media', keys); await this.cdn.forget(...prefixes) }
   /** Copies whatever waits for it. A failure leaves the row for the next sweep, and the page simply shows one photo less. */
   private async fill(where: Prisma.ProfilePhotoWhereInput) {
     const rows = await this.db.profilePhoto.findMany({ where: { ...where, ready: false, profile: { enabled: true }, photo: COPYABLE }, orderBy: { position: 'asc' }, take: 1000 })

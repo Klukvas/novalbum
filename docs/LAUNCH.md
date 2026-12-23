@@ -44,6 +44,7 @@
 6. My Profile → API Tokens: ключ с одним правом Zone → Cache Purge для этой зоны.
 7. Turnstile → Add widget: `novalbum.com`, режим Invisible.
 8. Caching → Configuration → [CSAM Scanning Tool](https://developers.cloudflare.com/cache/reference/csam-scanning/): включите и укажите почту. Политика приватности обещает эту проверку.
+9. Caching → Cache Rules: для хоста `media.novalbum.com` → Eligible for cache, Edge TTL: Use cache-control header if present. Без правила Cloudflare не хранит на краю куски длинных видео (`.ts`, `.m3u8`).
 
 **Готово, когда** домен в Cloudflare активен, а `media.novalbum.com` в R2 имеет статус Active.
 

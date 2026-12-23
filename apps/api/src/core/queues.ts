@@ -27,5 +27,5 @@ export class Queues implements OnModuleDestroy {
   voice(id: string) { return this.all.voice.add('voice', { id }, { jobId: `voice-${id}`, attempts: 3 }) }
   import(id: string) { return this.all.imports.add('import', { id }, { jobId: `import-${id}`, attempts: 3, backoff: { type: 'exponential', delay: 15_000 } }) }
   export(id: string) { return this.all.exports.add('zip', { id }, { jobId: `zip-${id}`, attempts: 3 }) }
-  cleanup(name: 'album' | 'photos' | 'account' | 'sweep', data: Record<string, unknown>, jobId: string, delay = 0) { return this.all.cleanup.add(name, data, { jobId, attempts: 10, delay }) }
+  cleanup(name: 'album' | 'photos' | 'account' | 'sweep' | 'purge', data: Record<string, unknown>, jobId: string, delay = 0) { return this.all.cleanup.add(name, data, { jobId, attempts: 10, delay }) }
 }

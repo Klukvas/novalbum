@@ -18,7 +18,7 @@ import { AppError, badRequest, notFound, parse, uuid } from '../core/errors'
 import { AlbumParam, Me, StudioGuard, type AppRequest } from '../core/http'
 import { Queues } from '../core/queues'
 import { Quota } from '../core/quota'
-import { originalKey, purgeCdn, Storage } from '../core/storage'
+import { originalKey, Storage } from '../core/storage'
 import { header, sniff } from '../jobs/images'
 import { UploadService } from '../media/upload.service'
 import { albumTitle, AlbumService, mediaPath } from './album.service'
@@ -131,7 +131,7 @@ export class LightroomController {
     await this.storage.put('originals', originalKey(a.id, old.id), createReadStream(f.path), 'image/jpeg')
     await this.queues.again(old.id)
     await this.albums.dropArchives(a.id, [old.id])
-    await purgeCdn(await this.storage.removePrefix('media', mediaPath(a, old) + '/'))
+    await this.albums.dropPreviews(mediaPath(a, old))
     return old.id
   }
 
