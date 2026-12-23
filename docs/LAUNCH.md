@@ -33,7 +33,7 @@
 ### 1. Домен и Cloudflare
 
 1. Домен `novalbum.com` куплен 23.12.2026, оплачен до 23.12.2027, автопродление включено, зона в Cloudflare активна. Бакет для превью создавайте [в этом же аккаунте](https://developers.cloudflare.com/r2/buckets/public-buckets/).
-2. Заведите ящики `support@` и `abuse@` на этом домене. Creem требует рабочий адрес поддержки, и он должен совпадать с указанным на сайте.
+2. Ящики `support@novalbum.com` и `abuse@novalbum.com` созданы 23.12.2026 через Cloudflare Email Routing: письма пересылаются на почту владельца. Это только приём. Creem требует, чтобы адрес поддержки совпадал с указанным на сайте.
 3. R2 → Create bucket: имя `media`, **Specify jurisdiction → European Union**. Изменить это потом нельзя.
 4. Bucket → Settings → Custom Domains: `media.novalbum.com`.
 5. R2 → Manage API tokens: ключ Object Read & Write только для этого бакета. CORS задайте вручную (Settings → CORS policy), ключ с такими правами этого не умеет:
@@ -54,7 +54,7 @@
 | A | `novalbum.com` | адрес сервера | серое | шаг 2 |
 | A | `www` | адрес сервера | серое | шаг 2 |
 | CNAME | `media` | создаёт сам Cloudflare, когда домен привязан к бакету | оранжевое | этот шаг |
-| MX, TXT | `novalbum.com` | создаёт Email Routing для `support@` и `abuse@` | — | этот шаг |
+| MX, TXT | `novalbum.com` | Email Routing для `support@` и `abuse@` | — | **готово** |
 | MX, TXT | `mail` и его поддомены | со вкладки Records в Resend | — | шаг 3 |
 | TXT | `_dmarc` | `v=DMARC1; p=none; rua=mailto:support@novalbum.com` | — | шаг 3 |
 
