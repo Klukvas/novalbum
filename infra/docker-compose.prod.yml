@@ -1,4 +1,4 @@
-# Production on one server. NOT AGREED WITH THE OWNER: nothing here has been deployed.
+# Production on one server.
 # Usage: scripts/deploy.sh. Values come from infra/.env.prod (template: .env.example).
 name: qr-album
 x-app: &app

@@ -32,7 +32,7 @@ dc exec -T api sh -c 'curl -s -H "Authorization: Bearer $METRICS_TOKEN" http://1
 Полный порядок с аккаунтами и проверками: [LAUNCH.md](LAUNCH.md). Коротко:
 
 1. Получить согласие владельца на деплой и аккаунты.
-2. Сервер с Docker и Compose, `git`, `curl`, bash. Клонировать репозиторий.
+2. Сервер из `infra/server-init.sh`, ключ GitHub для пользователя `deploy`, переменные репозитория. Скрипты приносит первая выкатка.
 3. `cp .env.example infra/.env.prod`, заполнить по [ENV.md](ENV.md). Обязательно `NODE_ENV=production`, `BILLING_DRIVER=creem`, `MAIL_DRIVER=brevo`.
 4. DNS: A-записи сайта на сервер, домен медиа привязать к бакету R2.
 5. Бакеты оригиналов, архива, медиа и бэкапов. Если ключ не имеет прав на настройку бакета, вручную задать: CORS originals (`PUT`, `GET`, `HEAD`, любые origin и заголовки, expose `ETag`), CORS media (`GET`, `HEAD`), lifecycle «прерывать незавершённый multipart через 3 дня».
@@ -41,11 +41,13 @@ dc exec -T api sh -c 'curl -s -H "Authorization: Bearer $METRICS_TOKEN" http://1
 
 ## Деплой
 
-`git pull`, затем `scripts/deploy.sh`. Порядок: сборка, копия БД (если уже есть `infra/.current`), миграции и seed (`migrate`), запуск с ожиданием health, smoke.
+Сам, после изменения в `main` (`.github/workflows/ci.yml`). `scripts/release.sh` приносит на сервер `infra/` и `scripts/`, затем `scripts/deploy.sh`. Порядок: образы, проверка настроек, копия БД (если уже есть `infra/.current`), миграции и seed (`migrate`), запуск с ожиданием health, smoke, удаление старых образов (`scripts/clean-images.sh`).
 
 Автоматический откат срабатывает, если контейнер не стал healthy или не прошёл smoke. Если не удались сборка или миграция, работает прежняя версия и откат не нужен.
 
 ## Откат
+
+Из GitHub: Actions → Rollback. На сервере:
 
 ```bash
 scripts/rollback.sh          # тег из infra/.previous

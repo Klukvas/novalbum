@@ -13,7 +13,7 @@ Album service for event photographers: one QR, guests open the album in the brow
 
 ## Rules
 
-- Code, commits and comments in English; talk to the owner in Russian. Commits end with `[skip ci]`; do not run full CI.
+- Code, commits and comments in English; talk to the owner in Russian. A push to `main` runs the whole pipeline and rolls out; add `[skip ci]` only to changes that need neither.
 - Texts only through `apps/web/messages/dictionary.tsv` (uk, pl, en), then `python3 apps/web/scripts/dict.py`. Never edit the generated JSON.
 - UI: neutral palette and one accent, no gradients, glass, coloured shadows or emoji in the interface. Check 360, 768 and 1440.
 - Quota is reserved with one conditional UPDATE. Subscription state changes only from a signed webhook or the daily reconcile.
@@ -24,16 +24,16 @@ Album service for event photographers: one QR, guests open the album in the brow
 
 ## Commands
 
-`pnpm infra`, `pnpm db:migrate`, `pnpm db:seed`, `pnpm dev`, `pnpm lint`, `pnpm typecheck`, `scripts/test.sh`, `node e2e/guest.mjs`, `node e2e/photographer.mjs`.
+`pnpm infra`, `pnpm db:migrate`, `pnpm db:seed`, `pnpm dev`, `pnpm lint`, `pnpm typecheck`, `scripts/test.sh`, `scripts/e2e.sh [guest|photographer|…]`.
 
-## Deploy — NOT AGREED WITH THE OWNER
+## Deploy
 
-Nothing has been deployed. Accounts, keys, domain, DNS and the first deploy are decisions of the owner. Publishing `legal/` and `FACES_EU_ENABLED=true` too. `scripts/deploy.sh` refuses to run until `DEPLOY_CONFIRMED=yes` is set.
+The owner agreed on 23.12.2026 to roll out through GitHub Actions. Nothing has been deployed yet: `DEPLOY_ENABLED` stays unset until the server exists. Accounts, keys, domain, DNS and the first deploy are decisions of the owner. Publishing `legal/` and `FACES_EU_ENABLED=true` too. `scripts/deploy.sh` refuses to run until `DEPLOY_CONFIRMED=yes` is set.
 
-Proposed: one server, `infra/docker-compose.prod.yml`, builds on the server.
+One server, `infra/docker-compose.prod.yml`. Keys of the site live only on the server.
 
-1. `cp .env.example infra/.env.prod` and fill it in.
-2. `scripts/deploy.sh` builds, copies the database, migrates, starts, runs `scripts/smoke.sh` and rolls back on failure.
+1. `.github/workflows/ci.yml` checks, builds, rehearses (`scripts/rehearsal.sh`), publishes to ghcr.io and calls `scripts/release.sh`.
+2. `scripts/deploy.sh` pulls (or builds, without `IMAGE_PREFIX`), copies the database, migrates, starts, runs `scripts/smoke.sh` and rolls back on failure.
 3. `scripts/rollback.sh [tag]` starts an earlier version. The database is not rolled back, so a migration must keep the previous version working: add first, remove one release later.
 4. `scripts/restore-check.sh` monthly.
 - Articles and search pages live in `content/<slug>/{uk,pl,en}.md`, legal texts in `legal/`: both are exceptions from the dictionary rule. Only true facts, no invented numbers or reviews. `node e2e/seo.mjs` checks every address of the sitemap.

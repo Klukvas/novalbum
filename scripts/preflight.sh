@@ -3,7 +3,7 @@
 #   scripts/preflight.sh            uses the image of the current commit, builds it when it is missing
 set -euo pipefail
 source "$(dirname "$0")/_prod.sh"
-export TAG=${TAG:-$(git rev-parse --short=12 HEAD)}
+export TAG=$(version)
 cores=$(nproc); mem=$(awk '/MemTotal/ {printf "%d", $2/1000000}' /proc/meminfo); disk=$(df -BG --output=avail . | tail -1 | tr -dc 0-9)
 echo "server: $cores cores, $mem GB of memory, $disk GB free"
 [ "$cores" -ge 4 ] && [ "$mem" -ge 15 ] || echo "warn server is smaller than planned (8 cores, 16 GB)"

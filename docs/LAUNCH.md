@@ -12,7 +12,7 @@
 | Creem | у владельца своя договорённость, вопрос о выплатах закрыт |
 | Возврат денег | в черновике условий: вся сумма в течение 14 дней после первой оплаты |
 | Ответственность и сроки | в черновике: не больше оплаты за 12 месяцев; об изменениях за 30 дней, о закрытии за 90 |
-| Где лежит код | решено 23.12.2026: без GitHub. Код и вся его история в файле `qr-album.bundle` |
+| Где лежит код | закрытый репозиторий на GitHub, решено 23.12.2026. Он же проверяет, собирает и выкатывает |
 
 ## Сколько стоит в месяц
 
@@ -24,7 +24,7 @@
 | [Brevo](https://www.brevo.com/pricing/) | $0 до [300 писем в день](https://www.brevo.com/features/email-api/), внизу письма [значок «Sent with Brevo»](https://help.brevo.com/hc/en-us/articles/208580669). Перед первой большой свадьбой нужен платный тариф: гостям уходят письма «фото готовы» |
 | Creem | [3,9 % и 40 центов](https://www.creem.io/pricing) с платежа. Вывод: 7 € или 1 %, [что больше](https://docs.creem.io/merchant-of-record/finance/payouts) |
 
-Итого около €70–80 в месяц до первых клиентов, плюс домен и юрист. В день проверки CPX42 в Хельсинки был недоступен для заказа. Замена: CCX23 (4 выделенных ядра, 16 ГБ) за €73,49; фото будут обрабатываться медленнее.
+Итого около €70–80 в месяц до первых клиентов, плюс домен и юрист. Свободен ли CPX42, видно только в консоли Hetzner. Замена: CCX23 (4 выделенных ядра, 16 ГБ) за €73,49; фото будут обрабатываться медленнее.
 
 ## Шаги
 
@@ -83,23 +83,45 @@
 
 ### 5. Первый запуск, закрытый
 
-Код приезжает файлом `qr-album.bundle`. На своём компьютере, в папке с файлом:
+Сервер создан с `infra/server-init.sh`, код в GitHub. Сначала дайте GitHub вход на сервер. На своём компьютере:
 
 ```bash
-scp qr-album.bundle root@<адрес сервера>:/opt/qr-album.bundle
+ssh-keygen -t ed25519 -N "" -C novalbum-deploy -f ~/.ssh/novalbum-deploy
 ```
-
-Дальше на сервере:
 
 ```bash
-git clone /opt/qr-album.bundle /opt/qr-album
+ssh root@<адрес сервера> 'cat >> /home/deploy/.ssh/authorized_keys; chown deploy:deploy /home/deploy/.ssh/authorized_keys; chmod 600 /home/deploy/.ssh/authorized_keys' < ~/.ssh/novalbum-deploy.pub
 ```
+
+```bash
+ssh-keyscan -t ed25519 <адрес сервера>
+```
+
+В репозитории Settings → Secrets and variables → Actions:
+
+| Что | Имя | Значение |
+| --- | --- | --- |
+| Secret | `DEPLOY_SSH_KEY` | содержимое `~/.ssh/novalbum-deploy`, целиком |
+| Variable | `DEPLOY_HOST` | адрес сервера |
+| Variable | `DEPLOY_HOST_KEY` | строка, которую напечатал `ssh-keyscan` |
+| Variable | `APP_URL` | `https://novalbum.com` |
+| Variable | `DEPLOY_ENABLED` | `yes` |
+
+Секрет хранится в репозитории, а не в environment: на бесплатном тарифе [environment-секреты закрытым репозиториям недоступны](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments). Этот ключ открывает весь сервер, поэтому доступ на запись в репозиторий давайте только тем, кому доверили бы сервер.
+
+Запустите Actions → CI → Run workflow. Первая выкатка принесёт на сервер скрипты и остановится: настроек ещё нет. На сервере под пользователем `deploy`:
 
 ```bash
 cd /opt/qr-album && cp .env.example infra/.env.prod && chmod 600 infra/.env.prod && nano infra/.env.prod
 ```
 
-Что куда писать: [ENV.md](ENV.md). Пока `CREEM_LIVE=false`, `LEGAL_PUBLISHED=false`, `FACES_EU_ENABLED=false`. `BACKUP_PASSPHRASE` и копию всего файла храните ещё и в менеджере паролей: без фразы копии базы не прочитать.
+Что куда писать: [ENV.md](ENV.md). Пока `CREEM_LIVE=false`, `LEGAL_PUBLISHED=false`, `FACES_EU_ENABLED=false`, `DEPLOY_CONFIRMED=yes`. `BACKUP_PASSPHRASE` и копию всего файла храните ещё и в менеджере паролей: без фразы копии базы не прочитать. В GitHub этих ключей нет.
+
+Повторите «Roll out» (Re-run job). Выкатка скачает образы и сама проверит хранилища, почту, Creem и DNS. `FAIL` нужно исправить, `warn` прочитать. Проверку можно повторять на сервере:
+
+```bash
+scripts/preflight.sh
+```
 
 Товары в Creem создаёт скрипт, цены он берёт из `config/plans.ts`. Он напечатает строку `CREEM_PRODUCTS=…`, перенесите её в `.env.prod`. Повторный запуск дублей не создаёт.
 
@@ -107,15 +129,7 @@ cd /opt/qr-album && cp .env.example infra/.env.prod && chmod 600 infra/.env.prod
 scripts/creem-products.sh
 ```
 
-```bash
-scripts/preflight.sh
-```
-
-Проверка сама стучится в хранилища, почту, Creem и DNS и пишет, что не так. `FAIL` нужно исправить, `warn` прочитать. Когда внизу `ready`, поставьте `DEPLOY_CONFIRMED=yes`:
-
-```bash
-scripts/deploy.sh
-```
+Когда внизу проверки `ready`, снова Re-run job, затем на сервере:
 
 ```bash
 scripts/restore-check.sh
@@ -153,30 +167,27 @@ Creem [проверяет сайт](https://docs.creem.io/merchant-of-record/acc
 5. Можно ли включать его в Украине с нынешними текстами?
 6. Как хранить данные о материалах с насилием над детьми, если их найдёт проверка, и кому сообщать?
 
-После правок и **вашего** решения: `LEGAL_PUBLISHED=true`, `LEGAL_ADDRESS`, `LEGAL_DATE` и снова `scripts/deploy.sh`. Страницы, ссылки внизу сайта и строка при регистрации появятся сами.
+После правок и **вашего** решения: `LEGAL_PUBLISHED=true`, `LEGAL_ADDRESS`, `LEGAL_DATE` и примените: `scripts/rollback.sh "$(cat infra/.current)"`. Страницы, ссылки внизу сайта и строка при регистрации появятся сами.
 
 ### 8. Открытие
 
 1. Creem одобрил: выключите Test Mode, создайте боевой ключ и вебхук, замените в `.env.prod` `CREEM_API_KEY` и `CREEM_WEBHOOK_SECRET`, поставьте `CREEM_LIVE=true`. Затем `scripts/creem-products.sh --live` и новая строка `CREEM_PRODUCTS`.
 2. Тестовые подписки в базе боевым ключом не видны. Удалите тестовые аккаунты до переключения.
-3. `scripts/deploy.sh`. С боевым ключом он не пойдёт дальше, если условия не опубликованы или цена в Creem отличается от сайта.
+3. Actions → CI → последний запуск → Re-run job «Roll out». С боевым ключом он не пойдёт дальше, если условия не опубликованы или цена в Creem отличается от сайта.
 4. Купите Start настоящей картой и верните себе деньги через Creem.
 5. Поставьте uptime-проверку на `https://novalbum.com/api/health` и адрес для `BACKUP_PING_URL`.
 6. Создайте демо-альбом из синтетических фото или из своих с согласием людей, его ключ запишите в `DEMO_ALBUM_TOKEN`.
 7. Подключите поиск: Google Search Console, Bing и `INDEXNOW_KEY`, полчаса по [SEO.md](SEO.md).
 8. Первую неделю работайте с 3–5 знакомыми фотографами и раз в день смотрите журнал ошибок: команды в [RUNBOOK.md](RUNBOOK.md).
 
-## Обновления и копии кода
+## Обновления
 
-Новая версия приходит таким же файлом. Скопируйте его на сервер той же командой `scp` поверх старого, затем на сервере:
+Изменение в ветке `main` проходит путь само: линт и типы, тесты, путь гостя и фотографа в браузере, сборка образов, репетиция с восстановлением копии и откатом, публикация в реестр GitHub, копия базы, выкатка, проверка сайта. Не прошло что-то одно: на сайте остаётся прежняя версия.
 
-```bash
-cd /opt/qr-album && git pull --ff-only && scripts/deploy.sh
-```
-
-`git pull` берёт код из файла, интернет ему не нужен. Файл с настройками `infra/.env.prod` он не трогает.
-
-Без GitHub за сохранность кода отвечаете вы. Последний `qr-album.bundle` держите минимум в двух местах, например на компьютере и в облаке. Ключей в нём нет. Для новой сессии с Claude приложите последний файл: в нём весь проект.
+- **Вернуть прошлую версию:** Actions → Rollback → Run workflow.
+- **Остановить выкатку:** переменная `DEPLOY_ENABLED` = `no`.
+- **Старые образы** удаляются сами: на сервере остаются две версии, в реестре десять.
+- **Лимиты:** на бесплатном тарифе [$12 машинного времени в месяц](https://docs.github.com/en/billing/concepts/product-billing/github-actions), это 2000 минут. Реестр образов [пока бесплатный](https://docs.github.com/en/billing/concepts/product-billing/github-packages).
 
 ## Что может подождать
 

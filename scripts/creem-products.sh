@@ -4,6 +4,6 @@
 #   scripts/creem-products.sh --live    real products, needs the live key
 set -euo pipefail
 source "$(dirname "$0")/_prod.sh"
-export TAG=${TAG:-$(git rev-parse --short=12 HEAD)}
-docker image inspect "qr-album-migrate:$TAG" >/dev/null 2>&1 || dc build migrate
+export TAG=$(version)
+docker image inspect "${IMAGE_PREFIX}qr-album-migrate:$TAG" >/dev/null 2>&1 || dc build migrate
 dc --profile tools run --rm --no-deps -T -w /app --entrypoint node migrate scripts/creem-products.mjs "$@"

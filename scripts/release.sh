@@ -11,7 +11,7 @@ echo "$SSH_KEY" > "$dir/key"; echo "$HOST_KEY" > "$dir/hosts"
 on() { ssh -i "$dir/key" -o IdentitiesOnly=yes -o UserKnownHostsFile="$dir/hosts" -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 "deploy@$HOST" "$@"; }
 if [ "${1:-}" = rollback ]; then on "cd /opt/qr-album && scripts/rollback.sh $TAG" < /dev/null; exit; fi
 [ -n "$TAG" ] || { echo "no TAG"; exit 1; }
-git archive HEAD infra scripts | on "tar x -C /opt/qr-album"
+git archive HEAD infra scripts .env.example | on "tar x -C /opt/qr-album"
 # The token dies with this job, so nothing that opens the registry stays on the server.
 echo "${TOKEN:?}" | on "docker login ghcr.io -u github --password-stdin" > /dev/null
 on "cd /opt/qr-album && TAG=$TAG PG_TAG=${PG_TAG:?} IMAGE_PREFIX=${IMAGE_PREFIX:?} scripts/deploy.sh; s=\$?; docker logout ghcr.io > /dev/null; exit \$s" < /dev/null

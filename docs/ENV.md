@@ -128,6 +128,8 @@
 | Переменная | Где | Назначение |
 | --- | --- | --- |
 | `TAG` | compose, `deploy.sh`, `rehearsal.sh` | тег образов; по умолчанию `latest`, `deploy.sh` берёт коммит |
+| `IMAGE_PREFIX`, `PG_TAG` | compose, `_prod.sh` | откуда образы и тег образа базы; ставит GitHub Actions, на сервере помнит `infra/.images` |
+| `TEST_JOBS` | `scripts/test.sh` | сколько частей тестов сразу |
 | `ENV_FILE` | `scripts/_prod.sh` | путь к env, по умолчанию `infra/.env.prod` |
 | `APP_ENV_FILE` | compose, ставит `_prod.sh` | `env_file` сервисов |
 | `COMPOSE_EXTRA` | `_prod.sh` | доп. аргументы compose (репетиция) |
