@@ -125,6 +125,8 @@ model Brand {
   leadMode       String       @default("FORM")
   leadUrl        String?
   customDomain   String?      @unique
+  /// Set when the domain first reaches our server, so links never point at a domain without DNS.
+  domainReadyAt  DateTime?
 }
 
 model Plan {

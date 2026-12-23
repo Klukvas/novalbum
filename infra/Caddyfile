@@ -1,5 +1,13 @@
 {
 	email {$ACME_EMAIL}
+	# The privacy policy promises that visitors' addresses are not kept in logs.
+	log default {
+		format filter {
+			request>remote_ip delete
+			request>client_ip delete
+			request>headers>X-Forwarded-For delete
+		}
+	}
 	# Certificates for studio domains are issued only when the API knows the domain.
 	on_demand_tls {
 		ask http://api:4000/api/internal/domain

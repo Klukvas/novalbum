@@ -14,10 +14,12 @@ export const albumTitle = (a: { nameA: string; nameB: string | null }, locale = 
 export class AlbumService {
   constructor(private readonly db: Db, private readonly storage: Storage, private readonly quota: Quota, private readonly queues: Queues) {}
 
+  /** Printed codes live for years, a studio domain may lapse with the plan. So a QR always holds the main address. */
+  qrLink(album: Album) { return `${env.APP_URL}/a/${album.token}` }
   async link(album: Album) {
     const brand = await this.db.brand.findUnique({ where: { photographerId: album.photographerId } })
-    const base = brand?.customDomain ? `https://${brand.customDomain}` : env.APP_URL
-    return `${base}/a/${album.token}`
+    const own = brand?.customDomain && brand.domainReadyAt && (await this.quota.for(album.photographerId)).plan.customDomain
+    return own ? `https://${brand.customDomain}/a/${album.token}` : this.qrLink(album)
   }
   newTokens() { return { token: randomToken(12), liveToken: randomToken(18), inviteToken: randomToken(24), mediaKey: randomToken(12) } }
   bump(albumId: string, tx: Tx = this.db) { return tx.album.update({ where: { id: albumId }, data: { version: { increment: 1 } } }) }

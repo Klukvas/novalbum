@@ -19,9 +19,10 @@ export class BrandController {
   async update(@Me() me: Photographer, @Body() body: unknown) {
     const v = parse(brandInput, body)
     if (v.leadMode === 'LINK' && !v.leadUrl) throw badRequest('invalid_input', { fields: ['leadUrl'] })
-    if (v.customDomain && !(await this.quota.for(me.id)).plan.customDomain) throw new AppError(402, 'plan_required')
+    const now = await this.db.brand.findUniqueOrThrow({ where: { photographerId: me.id } }), moved = (v.customDomain ?? null) !== now.customDomain
+    if (v.customDomain && moved && !(await this.quota.for(me.id)).plan.customDomain) throw new AppError(402, 'plan_required')
     if (v.customDomain && (v.customDomain === new URL(env.APP_URL).hostname || env.APP_URL.endsWith(`.${v.customDomain}`))) throw badRequest('invalid_input', { fields: ['customDomain'] })
-    try { await this.db.brand.update({ where: { photographerId: me.id }, data: { ...v, accent: v.accent ?? null, linkUrl: v.linkUrl ?? null, leadUrl: v.leadUrl ?? null, customDomain: v.customDomain ?? null } }) }
+    try { await this.db.brand.update({ where: { photographerId: me.id }, data: { ...v, accent: v.accent ?? null, linkUrl: v.linkUrl ?? null, leadUrl: v.leadUrl ?? null, customDomain: v.customDomain ?? null, ...(moved && { domainReadyAt: null }) } }) }
     catch (e) { if (isUnique(e)) throw new AppError(409, 'domain_taken'); throw e }
     await this.db.album.updateMany({ where: { photographerId: me.id }, data: { version: { increment: 1 } } })
   }

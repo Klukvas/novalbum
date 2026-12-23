@@ -17,8 +17,10 @@ brew install ffmpeg exiftool libheif python@3.12 && corepack enable
 Debian или Ubuntu:
 
 ```bash
-sudo apt-get install -y ffmpeg libimage-exiftool-perl libheif-examples libheif-plugin-libde265 fonts-dejavu-core
+sudo apt-get install -y ffmpeg libimage-exiftool-perl libheif-examples fonts-dejavu-core
 ```
+
+На Ubuntu 24.04 и новее добавьте `libheif-plugin-libde265` (HEIC с iPhone), в Debian 12 он уже внутри.
 
 Установка, база и тарифы:
 
@@ -82,6 +84,8 @@ node e2e/photographer.mjs
 | Обрыв связи и закрытая страница у гостя | `node e2e/resume.mjs` |
 | 1500 файлов у фотографа, задержка ввода, перезагрузка | `node e2e/bulk.mjs` |
 | 0 объектов, вырезок и эмбеддингов после удаления | тест `deleting an album` в `apps/api/test/pipeline.test.ts` |
+| PIN, премодерация, жалобы, «скрыть меня», слайдшоу, клавиатура, WCAG, удаление аккаунта | `node e2e/care.mjs` |
+| Прод-сборка целиком: запуск, smoke, путь гостя, бэкап, восстановление, откат | `scripts/rehearsal.sh` |
 | Пустые состояния и ключевые экраны в трёх ширинах | `node e2e/screens.mjs`, кадры в `docs/screens` |
 | Точность поиска | `cd services/faces && .venv/bin/python tools/evaluate.py --people <папка>`: по подпапке на человека |
 

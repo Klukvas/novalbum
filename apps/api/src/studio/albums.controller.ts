@@ -120,13 +120,13 @@ export class AlbumsController {
   async remove(@AlbumParam() a: Album) { await this.albums.markDeleted(a) }
 
   @Get(':albumId/qr.svg')
-  async qr(@AlbumParam() a: Album, @Res() res: Response) { res.type('image/svg+xml').end(await QRCode.toString(await this.albums.link(a), { type: 'svg', margin: 0, errorCorrectionLevel: 'M' })) }
+  async qr(@AlbumParam() a: Album, @Res() res: Response) { res.type('image/svg+xml').end(await QRCode.toString(this.albums.qrLink(a), { type: 'svg', margin: 0, errorCorrectionLevel: 'M' })) }
   @Get(':albumId/card.pdf')
   async card(@AlbumParam() a: Album, @Query('size') size: string, @Res() res: Response) {
     const brand = await this.db.brand.findUniqueOrThrow({ where: { photographerId: a.photographerId } })
     res.setHeader('Content-Type', 'application/pdf')
     res.setHeader('Content-Disposition', `attachment; filename="qr-${a.eventDate.toISOString().slice(0, 10)}-${size === 'A5' ? 'A5' : 'A6'}.pdf"`)
-    res.end(await qrCard({ album: a, studio: brand.studioName, link: await this.albums.link(a), size: size === 'A5' ? 'A5' : 'A6' }))
+    res.end(await qrCard({ album: a, studio: brand.studioName, link: this.albums.qrLink(a), size: size === 'A5' ? 'A5' : 'A6' }))
   }
 
   @Post(':albumId/invite') @HttpCode(200)

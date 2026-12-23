@@ -1,0 +1,1 @@
+ALTER TABLE "Brand" ADD COLUMN "domainReadyAt" TIMESTAMP(3);

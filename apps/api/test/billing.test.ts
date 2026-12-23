@@ -67,6 +67,20 @@ test('plan change, scheduled cancel, end', async () => {
   await w.db.photographer.update({ where: { id: s.id }, data: { usedBytes: 20_000_000_000n } })
   expect((await plan()).readOnly).toBe(true) // more data than the free plan holds
 })
+test('studio domain: used for links once it answers and while the plan has it, never in the QR', async () => {
+  const a = await album(s), host = `foto-${randomUUID().slice(0, 8)}.example.com`, brand = { studioName: 'S', accent: null, fontPair: 'journal', theme: 'light', leadMode: 'FORM', customDomain: host }
+  const link = async () => (await s.get(`/studio/albums/${a.id}`)).body.link as string, ask = async () => (await s.get(`/internal/domain?domain=${host}`)).status
+  expect((await s.put('/studio/brand', brand)).status).toBe(402)
+  await send(event(s.id, sub, 'subscription.active', 'active', { plan: 'studio' }))
+  expect((await s.put('/studio/brand', brand)).status).toBe(200)
+  expect(await link()).not.toContain(host) // DNS is not there yet
+  expect(await ask()).toBe(200)
+  expect(await link()).toContain(`https://${host}/a/`)
+  await send(event(s.id, sub, 'subscription.canceled', 'canceled', { plan: 'studio' }))
+  expect(await link()).not.toContain(host)
+  expect(await ask()).toBe(404)
+  expect((await s.put('/studio/brand', { ...brand, studioName: 'New' })).status).toBe(200) // the rest of the brand stays editable
+})
 test('a second live subscription never replaces the first', async () => {
   await send(event(s.id, sub, 'subscription.active', 'active'))
   expect(await (await send(event(s.id, `sub_${randomUUID()}`, 'subscription.active', 'active', { plan: 'start' }))).json()).toEqual({ outcome: 'conflict' })

@@ -7,12 +7,13 @@ import { notFound, parse } from '../core/errors'
 import { AppRequest } from '../core/http'
 import { RedisService } from '../core/redis'
 import { Notifier } from '../notify/notifier'
+import { Quota } from '../core/quota'
 import { AlbumService } from '../studio/album.service'
 import { toItem } from './guest.controller'
 
 @Controller('api')
 export class PublicController {
-  constructor(private readonly db: Db, private readonly redis: RedisService, private readonly notifier: Notifier, private readonly albums: AlbumService) {}
+  constructor(private readonly db: Db, private readonly redis: RedisService, private readonly notifier: Notifier, private readonly albums: AlbumService, private readonly quota: Quota) {}
 
   @Get('plans')
   plans() { return this.db.plan.findMany({ where: { active: true }, orderBy: { sort: 'asc' }, select: { id: true, name: true, priceMonth: true, priceYear: true, currency: true, bytes: true, albums: true, customDomain: true, fullBranding: true } }) }
@@ -24,7 +25,7 @@ export class PublicController {
     if (!a || a.deletedAt) throw notFound()
     const source = mode === 'photographer' ? 'PHOTOGRAPHER' : mode === 'guests' ? 'GUEST' : undefined
     const rows = await this.db.photo.findMany({ where: { albumId: a.id, kind: 'PHOTO', status: 'READY', visibility: 'VISIBLE', faceHidden: false, source }, orderBy: { readyAt: 'desc' }, take: 400 })
-    return { nameA: a.nameA, nameB: a.nameB, eventDate: a.eventDate, locale: a.locale, link: await this.albums.link(a), studio: a.photographer.brand!.studioName, fontPair: a.photographer.brand!.fontPair, items: rows.reverse().map((p) => ({ ...toItem(a, p), guest: p.source === 'GUEST' })) }
+    return { nameA: a.nameA, nameB: a.nameB, eventDate: a.eventDate, locale: a.locale, link: this.albums.qrLink(a), studio: a.photographer.brand!.studioName, fontPair: a.photographer.brand!.fontPair, items: rows.reverse().map((p) => ({ ...toItem(a, p), guest: p.source === 'GUEST' })) }
   }
 
   @Post('unsubscribe/:token') @HttpCode(200)
@@ -48,7 +49,9 @@ export class PublicController {
   @Get('internal/domain')
   async domain(@Query('domain') domain: string) {
     if (domain === new URL(env.APP_URL).hostname) return
-    const b = await this.db.brand.findFirst({ where: { customDomain: String(domain).toLowerCase() }, include: { photographer: { include: { subscription: { include: { plan: true } } } } } })
-    if (!b?.photographer.subscription?.plan.customDomain) throw notFound()
+    const b = await this.db.brand.findFirst({ where: { customDomain: String(domain).toLowerCase() } })
+    if (!b || !(await this.quota.for(b.photographerId)).plan.customDomain) throw notFound()
+    // The question itself means that DNS already leads here.
+    if (!b.domainReadyAt) await this.db.brand.update({ where: { photographerId: b.photographerId }, data: { domainReadyAt: new Date() } })
   }
 }
