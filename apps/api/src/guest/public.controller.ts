@@ -8,15 +8,20 @@ import { AppRequest, expired } from '../core/http'
 import { RedisService } from '../core/redis'
 import { Notifier } from '../notify/notifier'
 import { Quota } from '../core/quota'
+import { BillingService } from '../billing/billing.service'
 import { AlbumService } from '../studio/album.service'
 import { toItem } from './guest.controller'
 
 @Controller('api')
 export class PublicController {
-  constructor(private readonly db: Db, private readonly redis: RedisService, private readonly notifier: Notifier, private readonly albums: AlbumService, private readonly quota: Quota) {}
+  constructor(private readonly db: Db, private readonly redis: RedisService, private readonly notifier: Notifier, private readonly albums: AlbumService, private readonly quota: Quota, private readonly billing: BillingService) {}
 
   @Get('plans')
   plans() { return this.db.plan.findMany({ where: { active: true }, orderBy: { sort: 'asc' }, select: { id: true, name: true, priceMonth: true, priceYear: true, currency: true, bytes: true, albums: true, customDomain: true, fullBranding: true } }) }
+
+  /** The one-time price, or null while it is not on sale. */
+  @Get('plans/event')
+  event() { return { offer: this.billing.offer() } }
 
   /** Feed for the projector screen. Only published photos, newest guests last. */
   @Get('live/:token')

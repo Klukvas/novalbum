@@ -3,11 +3,13 @@ import { createHmac, randomUUID } from 'node:crypto'
 import { env } from '../core/env'
 import { notFound } from '../core/errors'
 import { RedisService } from '../core/redis'
-import { parseCreemEvent, parseCreemSub, verifyCreem } from './creem'
-import { CheckoutArgs, PaymentProvider, productKey } from './provider'
+import { eventPass } from '@app/config'
+import { parseCreemEvent, parseCreemPass, parseCreemSub, verifyCreem } from './creem'
+import { CheckoutArgs, PASS_PRODUCT, PassCheckoutArgs, PaymentProvider, productKey } from './provider'
 
 // The fake speaks Creem's exact wire format, so local runs exercise the real parser and signature check.
 if (env.BILLING_DRIVER === 'fake') for (const p of ['start', 'pro', 'studio']) for (const i of ['month', 'year']) env.CREEM_PRODUCTS[productKey(p, i)] ??= `prod_${p}_${i}`
+if (env.BILLING_DRIVER === 'fake') env.CREEM_PRODUCTS[PASS_PRODUCT] ??= 'prod_event_once'
 
 @Injectable()
 export class FakeProvider extends PaymentProvider {
@@ -20,9 +22,20 @@ export class FakeProvider extends PaymentProvider {
     await this.save({ id, ...a })
     return `${env.APP_URL}/fake-checkout?id=${id}`
   }
+  async checkoutPass(a: PassCheckoutArgs) {
+    const id = `ch_${randomUUID()}`
+    await this.save({ id, object: 'checkout', mode: 'test', status: 'pending', product: { id: env.CREEM_PRODUCTS[PASS_PRODUCT] }, metadata: { photographer_id: a.photographerId, album_id: a.albumId }, successUrl: a.successUrl })
+    return { id, url: `${env.APP_URL}/fake-checkout?id=${id}` }
+  }
+  async fetchPass(id: string) { try { return parseCreemPass(await this.load(id)) } catch { return null } }
   /** What the pretend payment page does when "Pay" is pressed. */
   async pay(checkoutId: string) {
-    const c = (await this.load(checkoutId)) as unknown as CheckoutArgs & { subId?: string }
+    const once = await this.load(checkoutId)
+    if (once.object === 'checkout') {
+      await this.emit('checkout.completed', { ...once, status: 'completed', order: { id: `ord_${randomUUID()}`, status: 'paid', type: 'onetime', amount: eventPass.price, currency: eventPass.currency } })
+      return once.successUrl as string
+    }
+    const c = once as unknown as CheckoutArgs & { subId?: string }
     const sub = { id: c.subId ?? `sub_${randomUUID()}`, mode: 'test', status: 'active', product: { id: env.CREEM_PRODUCTS[productKey(c.planId, c.interval)] }, customer: { id: `cust_${c.photographerId}` }, metadata: { photographer_id: c.photographerId }, current_period_end_date: new Date(Date.now() + (c.interval === 'year' ? 365 : 30) * 86_400_000).toISOString() }
     await this.save({ ...(c as unknown as Record<string, unknown>), id: checkoutId, subId: sub.id })
     await this.emit('subscription.paid', sub)

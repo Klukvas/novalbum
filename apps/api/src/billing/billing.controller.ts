@@ -1,10 +1,10 @@
 import { Body, Controller, Headers, HttpCode, Post, Req, UseGuards } from '@nestjs/common'
-import type { Photographer } from '@prisma/client'
+import type { Album, Photographer } from '@prisma/client'
 import { checkoutInput } from '@app/shared'
 import { Db } from '../core/db'
 import { env } from '../core/env'
 import { AppError, badRequest, notFound, parse } from '../core/errors'
-import { AppRequest, Me, StudioGuard } from '../core/http'
+import { AlbumParam, AppRequest, Me, StudioGuard } from '../core/http'
 import { Quota } from '../core/quota'
 import { BillingService } from './billing.service'
 import { FakeProvider } from './fake'
@@ -34,6 +34,14 @@ export class BillingController {
       return { changed: true }
     }
     return { url: await this.billing.provider.checkout({ photographerId: me.id, email: me.email, planId: plan.id, interval: v.interval, successUrl: `${env.APP_URL}/${me.locale}/studio/billing?paid=1` }) }
+  }
+  /** One payment for one album. The album itself changes only when the provider confirms. */
+  @Post('studio/albums/:albumId/pass') @HttpCode(200) @UseGuards(StudioGuard)
+  async pass(@Me() me: Photographer, @AlbumParam() a: Album) {
+    if (!this.billing.offer()) throw new AppError(503, 'billing_unavailable')
+    const c = await this.billing.provider.checkoutPass({ photographerId: me.id, albumId: a.id, email: me.email, successUrl: `${env.APP_URL}/${me.locale}/studio/albums/${a.id}?paid=1` })
+    await this.db.pass.upsert({ where: { checkoutId: c.id }, create: { photographerId: me.id, albumId: a.id, provider: this.billing.provider.name, checkoutId: c.id }, update: {} })
+    return { url: c.url }
   }
   @Post('studio/billing/cancel') @HttpCode(200) @UseGuards(StudioGuard)
   async cancel(@Me() me: Photographer) {

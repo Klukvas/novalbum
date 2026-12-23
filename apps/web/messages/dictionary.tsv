@@ -80,7 +80,7 @@ errors.selection_sent	Вибір уже надіслано. Попросіть �
 errors.selection_empty	Спочатку виберіть хоча б одне фото.	Najpierw wybierz choć jedno zdjęcie.	Pick at least one photo first.
 errors.wrong_credentials	E-mail або пароль не підійшли. Перевірте розкладку або задайте новий пароль.	E-mail lub hasło się nie zgadza. Sprawdź klawiaturę albo ustaw nowe hasło.	The email or password did not match. Check the keyboard layout or set a new password.
 errors.email_taken	Такий акаунт уже є. Увійдіть або задайте новий пароль.	Takie konto już istnieje. Zaloguj się lub ustaw nowe hasło.	This account already exists. Sign in or set a new password.
-errors.album_limit	У вашому тарифі більше альбомів немає. Змініть тариф, щоб створити ще один.	Twój plan nie pozwala na więcej albumów. Zmień plan, aby dodać kolejny.	Your plan has no more albums. Change the plan to create another.
+errors.album_limit	У вашому тарифі більше альбомів немає. Змініть тариф або оплатіть подію в наявному альбомі, тоді зможете створити ще один.	Twój plan nie pozwala na więcej albumów. Zmień plan lub opłać wydarzenie w istniejącym albumie, wtedy utworzysz kolejny.	Your plan has no more albums. Change the plan or pay for the event in your current album, then you can create another.
 errors.plan_required	Власний домен доступний у тарифі Studio.	Własna domena jest dostępna w planie Studio.	A custom domain is part of the Studio plan.
 errors.plan_too_small	Ваші фото не помістяться в цей тариф. Спочатку звільніть місце.	Twoje zdjęcia nie zmieszczą się w tym planie. Najpierw zwolnij miejsce.	Your photos do not fit this plan. Free up space first.
 errors.same_plan	Цей тариф уже активний.	Ten plan jest już aktywny.	This plan is already active.
@@ -615,3 +615,88 @@ landing.pricesTitle	Ціни	Ceny	Pricing
 landing.pricesText	Платите лише за місце. Гості для вас безкоштовні.	Płacisz tylko za miejsce. Goście są dla Ciebie bezpłatni.	You pay for space only. Guests cost you nothing.
 landing.endTitle	Створіть альбом <i>для наступного весілля</i>	Utwórz album <i>na następny ślub</i>	Make an album <i>for your next wedding</i>
 landing.contact	Напишіть нам	Napisz do nas	Write to us
+errors.pass_full	Місце цього альбому закінчилось. Видаліть зайве або продовжте подію.	Skończyło się miejsce w tym albumie. Usuń zbędne pliki lub przedłuż wydarzenie.	This album is full. Remove what you do not need or extend the event.
+errors.import_link	Вставте посилання повністю, разом із https://	Wklej cały link, razem z https://	Paste the whole link, including https://
+errors.import_drive_off	Google Drive поки не під’єднано. Завантажте теку архівом ZIP і дайте посилання на нього.	Google Drive nie jest jeszcze podłączony. Pobierz folder jako ZIP i podaj link do niego.	Google Drive is not connected yet. Pack the folder into a ZIP and share a link to it.
+errors.import_closed	Посилання закрите. Відкрийте доступ для всіх, хто має посилання, і спробуйте ще раз.	Link jest zamknięty. Udostępnij go każdemu, kto ma link, i spróbuj ponownie.	The link is closed. Open it to anyone with the link and try again.
+errors.import_page	За цим посиланням сторінка, а не файл. Потрібне пряме посилання на ZIP.	Pod tym linkiem jest strona, a nie plik. Potrzebny jest bezpośredni link do pliku ZIP.	This link opens a page, not a file. A direct link to a ZIP is needed.
+errors.import_not_zip	Це не ZIP-архів. Запакуйте фото у ZIP і спробуйте ще раз.	To nie jest archiwum ZIP. Spakuj zdjęcia do ZIP i spróbuj ponownie.	This is not a ZIP archive. Pack the photos into a ZIP and try again.
+errors.import_locked	Архів захищено паролем. Збережіть його без пароля.	Archiwum jest chronione hasłem. Zapisz je bez hasła.	The archive has a password. Save it without one.
+errors.import_too_large	Архів завеликий. Розділіть його на частини й перенесіть по черзі.	Archiwum jest za duże. Podziel je na części i przenieś po kolei.	The archive is too large. Split it and move the parts one by one.
+errors.import_too_many	Забагато файлів за один раз. Розділіть їх на кілька тек.	Za dużo plików naraz. Podziel je na kilka folderów.	Too many files at once. Split them into several folders.
+errors.import_empty	Тут немає файлів. Перевірте, чи це та тека.	Nie ma tu plików. Sprawdź, czy to właściwy folder.	There are no files here. Check that it is the right folder.
+errors.import_unreachable	Сервіс не віддав файл. Спробуйте за кілька хвилин.	Serwis nie wydał pliku. Spróbuj za kilka minut.	The service did not hand over the file. Try again in a few minutes.
+errors.import_failed	Перенесення зупинилось. Запустіть його ще раз, повторів не буде.	Przenoszenie się zatrzymało. Uruchom je ponownie, nic się nie powtórzy.	The move stopped. Start it again, there will be no duplicates.
+errors.import_busy	Перенесення вже триває. Дочекайтеся кінця або зупиніть його.	Przenoszenie już trwa. Poczekaj na koniec lub je zatrzymaj.	A move is already running. Wait for it or stop it.
+errors.import_file	Файл не дійшов. Запустіть перенесення ще раз.	Plik nie dotarł. Uruchom przenoszenie ponownie.	The file did not arrive. Start the move again.
+errors.wishes_off	Голосові побажання в цьому альбомі вимкнено.	Życzenia głosowe w tym albumie są wyłączone.	Voice wishes are off in this album.
+errors.wish_limit	Ви вже залишили три побажання. Видаліть одне, щоб записати нове.	Masz już trzy nagrane życzenia. Usuń jedno, aby nagrać nowe.	You have left three wishes. Delete one to record another.
+errors.wish_broken	Запис не вдався. Спробуйте ще раз.	Nagranie się nie udało. Spróbuj ponownie.	The recording did not work. Try again.
+errors.mic_blocked	Браузер не дає доступу до мікрофона. Дозвольте його в налаштуваннях сторінки або додайте готовий запис.	Przeglądarka blokuje mikrofon. Zezwól na niego w ustawieniach strony lub dodaj gotowe nagranie.	The browser blocks the microphone. Allow it in the page settings or add a ready recording.
+errors.too_large	Файл завеликий. Запишіть коротше.	Plik jest za duży. Nagraj krócej.	The file is too large. Make it shorter.
+guest.wish	Голосове побажання	Życzenia głosowe	Voice wish
+guest.wishBand	Скажіть кілька слів голосом	Powiedz kilka słów na głos	Say a few words out loud
+guest.wishText	До хвилини. Інші гості цього не почують.	Do minuty. Inni goście tego nie usłyszą.	Up to a minute. Other guests will not hear it.
+guest.wishRecord	Записати	Nagraj	Record
+guest.wishStop	Зупинити запис	Zatrzymaj nagrywanie	Stop recording
+guest.wishAgain	Записати ще раз	Nagraj jeszcze raz	Record again
+guest.wishFile	Додати готовий запис	Dodaj gotowe nagranie	Add a ready recording
+guest.wishPlay	Слухати	Odtwórz	Play
+guest.wishPause	Пауза	Pauza	Pause
+guest.wishSeek	Перемотати запис	Przewiń nagranie	Seek the recording
+guest.wishSent	Побажання надіслано	Życzenia wysłane	Wish sent
+guest.wishSentText	Його почують {names}.	Usłyszą je {names}.	{names} will hear it.
+guest.wishMine	Ваші побажання	Twoje życzenia	Your wishes
+guest.wishSaving	Готуємо запис	Przygotowujemy nagranie	Preparing the recording
+guest.wishMore	Ще одне	Jeszcze jedno	One more
+guest.wishCount	{n, plural, one {<i>#</i> побажання} few {<i>#</i> побажання} many {<i>#</i> побажань} other {<i>#</i> побажання}}	{n, plural, one {<i>#</i> nagranie} few {<i>#</i> nagrania} many {<i>#</i> nagrań} other {<i>#</i> nagrania}}	{n, plural, one {<i>#</i> wish} other {<i>#</i> wishes}}
+guest.wishCoupleText	Інші гості їх не чують.	Inni goście ich nie słyszą.	Other guests cannot hear them.
+guest.wishAll	Завантажити всі	Pobierz wszystkie	Download all
+guest.wishEmpty	Тут будуть голоси гостей	Tu będą głosy gości	Your guests’ voices will be here
+guest.wishEmptyText	Кожен може записати для вас до хвилини. Розкажіть про це за столом.	Każdy może nagrać dla Was do minuty. Wspomnijcie o tym przy stole.	Anyone can record up to a minute for you. Mention it at the table.
+guest.tabWishes	Побажання	Życzenia	Wishes
+studio.wishesOn	Голосові побажання	Życzenia głosowe	Voice wishes
+studio.wishesHint	Гості записують до хвилини. Слухає пара у своєму доступі.	Goście nagrywają do minuty. Słucha para, na swoim dostępie.	Guests record up to a minute. The couple listens with their own access.
+studio.stWishes	Побажання	Życzenia	Wishes
+studio.leadOFF	Не показувати	Nie pokazuj	Do not show
+studio.move	Перенести за посиланням	Przenieś z linku	Move in from a link
+studio.moveTitle	Перенести фото за посиланням	Przenieś zdjęcia z linku	Move photos in from a link
+studio.moveText	Ми самі заберемо файли, комп’ютер можна вимкнути. Коли закінчимо, надішлемо лист.	Sami pobierzemy pliki, komputer możesz wyłączyć. Gdy skończymy, wyślemy e-mail.	We fetch the files ourselves, so you can switch the computer off. An email comes when it is done.
+studio.moveLink	Посилання	Link	Link
+studio.moveHintDrive	Відкрита тека Google Drive, тека Dropbox або пряме посилання на ZIP	Otwarty folder Google Drive, folder Dropbox lub bezpośredni link do pliku ZIP	An open Google Drive folder, a Dropbox folder or a direct link to a ZIP
+studio.moveHintZip	Тека Dropbox або пряме посилання на ZIP	Folder Dropbox lub bezpośredni link do pliku ZIP	A Dropbox folder or a direct link to a ZIP
+studio.moveStart	Почати	Zacznij	Start
+studio.moveWaiting	Відкриваємо посилання	Otwieramy link	Opening the link
+studio.moveLoading	Завантажуємо архів	Pobieramy archiwum	Fetching the archive
+studio.moveOf	{done} з {total}	{done} z {total}	{done} of {total}
+studio.moveRunning	Переносимо файли	Przenosimy pliki	Moving files
+studio.moveStop	Зупинити	Zatrzymaj	Stop
+studio.moveStopAsk	Зупинити? Додане залишиться	Zatrzymać? Dodane zostanie	Stop? What is here stays
+studio.moveDone	Фото перенесено	Zdjęcia przeniesione	Photos moved
+studio.moveStopped	Перенесення зупинено	Przenoszenie zatrzymane	Move stopped
+studio.moveFailed	Перенесення не завершилось	Przenoszenie nie zostało ukończone	The move did not finish
+studio.moveAdded	Додано: {n}	Dodane: {n}	Added: {n}
+studio.moveHad	Уже були в альбомі: {n}	Były już w albumie: {n}	Already in the album: {n}
+studio.moveSkipped	Не підійшли: {n}	Nie pasowały: {n}	Not suitable: {n}
+studio.moveWhich	Показати, які саме	Pokaż które	Show which ones
+studio.moveAgain	Спробувати ще раз	Spróbuj ponownie	Try again
+studio.passTitle	Одна подія без підписки	Jedno wydarzenie bez subskrypcji	One event, no subscription
+studio.passText	{size} для цього альбому на рік. Один платіж.	{size} dla tego albumu na rok. Jedna płatność.	{size} for this album for a year. One payment.
+studio.passPay	Оплатити {price}	Zapłać {price}	Pay {price}
+studio.passUntil	Оплачено до {date}	Opłacone do {date}	Paid until {date}
+studio.passUsed	{used} з {total}	{used} z {total}	{used} of {total}
+studio.passEnded	Термін альбому минув {date}. Гості бачать фото, але не додають нових.	Czas albumu minął {date}. Goście widzą zdjęcia, ale nie dodają nowych.	The album term ended on {date}. Guests see the photos but cannot add new ones.
+studio.passMore	Ще рік за {price}	Kolejny rok za {price}	Another year for {price}
+studio.passWaiting	Чекаємо підтвердження оплати. Зазвичай це кілька секунд.	Czekamy na potwierdzenie płatności. Zwykle trwa to kilka sekund.	Waiting for the payment to be confirmed. It usually takes a few seconds.
+studio.passDone	Оплату отримано. Альбом ваш на рік	Płatność dotarła. Album jest Twój na rok	Payment received. The album is yours for a year
+studio.passRare	Знімаєте рідко?	Fotografujesz rzadko?	Shoot rarely?
+studio.passRareText	Можна оплатити одну подію: {size} на рік за {price}. Кнопка є в самому альбомі.	Możesz opłacić jedno wydarzenie: {size} na rok za {price}. Przycisk jest w samym albumie.	You can pay for one event: {size} for a year for {price}. The button is in the album itself.
+studio.passToAlbums	До альбомів	Do albumów	To albums
+auth.ownTitle	Альбом для вашої події	Album na Twoje wydarzenie	An album for your event
+auth.ownText	Спершу безкоштовно. Оплатити подію можна будь-коли з самого альбому.	Na początek za darmo. Wydarzenie opłacisz w dowolnej chwili w samym albumie.	Free to start. You can pay for the event any time from the album.
+auth.ownName	Від кого альбом	Od kogo jest album	Who the album is from
+auth.ownNameHint	Наприклад, «Леся і Тарас». Гості побачать це вгорі.	Na przykład „Lena i Tomek”. Goście zobaczą to u góry.	For example, “Lesia & Taras”. Guests see it at the top.
+landing.once	Одна подія	Jedno wydarzenie	One event
+landing.onceText	Для весілля без фотографа чи однієї зйомки на рік. {size} на 12 місяців, один платіж.	Na wesele bez fotografa albo jedną sesję w roku. {size} na 12 miesięcy, jedna płatność.	For a wedding without a photographer or one shoot a year. {size} for 12 months, one payment.
+landing.onceStart	Створити альбом	Utwórz album	Create an album
+guest.wishFull	Ви залишили три побажання, це максимум. Щоб записати нове, видаліть одне з них.	Masz trzy nagrania, to maksimum. Aby nagrać nowe, usuń jedno z nich.	You have left three wishes, the most possible. Delete one to record another.

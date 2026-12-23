@@ -10,6 +10,8 @@ import { ACCEPT } from '@/lib/uploader'
 import { Confirm, Field, useErrorText, useToast } from '@/ui/controls'
 import { Title } from './albums'
 import { Grid } from './grid'
+import { MoveCard, MoveSheet, moving } from './move'
+import { EventPass } from './pass'
 import { AlbumSettings } from './settings'
 import { InviteSheet, QrActions } from './share'
 import { useStudio } from './shell'
@@ -32,17 +34,17 @@ async function dropped(dt: DataTransfer): Promise<File[]> {
   return out.filter((f) => !f.name.startsWith('.') && !/^(Thumbs\.db|desktop\.ini)$/i.test(f.name))
 }
 
-export function AlbumPage({ initial, tab: wanted }: { initial: AlbumFull; tab?: string }) {
+export function AlbumPage({ initial, tab: wanted, paid = false }: { initial: AlbumFull; tab?: string; paid?: boolean }) {
   const [a, setA] = useState(initial), { uploader } = useStudio(), t = useTranslations('studio'), l = useLocale(), toast = useToast(), text = useErrorText(), path = `/studio/albums/${a.id}`
   const tabs = (Object.keys(LABEL) as Tab[]).filter((x) => x !== 'pending' || a.premoderate || a.counts.pending > 0), [tab, setTab] = useState<Tab>(tabs.includes(wanted as Tab) ? (wanted as Tab) : 'photographer')
-  const [invite, setInvite] = useState(false), [over, setOver] = useState(false), input = useRef<HTMLInputElement>(null), [tick, setTick] = useState(0)
+  const [invite, setInvite] = useState(false), [move, setMove] = useState(false), [over, setOver] = useState(false), input = useRef<HTMLInputElement>(null), [tick, setTick] = useState(0)
   const reload = useCallback(async () => { setA(await api<AlbumFull>('GET', path)); setTick((n) => n + 1) }, [path])
   useEffect(() => setA(initial), [initial])
   // While files arrive the grid catches up every few seconds, without a request per file.
   const up = uploader(a.id), [busy, setBusy] = useState(false)
   useEffect(() => { const on = () => setBusy(up.snapshot().active); on(); return up.subscribe(on) }, [up])
-  const going = busy || a.counts.processing > 0
-  useEffect(() => { if (!going) return; const i = setInterval(() => void reload().catch(() => {}), 4000); return () => clearInterval(i) }, [going, reload])
+  const going = busy || a.counts.processing > 0 || moving(a), fast = moving(a)
+  useEffect(() => { if (!going) return; const i = setInterval(() => void reload().catch(() => {}), fast ? 1500 : 4000); return () => clearInterval(i) }, [going, fast, reload])
   const add = (files: File[]) => { if (files.length) { up.add(files); if (tab !== 'photographer') go('photographer') } }
   const go = (x: Tab) => { setTab(x); history.replaceState(null, '', `?tab=${x}`) }
   const count = { photographer: a.counts.photographer, guests: a.counts.guests, pending: a.counts.pending, selection: a.counts.selected, comments: a.counts.comments, reports: a.counts.reports, hidden: 0, settings: 0 }
@@ -53,17 +55,19 @@ export function AlbumPage({ initial, tab: wanted }: { initial: AlbumFull; tab?: 
       <div className="st-title"><div className="stack-s"><h1 className="d-l"><Title a={a} l={l} /></h1><p className="mute num">{dayText(a.eventDate, l)}{a.counts.processing > 0 && `, ${t('processing', { n: a.counts.processing })}`}</p></div><div className="st-actions"><a className="btn quiet" href={a.link} target="_blank" rel="noopener">{t('asGuest')}</a><button type="button" className="btn" onClick={() => input.current!.click()}><Upload size={20} strokeWidth={1.5} />{t('upload')}</button></div></div>
       <input ref={input} type="file" multiple hidden accept={ACCEPT} data-testid="files" onChange={(e) => { add([...(e.target.files ?? [])]); e.target.value = '' }} />
       <div className="tabs" role="tablist" style={{ marginBottom: 20 }}>{tabs.map((x) => <button type="button" role="tab" className="tab" key={x} aria-selected={tab === x} ref={tab === x ? intoView : undefined} onClick={() => go(x)}>{t(LABEL[x])}{count[x] > 0 && <span className="num" style={{ fontWeight: 400 }}>{num(count[x], l)}</span>}</button>)}</div>
-      <div className="two"><div style={{ minWidth: 0 }}>
-        {(tab === 'photographer' || tab === 'guests' || tab === 'pending' || tab === 'hidden') && <Photos key={tab} a={a} filter={tab} tick={tick} onChange={reload} onAdd={() => input.current!.click()} />}
+      <div className="two"><div style={{ minWidth: 0 }}><MoveCard key={a.import?.id} a={a} onChange={reload} onAgain={() => setMove(true)} />
+        {(tab === 'photographer' || tab === 'guests' || tab === 'pending' || tab === 'hidden') && <Photos key={tab} a={a} filter={tab} tick={tick} onChange={reload} onAdd={() => input.current!.click()} onMove={moving(a) ? undefined : () => setMove(true)} />}
         {tab === 'selection' && <Selection a={a} onChange={reload} onInvite={() => setInvite(true)} />}{tab === 'comments' && <Comments a={a} onChange={reload} />}{tab === 'reports' && <Reports a={a} onChange={reload} />}
         {tab === 'settings' && <AlbumSettings a={a} onChange={reload} />}</div>
         <aside className="aside">
-          <div className="stack-s"><div className="qrbox"><img src={`/api/studio/albums/${a.id}/qr.svg`} alt={a.link} /></div><QrActions album={a} onInvite={() => setInvite(true)} /><a className="link" href={a.live} target="_blank" rel="noopener">{t('live')}</a></div>
+          <div className="stack-s"><div className="qrbox"><img src={`/api/studio/albums/${a.id}/qr.svg`} alt={a.link} /></div><QrActions album={a} onInvite={() => setInvite(true)} /><a className="link" href={a.live} target="_blank" rel="noopener">{t('live')}</a>{!moving(a) && <button type="button" className="link" onClick={() => setMove(true)}>{t('move')}</button>}</div>
+          <EventPass a={a} paid={paid} onChange={reload} />
           {next.some(([d]) => !d) && <div><h2 className="t-b" style={{ marginBottom: 4 }}>{t('nextTitle')}</h2>{next.map(([d, k, act]) => d ? <p key={k} className="row mute" style={{ minHeight: 40, gap: 8 }}><Check size={18} strokeWidth={1.5} aria-label={t('done')} />{t(k)}</p> : <button type="button" key={k} className="link" style={{ textDecoration: 'none', minHeight: 40, gap: 8 }} onClick={act}><Circle size={18} strokeWidth={1.5} aria-hidden />{t(k)}</button>)}</div>}
           {a.counts.photographer > 0 && a.stage !== 'FULL' && <div className="stack-s"><h2 className="t-b">{t('announceTitle')}</h2><p className="mute t-s">{t('announceText')}</p>{a.stage === 'BEFORE' && <Confirm className="btn quiet full" ask={t('announceAsk')} onConfirm={() => announce('PEEK')}>{t('announcePeek')}</Confirm>}<Confirm className="btn quiet full" ask={t('announceAsk')} onConfirm={() => announce('FULL')}>{t('announceFull')}</Confirm></div>}
-          <div><h2 className="t-b" style={{ marginBottom: 8 }}>{t('allTime')}</h2>{([['stViews', a.stats.views], ['stVisitors', a.stats.visitors], ['stUploads', a.stats.uploads], ['stSearches', a.stats.searches], ['stLeads', a.stats.leads], ['stWon', a.stats.won]] as const).map(([k, v]) => <p className="kv" key={k}><span className="mute">{t(k)}</span><span className="num">{num(v, l)}</span></p>)}<Link className="link" href={`/${l}/studio/report`}>{t('reportAll')}</Link></div>
+          <div><h2 className="t-b" style={{ marginBottom: 8 }}>{t('allTime')}</h2>{([['stViews', a.stats.views], ['stVisitors', a.stats.visitors], ['stUploads', a.stats.uploads], ['stWishes', a.counts.wishes], ['stSearches', a.stats.searches], ['stLeads', a.stats.leads], ['stWon', a.stats.won]] as const).map(([k, v]) => <p className="kv" key={k}><span className="mute">{t(k)}</span><span className="num">{num(v, l)}</span></p>)}<Link className="link" href={`/${l}/studio/report`}>{t('reportAll')}</Link></div>
         </aside></div>
       {over && <div className="drop"><p className="d-l">{t('dropHere')}</p></div>}
+      <MoveSheet a={a} open={move} onClose={() => setMove(false)} onChange={reload} />
       <InviteSheet album={a} open={invite} onClose={() => setInvite(false)} onReset={() => { toast(t('inviteResetDone')); void reload() }} />
     </div>
   )
@@ -72,11 +76,11 @@ const Empty = ({ title, text, children }: { title: string; text?: string; childr
 const Loading = () => <div className="stack" aria-hidden><div className="sk" style={{ height: 168 }} /><div className="sk" style={{ height: 168 }} /></div>
 function useRows<T>(path: string, tick = 0) { const [rows, set] = useState<T | null>(null), toast = useToast(), text = useErrorText(); const load = useCallback(() => api<T>('GET', path).then(set, (e) => toast(text(e))), [path, toast, text]); useEffect(() => { void load() }, [load, tick]); return [rows, load] as const }
 
-function Photos({ a, filter, tick, onChange, onAdd }: { a: AlbumFull; filter: 'photographer' | 'guests' | 'pending' | 'hidden'; tick: number; onChange: () => Promise<void>; onAdd: () => void }) {
+function Photos({ a, filter, tick, onChange, onAdd, onMove }: { a: AlbumFull; filter: 'photographer' | 'guests' | 'pending' | 'hidden'; tick: number; onChange: () => Promise<void>; onAdd: () => void; onMove?: () => void }) {
   const t = useTranslations('studio'), tc = useTranslations('common'), toast = useToast(), text = useErrorText(), path = `/studio/albums/${a.id}`, [rows, load] = useRows<PhotoRow[]>(`${path}/photos?filter=${filter}`, tick), [picked, setPicked] = useState<Set<string>>(new Set()), [reason, setReason] = useState('')
   const act = async (action: 'APPROVE' | 'HIDE' | 'DELETE') => { try { const ids = [...picked]; for (let i = 0; i < ids.length; i += 500) await api('POST', `${path}/moderate`, { target: 'PHOTO', ids: ids.slice(i, i + 500), action, reason: reason || null }); setPicked(new Set()); setReason(''); await onChange(); await load() } catch (e) { toast(text(e)) } }
   if (!rows) return <Loading />
-  if (!rows.length) return filter === 'photographer' ? <Empty title={t('emptyPhotos')} text={t('emptyPhotosText')}><button type="button" className="btn" onClick={onAdd}>{t('upload')}</button></Empty> : filter === 'guests' ? <Empty title={t('emptyGuests')} text={t('emptyGuestsText')}><a className="btn" href={`/api${path}/card.pdf?size=A6`}>{t('cardPdf')}</a></Empty> : <Empty title={t(filter === 'pending' ? 'emptyPending' : 'emptyHidden')} />
+  if (!rows.length) return filter === 'photographer' ? <Empty title={t('emptyPhotos')} text={t('emptyPhotosText')}><button type="button" className="btn" onClick={onAdd}>{t('upload')}</button>{onMove && <button type="button" className="link" onClick={onMove}>{t('move')}</button>}</Empty> : filter === 'guests' ? <Empty title={t('emptyGuests')} text={t('emptyGuestsText')}><a className="btn" href={`/api${path}/card.pdf?size=A6`}>{t('cardPdf')}</a></Empty> : <Empty title={t(filter === 'pending' ? 'emptyPending' : 'emptyHidden')} />
   return <><Grid items={rows.map((p) => ({ ...p, tag: p.visibility === 'HIDDEN' && filter !== 'hidden' ? t('tabHidden') : p.visibility === 'PENDING' && filter !== 'pending' ? t('tabPending') : p.author }))} picked={picked} setPicked={setPicked} />
     {picked.size > 0 && <div className="dock" role="toolbar"><span className="num t-b">{t('selected', { n: picked.size })}</span><button type="button" className="link" onClick={() => setPicked(picked.size === rows.length ? new Set() : new Set(rows.map((r) => r.id)))}>{t(picked.size === rows.length ? 'clear' : 'selectAll')}</button><input className="input" style={{ width: 'min(260px,100%)' }} aria-label={t('reason')} placeholder={t('reason')} title={t('reasonHint')} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} /><span className="grow" />
       {picked.size === 1 && !rows.find((r) => picked.has(r.id))?.video && <button type="button" className="btn quiet" onClick={() => void api('PUT', path, { coverId: [...picked][0] }).then(() => { toast(t('coverSet')); setPicked(new Set()); void onChange() }, (e) => toast(text(e)))}>{t('setCover')}</button>}

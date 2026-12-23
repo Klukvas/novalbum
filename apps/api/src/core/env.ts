@@ -44,6 +44,14 @@ const schema = z.object({
   /** JSON map {"start:month":"prod_..."} */
   CREEM_PRODUCTS: z.string().default('{}').transform((v) => z.record(z.string(), z.string()).parse(JSON.parse(v || '{}'))),
 
+  /** Lets photographers move shoots from an open Google Drive folder. Empty: only archives by link. */
+  GOOGLE_API_KEY: optional,
+  GOOGLE_DRIVE_URL: z.url().default('https://www.googleapis.com/drive/v3'),
+  /** Largest archive an import may download. It is kept on the worker's disk while files are read. */
+  IMPORT_MAX_GB: z.coerce.number().default(50),
+  /** Tests only: allows http and private addresses in import links. */
+  IMPORT_ALLOW_LOCAL: bool,
+
   ARCHIVE_DRIVER: z.enum(['delete', 'bucket']).default('bucket'),
   FACES_URL: z.url().default('http://127.0.0.1:8100'),
   FACES_TOKEN: z.string().default('dev-faces-token'),
@@ -62,6 +70,7 @@ const schema = z.object({
   if (v.NODE_ENV !== 'production') return
   const need = (ok: unknown, key: string) => { if (!ok) ctx.addIssue({ code: 'custom', path: [key], message: 'required in production' }) }
   need(!v.APP_SECRET.startsWith('dev-only'), 'APP_SECRET')
+  need(!v.IMPORT_ALLOW_LOCAL, 'IMPORT_ALLOW_LOCAL')
   need(v.FACES_TOKEN !== 'dev-faces-token', 'FACES_TOKEN')
   need(v.S3_SECRET_KEY !== 'localsecret123', 'S3_SECRET_KEY')
   if (v.MEDIA_S3_ENDPOINT) { need(v.MEDIA_S3_ACCESS_KEY, 'MEDIA_S3_ACCESS_KEY'); need(v.MEDIA_S3_SECRET_KEY, 'MEDIA_S3_SECRET_KEY') }

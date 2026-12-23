@@ -11,6 +11,7 @@ Version 0.1. Effective: {date}.
 | Photographer account: name, e-mail, country, password hash | providing the service | contract | until the account is deleted + 30 days |
 | Album photos and videos | gallery | contract with the photographer, who determines the basis towards people pictured | until the album is deleted |
 | Guest: random identifier in a cookie, optional name | signing comments and photos, deleting own ones | legitimate interest | until the album is deleted |
+| Voice wish | passing to the couple | legitimate interest | until the guest or the couple deletes it, or the album is deleted |
 | Guest e-mail | "photos are ready" message | consent | until unsubscribing or album deletion |
 | IP address | abuse protection | legitimate interest | in counters up to 1 hour; for counting visitors only a hash, 90 days, not kept in logs |
 | Faces: crops and templates | face search | explicit consent | until the search is turned off or the album is deleted |

@@ -10,7 +10,7 @@ export function proxy(req: NextRequest) {
   const dev = process.env.NODE_ENV === 'development'
   const csp = [
     `default-src 'self'`, `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' ${dev ? "'unsafe-eval'" : "'wasm-unsafe-eval'"}`, `style-src 'self' 'unsafe-inline'`, `font-src 'self'`,
-    `img-src 'self' data: blob: ${media} ${s3} ${s3Wild}`, `media-src 'self' blob: ${media}`, `connect-src 'self' ${media} ${s3} ${s3Wild} ${sentry} ${dev ? 'ws:' : ''}`,
+    `img-src 'self' data: blob: ${media} ${s3} ${s3Wild}`, `media-src 'self' blob: ${media} ${s3} ${s3Wild}`, `connect-src 'self' ${media} ${s3} ${s3Wild} ${sentry} ${dev ? 'ws:' : ''}`,
     `worker-src 'self' blob:`, `frame-src 'self' ${turnstile}`, `frame-ancestors 'self'`, `form-action 'self'`, `base-uri 'none'`, `object-src 'none'`,
   ].map((d) => d.replace(/\s+/g, ' ').trim()).join('; ')
   const headers = new Headers(req.headers)
@@ -21,7 +21,7 @@ export function proxy(req: NextRequest) {
   res.headers.set('X-Content-Type-Options', 'nosniff')
   // Album links are secrets: they must not leak to the photographer's site or messengers' analytics.
   res.headers.set('Referrer-Policy', 'strict-origin')
-  res.headers.set('Permissions-Policy', 'camera=(self), geolocation=(), microphone=()')
+  res.headers.set('Permissions-Policy', 'camera=(self), geolocation=(), microphone=(self)')
   return res
 }
 export const config = { matcher: ['/((?!api|_next/static|_next/image|fonts|demo|favicon|icon).*)'] }

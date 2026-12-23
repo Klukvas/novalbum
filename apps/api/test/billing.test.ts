@@ -1,6 +1,6 @@
 import { createHmac, randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
-import { entitlement } from '../src/core/quota'
+import { entitlement, Quota } from '../src/core/quota'
 import { BillingService } from '../src/billing/billing.service'
 import { AuthController } from '../src/studio/auth.controller'
 import { FakeProvider } from '../src/billing/fake'
@@ -163,4 +163,74 @@ test('report: enquiries become contracts with sums, other studios stay out', asy
   expect((await s.get('/studio/report?period=month')).body.total.leads).toBe(0)
   expect((await s.get('/studio/report?period=week')).status).toBe(400)
   expect((await other.get('/studio/report')).body.albums).toEqual([])
+})
+
+const paid = (photographerId: string, albumId: string, checkout: string, o: { order?: object; product?: string; mode?: string; id?: string } = {}) => ({
+  id: o.id ?? `evt_${randomUUID()}`, eventType: 'checkout.completed', created_at: Date.now(),
+  object: { id: checkout, object: 'checkout', mode: o.mode ?? 'test', status: 'completed', product: { id: o.product ?? 'prod_event_once' }, order: { id: `ord_${randomUUID()}`, status: 'paid', type: 'onetime', amount: 2900, currency: 'USD', ...o.order }, metadata: { photographer_id: photographerId, album_id: albumId } },
+})
+const outcome = async (r: Response) => ((await r.json()) as { outcome: string }).outcome
+test('one-time payment: the album gets its own space, leaves the plan, and frees the trial slot', async () => {
+  const a = await album(s), file = await jpeg(300_000)
+  await s.post(`/studio/albums/${a.id}/uploads`, { files: [describeFile(file)] })
+  expect((await s.get('/auth/me')).body).toMatchObject({ usedBytes: file.length, albums: 1, pass: { price: 2900, months: 12 } })
+  const co = await s.post(`/studio/albums/${a.id}/pass`), id = new URL(co.body.url).searchParams.get('id')!
+  expect((await s.get(`/studio/albums/${a.id}`)).body.passUntil).toBeNull() // opening the checkout gives nothing
+  const back = await new Client().post('/fake-billing/pay', { id })
+  expect(back.body.url).toContain(`/studio/albums/${a.id}?paid=1`)
+  const full = (await s.get(`/studio/albums/${a.id}`)).body
+  expect(full).toMatchObject({ passBytes: 50_000_000_000, usedBytes: file.length })
+  expect(new Date(full.passUntil).getTime()).toBeGreaterThan(Date.now() + 360 * 86_400_000)
+  expect((await s.get('/auth/me')).body).toMatchObject({ usedBytes: 0, albums: 0, paidAlbums: 1, onboarded: true, plan: { id: 'trial', readOnly: false } })
+  expect((await s.post('/studio/albums', { nameA: 'Друга', eventDate: '2026-09-01' })).status).toBe(201)
+  expect((await s.post('/studio/albums', { nameA: 'Третя', eventDate: '2026-09-01' })).body.error).toBe('album_limit')
+  // Deleting takes bytes from the album only, the plan counter never goes below zero.
+  const photo = await w.db.photo.findFirstOrThrow({ where: { albumId: a.id } })
+  await s.del(`/studio/albums/${a.id}/uploads/${photo.id}`)
+  expect((await s.get(`/studio/albums/${a.id}`)).body.usedBytes).toBe(0)
+  expect(Number((await w.db.photographer.findUniqueOrThrow({ where: { id: s.id } })).usedBytes)).toBe(0)
+})
+test('one-time payment: ten deliveries open one term, a second purchase prolongs it, foreign orders do nothing', async () => {
+  const a = await album(s), c = `ch_${randomUUID()}`, order = { id: `ord_${randomUUID()}` }, other = await studio()
+  const out = await Promise.all(Array.from({ length: 10 }, async (_, i) => outcome(await send(paid(s.id, a.id, c, { order, id: i < 5 ? 'evt_same_' + c : undefined })))))
+  expect(out.filter((x) => x === 'applied')).toHaveLength(1)
+  const until = async () => new Date((await s.get(`/studio/albums/${a.id}`)).body.passUntil).getTime(), first = await until()
+  expect(await outcome(await send(paid(s.id, a.id, `ch_${randomUUID()}`)))).toBe('applied')
+  expect(await until()).toBeGreaterThan(first + 360 * 86_400_000)
+  const now = await until()
+  for (const e of [paid(s.id, a.id, `ch_${randomUUID()}`, { order: { status: 'pending' } }), paid(s.id, a.id, `ch_${randomUUID()}`, { product: 'prod_pro_month' }), paid(s.id, a.id, `ch_${randomUUID()}`, { mode: 'prod' })]) expect(await outcome(await send(e))).toBe('ignored')
+  expect((await send(paid(s.id, a.id, `ch_${randomUUID()}`), 'wrong')).status).toBe(401)
+  expect(await outcome(await send(paid(other.id, a.id, `ch_${randomUUID()}`)))).toBe('conflict') // someone else's album
+  expect(await until()).toBe(now)
+})
+test('one-time payment: own limit, view only after the term, a lost webhook is found, a paid plan takes the album in', async () => {
+  const a = await album(s), g = await guest(a.token)
+  const { body } = await s.post(`/studio/albums/${a.id}/pass`), id = new URL(body.url).searchParams.get('id')!, fake = w.app.get(PaymentProvider) as FakeProvider
+  const real = globalThis.fetch
+  globalThis.fetch = (async () => new Response('{}')) as typeof fetch // the webhook gets lost on the way
+  try { await fake.pay(id) } finally { globalThis.fetch = real }
+  const billing = w.app.get(BillingService)
+  await w.db.pass.updateMany({ where: { checkoutId: id }, data: { createdAt: new Date(Date.now() - 3_600_000) } })
+  expect((await billing.reconcilePasses()).fixed).toBe(1)
+  expect((await billing.reconcilePasses()).fixed).toBe(0)
+  const files = [describeFile(await jpeg(300_000))], more = [describeFile(await jpeg(300_000))]
+  await w.db.album.update({ where: { id: a.id }, data: { passBytes: BigInt(files[0]!.size + 1000) } })
+  expect((await s.post(`/studio/albums/${a.id}/uploads`, { files })).body[0].action).toBe('put')
+  expect((await s.post(`/studio/albums/${a.id}/uploads`, { files: more })).body[0]).toMatchObject({ action: 'rejected', reason: 'pass_full' })
+  expect((await g.post(`/g/${a.token}/uploads`, { files: more })).body[0]).toMatchObject({ action: 'rejected', reason: 'album_full' })
+  await w.db.album.update({ where: { id: a.id }, data: { passUntil: new Date(Date.now() - 1000), passBytes: 50_000_000_000n } })
+  expect((await s.post(`/studio/albums/${a.id}/uploads`, { files: more })).body.error).toBe('read_only')
+  expect((await g.get(`/g/${a.token}`)).body).toMatchObject({ readOnly: true, guestUploads: false, wishes: { on: false } })
+  const quota = w.app.get(Quota)
+  expect(await quota.returnToPlan(a.id)).toBe(false) // on the trial it stays closed
+  await send(event(s.id, sub, 'subscription.paid', 'active'))
+  expect(await quota.returnToPlan(a.id)).toBe(true)
+  expect((await s.get('/auth/me')).body).toMatchObject({ usedBytes: files[0]!.size, albums: 1, paidAlbums: 0 })
+  expect((await g.get(`/g/${a.token}`)).body.readOnly).toBe(false)
+})
+test('hosts without a photographer: no enquiry button', async () => {
+  const c = new Client()
+  expect((await c.post('/auth/register', { email: `o-${randomUUID()}@example.com`, password: 'correct horse battery', studio: 'Леся і Тарас', locale: 'uk', own: true })).status).toBe(201)
+  const a = await album(c)
+  expect((await c.get(`/g/${a.token}`)).body.studio).toMatchObject({ name: 'Леся і Тарас', leadMode: 'OFF' })
 })

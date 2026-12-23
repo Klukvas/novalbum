@@ -12,6 +12,7 @@ import { AppRequest, cookie, Me, SESSION, StudioGuard } from '../core/http'
 import { Quota } from '../core/quota'
 import { RedisService } from '../core/redis'
 import { Notifier } from '../notify/notifier'
+import { BillingService } from '../billing/billing.service'
 import { isEu } from './eu'
 
 const DAYS = 60
@@ -20,7 +21,7 @@ const decoy = argon2.hash('decoy-password')
 
 @Controller('api/auth')
 export class AuthController {
-  constructor(private readonly db: Db, private readonly redis: RedisService, private readonly notifier: Notifier, private readonly quota: Quota) {}
+  constructor(private readonly db: Db, private readonly redis: RedisService, private readonly notifier: Notifier, private readonly quota: Quota, private readonly billing: BillingService) {}
 
   private async open(id: string, res: Response) {
     const token = issueSigned()
@@ -41,7 +42,7 @@ export class AuthController {
     const invitedBy = v.ref ? await this.db.photographer.findUnique({ where: { refCode: v.ref }, select: { id: true } }) : null
     let p: Photographer
     try {
-      p = await this.db.photographer.create({ data: { email: v.email, passwordHash, locale: v.locale, country: v.country, notify: defaultNotify, invitedById: invitedBy?.id, brand: { create: { studioName: v.studio } }, subscription: { create: { planId: 'trial' } } } })
+      p = await this.db.photographer.create({ data: { email: v.email, passwordHash, locale: v.locale, country: v.country, notify: defaultNotify, invitedById: invitedBy?.id, brand: { create: { studioName: v.studio, leadMode: v.own ? 'OFF' : 'FORM' } }, subscription: { create: { planId: 'trial' } } } })
     } catch (e) { if (isUnique(e)) throw new AppError(409, 'email_taken'); throw e }
     await this.open(p.id, res)
     await this.mailToken(p, 'verify', 72)
@@ -126,7 +127,7 @@ export class AuthController {
       facesAvailable: env.FACES_EU_ENABLED || !isEu(me.country),
       plan: { id: q.plan.id, name: q.plan.name, bytes: q.plan.bytes, albums: q.plan.albums, customDomain: q.plan.customDomain, status: q.sub.status, interval: q.sub.interval, readOnly: q.readOnly, graceUntil: q.graceUntil, bonusUntil: q.bonusUntil, periodEnd: q.sub.periodEnd, cancelAt: q.sub.cancelAt, hasCustomer: !!q.sub.customerId },
       referral: { link: `${env.APP_URL}/${me.locale}/register?ref=${me.refCode}`, invited, paid, kept: me.bonusMonths },
-      usedBytes: q.usedBytes, albums: q.albums, plans, yearly: process.env.YEARLY_BILLING === 'true', onboarded: q.albums > 0,
+      usedBytes: q.usedBytes, albums: q.albums, paidAlbums: q.paidAlbums, plans, yearly: process.env.YEARLY_BILLING === 'true', onboarded: q.albums + q.paidAlbums > 0, pass: this.billing.offer(),
     }
   }
   @Put('me') @UseGuards(StudioGuard)

@@ -12,7 +12,9 @@ const httpUrl = z.string().trim().max(500).pipe(z.url({ protocol: /^https?$/ }))
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/)
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((v) => !Number.isNaN(Date.parse(v)), 'date')
 
-export const registerInput = z.object({ email, password: z.string().min(10).max(200), studio: text(80), locale, country: z.string().length(2).toUpperCase().default('UA'), ref: z.string().max(40).optional() })
+export const registerInput = z.object({ email, password: z.string().min(10).max(200), studio: text(80), locale, country: z.string().length(2).toUpperCase().default('UA'), ref: z.string().max(40).optional(),
+  /** The hosts themselves, without a photographer: nothing to book, so no enquiry button. */
+  own: z.boolean().optional() })
 export const loginInput = z.object({ email, password: z.string().max(200) })
 export const forgotInput = z.object({ email })
 export const resetInput = z.object({ token: text(100), password: z.string().min(10).max(200) })
@@ -31,7 +33,7 @@ export const brandInput = z.object({
   theme: z.enum(['light', 'dark']),
   linkUrl: httpUrl.nullish().or(z.literal('').transform(() => null)),
   about: optionalText(240),
-  leadMode: z.enum(['FORM', 'LINK']),
+  leadMode: z.enum(['FORM', 'LINK', 'OFF']),
   leadUrl: httpUrl.nullish().or(z.literal('').transform(() => null)),
   customDomain: z.string().trim().toLowerCase().regex(/^(?=.{4,253}$)([a-z0-9-]{1,63}\.)+[a-z]{2,}$/).nullish().or(z.literal('').transform(() => null)),
 })
@@ -41,7 +43,7 @@ export const albumUpdate = z.object({
   nameA: text(40), nameB: optionalText(40), eventDate: day,
   guestUploads: z.boolean(), premoderate: z.boolean(), comments: z.boolean(),
   download: z.enum(['OFF', 'WEB', 'ORIGINAL']), downloadScope: z.enum(['ALL', 'GUESTS']),
-  watermark: z.boolean(), keepGps: z.boolean(),
+  watermark: z.boolean(), keepGps: z.boolean(), wishes: z.boolean(),
   selectionLimit: z.number().int().min(1).max(1000),
   guestAlbumGb: z.number().int().min(1).max(1000),
   videoSeconds: z.number().int().min(10).max(600),
@@ -58,6 +60,7 @@ export const fileInput = z.object({
 })
 export type FileInput = z.infer<typeof fileInput>
 export const uploadInit = z.object({ files: z.array(fileInput).min(1).max(50) })
+export const importInput = z.object({ url: z.string().trim().min(1).max(2000) })
 export const partsInput = z.object({ parts: z.array(z.number().int().min(1).max(10000)).min(1).max(50) })
 export const uploadStatusInput = z.object({ ids: z.array(z.uuid()).min(1).max(200) })
 /** What the client must do next with one file. */
@@ -103,13 +106,16 @@ export interface GalleryItem {
 export interface AlbumPublic {
   token: string; nameA: string; nameB: string | null; eventDate: string; locale: Locale
   stage: 'BEFORE' | 'PEEK' | 'FULL'; cover: { k: string; r: number; h: string } | null
-  studio: { name: string; about: string | null; logo: string | null; link: string | null; accent: string | null; fontPair: (typeof FONT_PAIRS)[number]; theme: 'light' | 'dark'; leadMode: 'FORM' | 'LINK'; leadUrl: string | null }
+  studio: { name: string; about: string | null; logo: string | null; link: string | null; accent: string | null; fontPair: (typeof FONT_PAIRS)[number]; theme: 'light' | 'dark'; leadMode: 'FORM' | 'LINK' | 'OFF'; leadUrl: string | null }
   guestUploads: boolean; comments: boolean; download: 'OFF' | 'WEB' | 'ORIGINAL'; downloadScope: 'ALL' | 'GUESTS'
   faces: boolean; premoderate: boolean; readOnly: boolean; videoSeconds: number
   counts: { photographer: number; guests: number }; version: string; pinRequired: boolean
   viewer: { role: 'GUEST' | 'COUPLE' | null; name: string | null; started: boolean; under16: boolean }
   selection: { limit: number; count: number; sentAt: string | null } | null
+  /** `on`: guests may record. The number is for the couple only. */
+  wishes: { on: boolean; count: number }
 }
+export interface WishView { id: string; author: string | null; mine: boolean; status: 'PROCESSING' | 'READY' | 'FAILED'; seconds: number; peaks: number[]; at: string }
 export interface PhotoDetail {
   id: string; section: 'photographer' | 'guests'; author: string | null; takenAt: string | null; mine: boolean; canDownload: boolean
   reactions: Record<string, number>; myReaction: string | null; comments: CommentView[]; selected: boolean; note: string | null

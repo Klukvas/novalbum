@@ -21,6 +21,7 @@ Overviews of directions A and B are in `design/directions/` for reference only.
 ## Motion
 - Two curves. `--spring` moves layers and pages. `--pop` passes its end by 6 % and is for small things under the finger: buttons, ticks, hearts, switches.
 - A press answers within 80 ms: the button sinks and loses its shadow. Hover lifts it by 1 px.
+- A voice is drawn as 48 bars in the field colour, the heard part in the accent. The record button changes shape (circle to rounded square), not only colour.
 - Motion reports something: the heart rings after a tap, a tick is drawn when the upload is done, the add button folds from text to a plus once the guest scrolls and fills a ring while uploading.
 - The main photo and names settle once on opening. They are painted from the first frame, so LCP does not wait for them.
 - Landing sections rise with scrolling through CSS scroll timelines; browsers without them show the sections at once.

@@ -24,10 +24,10 @@ export class CronTasks {
   ) {}
   private readonly tasks: Record<string, () => Promise<unknown>> = {
     uploads: () => this.staleUploads(), quota: () => this.quotaWarnings(), stuck: () => this.stuck(), exports: () => this.exports(), quarantine: () => this.quarantine(),
-    accounts: () => this.accounts(), archive: () => this.archiveOriginals(), billing: () => this.billing.reconcile(), digest: () => this.digest(), tokens: () => this.tokens(),
+    accounts: () => this.accounts(), archive: () => this.archiveOriginals(), billing: () => this.billing.reconcile(), digest: () => this.digest(), passes: () => this.passes(), tokens: () => this.tokens(),
   }
   async schedule() {
-    const s: [string, string][] = [['uploads', '10 * * * *'], ['quota', '*/15 * * * *'], ['stuck', '*/5 * * * *'], ['exports', '25 * * * *'], ['quarantine', '35 3 * * *'], ['accounts', '45 3 * * *'], ['archive', '5 4 * * *'], ['billing', '15 4 * * *'], ['digest', '0 7 * * *'], ['tokens', '55 3 * * *']]
+    const s: [string, string][] = [['uploads', '10 * * * *'], ['quota', '*/15 * * * *'], ['stuck', '*/5 * * * *'], ['exports', '25 * * * *'], ['quarantine', '35 3 * * *'], ['accounts', '45 3 * * *'], ['archive', '5 4 * * *'], ['billing', '15 4 * * *'], ['digest', '0 7 * * *'], ['passes', '20 * * * *'], ['tokens', '55 3 * * *']]
     for (const [name, pattern] of s) await this.queues.all.cron.upsertJobScheduler(name, { pattern }, { name, opts: { attempts: 2, removeOnComplete: true } })
   }
   async run(name: string) { const t = Date.now(); const r = await this.tasks[name]!(); log.info({ task: name, ms: Date.now() - t, r }, 'cron') ; return r }
@@ -45,6 +45,8 @@ export class CronTasks {
     if (large.length) await this.queues.images('large', large.map((p) => p.id))
     const faces = await this.db.photo.findMany({ where: { status: 'READY', kind: 'PHOTO', facesDone: false, archivedAt: null, visibility: { not: 'QUARANTINED' }, readyAt: { lt: old }, album: { faceSearchMode: 'A', deletedAt: null } }, select: { id: true }, take: 3000 })
     if (faces.length) await this.queues.images('faces', faces.map((p) => p.id))
+    for (const w of await this.db.wish.findMany({ where: { status: 'PROCESSING', createdAt: { lt: old } }, select: { id: true }, take: 1000 })) await this.queues.voice(w.id)
+    for (const i of await this.db.import.findMany({ where: { status: { in: ['QUEUED', 'RUNNING'] }, createdAt: { lt: old } }, select: { id: true } })) await this.queues.import(i.id)
     const albums = await this.db.album.findMany({ where: { deletedAt: { lt: old } }, select: { id: true } })
     for (const a of albums) await this.queues.cleanup('album', { albumId: a.id }, `album-${a.id}`)
     return { photos: rows.length, large: large.length, faces: faces.length, albums: albums.length }
@@ -59,6 +61,19 @@ export class CronTasks {
       const locale = p.locale as Locale, gb = (n: bigint) => `${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(Number(n) / GB)} GB`
       await this.notifier.send({ kind: 'quota', to: p.email, locale, data: { percent: level, used: gb(q.usedBytes), total: gb(q.plan.bytes), advice: level === 100 ? phrases[locale].full100 : phrases[locale].near, url: `${env.APP_URL}/${locale}/studio/billing` } }, `quota-${p.id}-${level}-${new Date().toISOString().slice(0, 10)}`)
     }
+  }
+  /** One-time purchases: lost webhooks, a letter before the end, and a soft landing in the paid plan when there is one. */
+  async passes() {
+    const checked = await this.billing.reconcilePasses(), now = new Date()
+    const soon = await this.db.album.findMany({ where: { deletedAt: null, passNoticeAt: null, passUntil: { gt: now, lt: new Date(now.getTime() + limits.passNoticeDays * DAY) } }, include: { photographer: true } })
+    for (const a of soon) {
+      const locale = a.photographer.locale as Locale
+      await this.notifier.send({ kind: 'passEnds', to: a.photographer.email, locale, data: { album: albumTitle(a, locale), date: a.passUntil!.toLocaleDateString(locale), url: `${env.APP_URL}/${locale}/studio/albums/${a.id}` } }, `pass-${a.id}-${a.passUntil!.getTime()}`)
+      await this.db.album.update({ where: { id: a.id }, data: { passNoticeAt: now } })
+    }
+    let moved = 0
+    for (const a of await this.db.album.findMany({ where: { deletedAt: null, passUntil: { lt: now } }, select: { id: true } })) if (await this.quota.returnToPlan(a.id)) moved++
+    return { ...checked, noticed: soon.length, moved }
   }
   async exports() {
     const rows = await this.db.export.findMany({ where: { expiresAt: { lt: new Date() }, status: { not: 'EXPIRED' } } })
@@ -133,7 +148,7 @@ export class CronTasks {
     await purgeCdn(gone)
     await this.db.$transaction(async (tx) => {
       const used = (await tx.album.findUniqueOrThrow({ where: { id: albumId } })).usedBytes
-      await tx.photographer.update({ where: { id: a.photographerId }, data: { usedBytes: { decrement: used } } })
+      if (!(await tx.album.findUniqueOrThrow({ where: { id: albumId } })).passUntil) await tx.photographer.update({ where: { id: a.photographerId }, data: { usedBytes: { decrement: used } } })
       await tx.album.delete({ where: { id: albumId } })
     }, { timeout: 120_000 })
     // Jobs that were running clean up after themselves. This later pass covers a worker that crashed in between.

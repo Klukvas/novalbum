@@ -42,3 +42,15 @@
 .up-foot{position:sticky;bottom:0;background:var(--bg);margin-top:auto;padding:20px 0 calc(20px + env(safe-area-inset-bottom));display:grid;gap:14px}
 @media (prefers-reduced-motion:reduce){.pill,.up{animation:none}}
 .faces{display:grid;gap:14px;padding-block:20px 4px}@media (min-width:640px){.faces{grid-template-columns:auto minmax(0,1fr);gap:20px;align-items:center}}
+
+/* Voice wishes. The picture of a voice is the only decoration here. */
+.voice{display:flex;align-items:center;gap:12px;min-width:0}.voice>.num{min-width:34px;text-align:end}
+.voice-b{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--field);background:var(--surface);display:grid;place-items:center;transition:transform 420ms var(--pop),border-color var(--t-fast)}.voice-b:active{transform:scale(.94)}@media (hover:hover){.voice-b:hover{border-color:var(--ink)}}
+.wave{flex:1;min-width:0;height:44px;display:flex;align-items:center;gap:2px;cursor:pointer;touch-action:pan-y}.wave i{flex:1;min-width:1px;max-width:5px;border-radius:2px;background:var(--field);transition:background var(--t-fast)}.wave i[data-on]{background:var(--accent)}
+.rec-in{display:grid;justify-items:center;gap:14px;padding:8px 0 4px}.rec-t{font:var(--display-weight) 72px/1 var(--font-display),serif;letter-spacing:-.03em;font-variant-numeric:lining-nums tabular-nums}
+.wave.live{width:100%;max-width:340px;cursor:default}.wave.live i{transition:height 120ms linear}
+.rec-b{width:76px;height:76px;border-radius:50%;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;box-shadow:var(--e2),var(--edge);transition:transform 420ms var(--pop),border-radius var(--t-move) var(--spring)}.rec-b:active{transform:scale(.94)}.rec-b.on{border-radius:22px;background:var(--danger);color:var(--bg)}.rec-b[aria-busy=true]{opacity:.6}
+.rec-list{border-top:1px solid var(--line);padding-top:16px;display:grid;gap:10px}.rec-x{color:var(--ink-2);font:var(--text-s);padding-inline:10px}
+.wishes{max-width:860px;padding-bottom:120px}.wishes li{border-top:1px solid var(--line);padding:16px 0 20px;display:grid;gap:8px}
+.band{display:flex;align-items:center;justify-content:space-between;gap:20px;padding-block:4px 24px}
+@media (prefers-reduced-motion:reduce){.rec-b,.voice-b,.wave.live i{transition:none}}

@@ -91,6 +91,7 @@ node e2e/photographer.mjs
 | Обрыв связи и закрытая страница у гостя | `node e2e/resume.mjs` |
 | 1500 файлов у фотографа, задержка ввода, перезагрузка | `node e2e/bulk.mjs` |
 | 0 объектов, вырезок и эмбеддингов после удаления | тест `deleting an album` в `apps/api/test/pipeline.test.ts` |
+| Голосовые пожелания, перенос по ссылке, оплата события (API и воркер с `IMPORT_ALLOW_LOCAL=true`) | `node e2e/event.mjs` |
 | PIN, премодерация, жалобы, «скрыть меня», слайдшоу, клавиатура, WCAG, удаление аккаунта | `node e2e/care.mjs` |
 | Прод-сборка целиком: запуск, smoke, путь гостя, бэкап, восстановление, откат | `scripts/rehearsal.sh` |
 | Пустые состояния и ключевые экраны в трёх ширинах | `node e2e/screens.mjs`, кадры в `docs/screens` |
@@ -162,7 +163,7 @@ docker compose --env-file infra/.env.prod -f infra/docker-compose.prod.yml run -
 | Cloudflare: зона и R2 в юрисдикции ЕС | `MEDIA_S3_*`, `S3_BUCKET_MEDIA`, `MEDIA_URL`, `CLOUDFLARE_*` | к бакету привязать домен медиа, включить кэш. CORS для GET с любых адресов |
 | CSAM Scanning Tool | — | Cloudflare → Caching → Configuration, подтвердить e-mail для уведомлений |
 | Turnstile | `TURNSTILE_*` | режим invisible |
-| Creem: аккаунт, три товара, вебхук на `/api/webhooks/billing` | `CREEM_*`, `BILLING_DRIVER=creem` | сначала тестовый режим; реальный обмен с Creem не проверен |
+| Creem: аккаунт, три товара подписки и один разовый, вебхук на `/api/webhooks/billing` | `CREEM_*`, `BILLING_DRIVER=creem` | сначала тестовый режим; реальный обмен с Creem не проверен |
 | Resend и записи SPF, DKIM, DMARC | `RESEND_API_KEY`, `MAIL_FROM`, `MAIL_DRIVER=resend` | реальная доставка не проверена |
 | Sentry, uptime | `SENTRY_DSN*`, `BACKUP_PING_URL` | по желанию |
 | Юрист: `legal/` | `FACES_EU_ENABLED` | до вашего подтверждения тексты не опубликованы, поиск по лицу для ЕС выключен |

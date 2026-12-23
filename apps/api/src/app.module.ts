@@ -10,12 +10,16 @@ import { FacesController } from './faces/faces.controller'
 import { FacesService } from './faces/faces.service'
 import { GuestController } from './guest/guest.controller'
 import { PublicController } from './guest/public.controller'
+import { WishesController } from './guest/wishes.controller'
 import { HealthController } from './health.controller'
 import { CronTasks } from './jobs/cron'
 import { ImageProcessor } from './jobs/images'
+import { ImportProcessor } from './jobs/import'
 import { MailProcessor } from './jobs/mail'
 import { VideoProcessor } from './jobs/video'
+import { VoiceProcessor } from './jobs/voice'
 import { ExportsController, ExportService } from './media/exports'
+import { ImportsController } from './media/imports.controller'
 import { UploadService } from './media/upload.service'
 import { GuestUploadsController, StudioUploadsController } from './media/uploads.controller'
 import { Notifier } from './notify/notifier'
@@ -29,9 +33,9 @@ import { ModerationService } from './studio/moderation.service'
 const services = [Notifier, AlbumService, ModerationService, FacesService, UploadService, ExportService, BillingService, { provide: PaymentProvider, useClass: env.BILLING_DRIVER === 'creem' ? CreemProvider : FakeProvider }]
 @Module({
   imports: [CoreModule],
-  controllers: [HealthController, AuthController, AlbumsController, ModerationController, BrandController, StudioUploadsController, GuestUploadsController, ExportsController, FacesController, GuestController, PublicController, BillingController],
+  controllers: [HealthController, AuthController, AlbumsController, ModerationController, BrandController, StudioUploadsController, GuestUploadsController, ExportsController, FacesController, GuestController, WishesController, ImportsController, PublicController, BillingController],
   providers: services,
 })
 export class ApiModule {}
-@Module({ imports: [CoreModule], providers: [...services, ImageProcessor, VideoProcessor, MailProcessor, CronTasks] })
+@Module({ imports: [CoreModule], providers: [...services, ImageProcessor, VideoProcessor, VoiceProcessor, ImportProcessor, MailProcessor, CronTasks] })
 export class WorkerModule {}

@@ -27,7 +27,7 @@ export default async function Page({ params, searchParams }: P) {
   const { data: a, status } = await read(params), q = await searchParams, locale = await detectLocale(a?.locale), t = await getTranslations({ locale, namespace: 'guest' })
   if (!a) { if (status === 404) notFound(); throw new Error(`album ${status}`) }
   if (a.pinRequired) return <><header className="page top" style={{ alignItems: 'center' }}><Brand a={a} /></header><main className="page" style={{ paddingBlock: '40px 72px' }}><Names a={a.nameA} b={a.nameB} locale={locale} /><p className="mute num" style={{ margin: '14px 0 36px' }}>{dayText(a.eventDate, locale)}</p><Pin token={a.token} /></main></>
-  const section = a.counts.photographer || !a.counts.guests ? 'photographer' as const : 'guests' as const, count = a.counts[section === 'photographer' ? 'photographer' : 'guests'], media = runtimeConfig().media
+  const section = a.counts.photographer || (!a.counts.guests && a.studio.leadMode !== 'OFF') ? 'photographer' as const : 'guests' as const, count = a.counts[section === 'photographer' ? 'photographer' : 'guests'], media = runtimeConfig().media
   const { data } = await load<{ items: GalleryItem[] }>(`/g/${encodeURIComponent(a.token)}/items?section=${section}&limit=48`), items = data?.items ?? []
   const sizes = '(min-width:1100px) 58vw, 85vw', c = a.cover
   if (c) preload(imageUrl(media, c.k, 'g', 'jpg'), { as: 'image', imageSrcSet: srcSet(media, c.k, c.r, ['g', 'l']), imageSizes: sizes, fetchPriority: 'high' })

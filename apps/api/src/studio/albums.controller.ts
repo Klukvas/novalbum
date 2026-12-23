@@ -52,7 +52,7 @@ export class AlbumsController {
     const album = await this.db.$transaction(async (tx) => {
       // Serialises creations per account, so two tabs cannot exceed the plan.
       await tx.$executeRaw`SELECT 1 FROM "Photographer" WHERE id = ${me.id}::uuid FOR UPDATE`
-      const count = await tx.album.count({ where: { photographerId: me.id, deletedAt: null } })
+      const count = await tx.album.count({ where: { photographerId: me.id, deletedAt: null, passUntil: null } })
       if (q.plan.albums !== null && count >= q.plan.albums) throw new AppError(409, 'album_limit', { limit: q.plan.albums })
       return tx.album.create({ data: { ...this.albums.newTokens(), photographerId: me.id, nameA: v.nameA, nameB: v.nameB, eventDate: new Date(v.eventDate), locale: v.locale ?? me.locale, guestAlbumBytes: BigInt(limits.guestAlbumBytes), videoSeconds: limits.videoSeconds } })
     })
@@ -61,7 +61,7 @@ export class AlbumsController {
 
   @Get(':albumId')
   async one(@Me() me: Photographer, @AlbumParam() a: Album) {
-    const [groups, pending, reports, selected, guests, stats, leads, won, comments, couple, processing, link, cover] = await Promise.all([
+    const [groups, pending, reports, selected, guests, stats, leads, won, comments, couple, processing, link, cover, wishes, moving] = await Promise.all([
       this.db.photo.groupBy({ by: ['source'], where: { albumId: a.id, status: 'READY', visibility: { not: 'QUARANTINED' } }, _count: true }),
       this.db.photo.count({ where: { albumId: a.id, visibility: 'PENDING', status: 'READY' } }),
       this.db.report.count({ where: { albumId: a.id, resolvedAt: null } }),
@@ -72,14 +72,15 @@ export class AlbumsController {
       this.db.comment.count({ where: { photo: { albumId: a.id } } }),
       this.db.guest.count({ where: { albumId: a.id, role: 'COUPLE' } }),
       this.db.photo.count({ where: { albumId: a.id, status: 'PROCESSING' } }),
-      this.albums.link(a), this.covers([a]),
+      this.albums.link(a), this.covers([a]), this.db.wish.count({ where: { albumId: a.id, status: 'READY' } }),
+      this.db.import.findFirst({ where: { albumId: a.id }, orderBy: { createdAt: 'desc' }, omit: { url: true, albumId: true } }),
     ])
     const n = (s: string) => groups.find((g) => g.source === s)?._count ?? 0
     const { pinHash, mediaKey: _m, faceConsentAt, ...rest } = a
     return {
       ...rest, title: albumTitle(a, a.locale), hasPin: !!pinHash, link, invite: `${env.APP_URL}/a/${a.token}/join?i=${a.inviteToken}`, live: `${env.APP_URL}/live/${a.liveToken}`,
       facesAvailable: env.FACES_EU_ENABLED || !isEu(me.country), faceConsentAt, cover: cover.get(a.id) ?? null, guestAlbumGb: Math.round(Number(a.guestAlbumBytes) / GB),
-      counts: { photographer: n('PHOTOGRAPHER'), guests: n('GUEST'), pending, reports, selected, comments, processing, couple },
+      counts: { photographer: n('PHOTOGRAPHER'), guests: n('GUEST'), pending, reports, selected, comments, processing, couple, wishes }, import: moving, driveImport: !!env.GOOGLE_API_KEY,
       stats: { views: stats._sum.views ?? 0, visitors: stats._sum.visitors ?? 0, guests, uploads: n('GUEST'), searches: stats._sum.searches ?? 0, leads, won },
       checklist: { peek: n('PHOTOGRAPHER') > 0, couple: couple > 0, faces: a.faceSearchMode !== 'off' },
     }

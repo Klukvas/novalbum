@@ -45,22 +45,24 @@ export class GuestController {
     const guest = found?.albumId === album.id ? found : null
     const pinRequired = !!album.pinHash && guest?.role !== 'COUPLE' && req.cookies?.[pinCookie(album)] !== pinProof(album)
     const b = album.photographer.brand!
-    const [counts, q, cover, selected] = await Promise.all([
+    const [counts, q, cover, selected, wishes] = await Promise.all([
       this.db.photo.groupBy({ by: ['source'], where: { albumId: album.id, ...VISIBLE }, _count: true }),
-      this.quota.for(album.photographerId),
+      this.quota.album(album),
       this.db.photo.findFirst({ where: album.coverId ? { id: album.coverId, status: 'READY' } : { albumId: album.id, kind: 'PHOTO', source: 'PHOTOGRAPHER', ...VISIBLE }, orderBy: { sortAt: 'asc' }, select: itemSelect }),
       guest?.role === 'COUPLE' ? this.db.selection.count({ where: { albumId: album.id } }) : 0,
+      guest?.role === 'COUPLE' ? this.db.wish.count({ where: { albumId: album.id, status: 'READY' } }) : 0,
     ])
     const n = (s: string) => counts.find((c) => c.source === s)?._count ?? 0
     const c = cover && !pinRequired ? toItem(album, cover) : null
     return {
       token, nameA: album.nameA, nameB: album.nameB, eventDate: album.eventDate.toISOString().slice(0, 10), locale: album.locale as Locale, stage: album.stage, cover: c && { k: c.k, r: c.r, h: c.h },
-      studio: { name: b.studioName, about: b.about, logo: b.logoKey ? `${env.MEDIA_URL}/${b.logoKey}` : null, link: b.linkUrl, accent: b.accent, fontPair: b.fontPair as AlbumPublic['studio']['fontPair'], theme: b.theme as 'light' | 'dark', leadMode: b.leadMode as 'FORM' | 'LINK', leadUrl: b.leadUrl },
+      studio: { name: b.studioName, about: b.about, logo: b.logoKey ? `${env.MEDIA_URL}/${b.logoKey}` : null, link: b.linkUrl, accent: b.accent, fontPair: b.fontPair as AlbumPublic['studio']['fontPair'], theme: b.theme as 'light' | 'dark', leadMode: b.leadMode as 'FORM' | 'LINK' | 'OFF', leadUrl: b.leadUrl },
       guestUploads: album.guestUploads && !q.readOnly, comments: album.comments, download: album.download, downloadScope: album.downloadScope, premoderate: album.premoderate, readOnly: q.readOnly, videoSeconds: album.videoSeconds,
       faces: album.faceSearchMode === 'A' && (env.FACES_EU_ENABLED || !isEu(album.photographer.country)) && !guest?.under16,
       counts: pinRequired ? { photographer: 0, guests: 0 } : { photographer: n('PHOTOGRAPHER'), guests: n('GUEST') }, version: String(album.version), pinRequired,
       viewer: { role: guest ? (guest.role as 'GUEST' | 'COUPLE') : null, name: guest?.name ?? null, started: !!guest, under16: guest?.under16 ?? false },
       selection: guest?.role === 'COUPLE' ? { limit: album.selectionLimit, count: selected, sentAt: album.selectionSentAt?.toISOString() ?? null } : null,
+      wishes: { on: album.wishes && !q.readOnly && !pinRequired, count: wishes },
     }
   }
   @Get('version')

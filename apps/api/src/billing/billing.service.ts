@@ -1,13 +1,13 @@
 import { Injectable } from '@nestjs/common'
 import type { Prisma } from '@prisma/client'
-import { limits } from '@app/config'
+import { eventPass, limits } from '@app/config'
 import type { Locale } from '@app/shared'
 import { Db, isUnique, Tx } from '../core/db'
 import { Quota } from '../core/quota'
 import { env } from '../core/env'
 import { log } from '../core/log'
 import { Notifier } from '../notify/notifier'
-import { PaymentProvider, ProviderEvent, ProviderSub } from './provider'
+import { PASS_PRODUCT, PaymentProvider, ProviderEvent, ProviderPass, ProviderSub } from './provider'
 
 export type Outcome = 'applied' | 'duplicate' | 'stale' | 'ignored' | 'conflict'
 
@@ -21,13 +21,13 @@ export class BillingService {
     try {
       const outcome = await this.db.$transaction(async (tx) => {
         await tx.billingEvent.create({ data: { id: e.id, type: e.type, outcome: 'pending', payload: e.raw as Prisma.InputJsonValue } })
-        const r = e.sub ? await this.apply(tx, e.sub) : { outcome: 'ignored' as Outcome }
+        const r = e.sub ? await this.apply(tx, e.sub) : e.pass ? { outcome: await this.applyPass(tx, e.pass), notify: undefined } : { outcome: 'ignored' as Outcome }
         notify = r.notify
         if (e.sub && e.type === 'subscription.paid' && (r.outcome === 'applied' || r.outcome === 'stale')) thanks = await this.rewardInviter(tx, e.sub.id)
         await tx.billingEvent.update({ where: { id: e.id }, data: { outcome: r.outcome } })
         return r.outcome
       })
-      if (outcome === 'conflict') log.error({ event: e.id, sub: e.sub?.id }, 'billing: account already has another live subscription')
+      if (outcome === 'conflict') log.error({ event: e.id, sub: e.sub?.id, checkout: e.pass?.checkoutId }, e.pass ? 'billing: an album was paid for, but it is gone: needs a refund' : 'billing: account already has another live subscription')
       if (/refund|dispute/.test(e.type)) log.warn({ event: e.id, type: e.type }, 'billing: needs a manual decision')
       await notify?.(); await thanks?.()
       return outcome
@@ -64,6 +64,35 @@ export class BillingService {
     const p = cur.photographer, locale = p.locale as Locale, url = `${env.APP_URL}/${locale}/studio/billing`
     const kind = s.status === 'PAST_DUE' && cur.status !== 'PAST_DUE' ? 'paymentFailed' : s.status === 'READ_ONLY' && cur.status !== 'READ_ONLY' ? 'readOnly' : null
     return { outcome: 'applied', notify: kind ? () => this.notifier.send({ kind, to: p.email, locale, data: { url, date: graceUntil?.toLocaleDateString(locale) } }, `${kind}-${s.id}-${s.updatedAt.getTime()}`) : undefined }
+  }
+
+  /** What is on sale, or null while the product is not set up. */
+  offer() { return env.CREEM_PRODUCTS[PASS_PRODUCT] ? eventPass : null }
+  /** One order opens one term exactly once, whether the webhook or the hourly check brings it. */
+  async applyPass(tx: Tx, p: ProviderPass): Promise<Outcome> {
+    if (!p.paid) return 'ignored'
+    const row = await tx.pass.findUnique({ where: { checkoutId: p.checkoutId } }), photographerId = row?.photographerId ?? p.photographerId, albumId = row ? row.albumId : p.albumId
+    if (!photographerId || !(await tx.photographer.count({ where: { id: photographerId } }))) return 'conflict'
+    const known = albumId && (await tx.album.count({ where: { id: albumId, photographerId } })) ? albumId : null
+    if (!row) await tx.pass.create({ data: { photographerId, albumId: known, provider: this.provider.name, checkoutId: p.checkoutId } })
+    const claimed = await tx.pass.updateMany({ where: { checkoutId: p.checkoutId, paidAt: null }, data: { paidAt: new Date(), orderId: p.orderId, amount: p.amount, currency: p.currency } })
+    if (!claimed.count) return 'stale'
+    return known && (await this.quota.grantPass(tx, known, photographerId)) ? 'applied' : 'conflict'
+  }
+  /** Finds purchases whose webhook never came. Abandoned checkouts are left alone after three days. */
+  async reconcilePasses() {
+    const now = Date.now(), rows = await this.db.pass.findMany({ where: { paidAt: null, provider: this.provider.name, createdAt: { gt: new Date(now - 3 * 86_400_000), lt: new Date(now - 600_000) } } })
+    let fixed = 0
+    for (const r of rows) {
+      try {
+        const p = await this.provider.fetchPass(r.checkoutId)
+        if (!p?.paid) continue
+        const outcome = await this.db.$transaction((tx) => this.applyPass(tx, p))
+        if (outcome === 'conflict') log.error({ checkout: r.checkoutId }, 'billing: an album was paid for, but it is gone: needs a refund')
+        fixed++
+      } catch (err) { log.error({ err, checkout: r.checkoutId }, 'billing: pass check failed') }
+    }
+    return { checked: rows.length, fixed }
   }
 
   /** Daily safety net for lost webhooks. */

@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common'
-import { spawn } from 'node:child_process'
 import { createReadStream } from 'node:fs'
 import { mkdir, mkdtemp, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -7,19 +6,9 @@ import { join } from 'node:path'
 import { Db } from '../core/db'
 import { originalKey, Storage } from '../core/storage'
 import { AlbumService, mediaPath } from '../studio/album.service'
+import { exec } from './exec'
 import { cameraTime, header, ImageProcessor, sniff, Unprocessable } from './images'
 
-/** ffmpeg runs at the lowest CPU priority, so photos are never held up. */
-function exec(cmd: string, args: string[], timeoutMs: number): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const p = spawn('nice', ['-n', '19', cmd, ...args], { stdio: ['ignore', 'pipe', 'pipe'] })
-    let out = '', err = ''
-    const t = setTimeout(() => p.kill('SIGKILL'), timeoutMs)
-    p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (err = (err + d).slice(-2000)))
-    p.on('error', reject)
-    p.on('close', (code) => { clearTimeout(t); if (code === 0) resolve(out); else reject(new Error(`${cmd} exited with ${code}: ${err}`)) })
-  })
-}
 interface Probe { streams?: { codec_type: string; width?: number; height?: number; duration?: string }[]; format?: { duration?: string; tags?: Record<string, string> } }
 
 @Injectable()

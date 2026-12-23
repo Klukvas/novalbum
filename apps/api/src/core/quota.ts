@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common'
 import type { Album, Plan, Subscription } from '@prisma/client'
-import { limits } from '@app/config'
+import { eventPass, limits } from '@app/config'
 import { Db, Tx } from './db'
 import { AppError } from './errors'
 
@@ -28,16 +28,48 @@ export function entitlement(sub: Subscription & { plan: Plan }, trial: Plan, use
 export class Quota {
   constructor(private readonly db: Db) {}
 
-  async for(photographerId: string): Promise<Entitlement & { usedBytes: bigint; albums: number; sub: Subscription }> {
-    const [p, trial, start, albums] = await Promise.all([
+  async for(photographerId: string): Promise<Entitlement & { usedBytes: bigint; albums: number; paidAlbums: number; sub: Subscription }> {
+    const [p, trial, start, albums, paidAlbums] = await Promise.all([
       this.db.photographer.findUniqueOrThrow({ where: { id: photographerId }, include: { subscription: { include: { plan: true } } } }),
       this.db.plan.findUniqueOrThrow({ where: { id: 'trial' } }), this.db.plan.findUniqueOrThrow({ where: { id: 'start' } }),
-      this.db.album.count({ where: { photographerId, deletedAt: null } }),
+      this.db.album.count({ where: { photographerId, deletedAt: null, passUntil: null } }), this.db.album.count({ where: { photographerId, deletedAt: null, passUntil: { not: null } } }),
     ])
     const sub = p.subscription!
-    return { ...entitlement(sub, trial, { bytes: p.usedBytes, albums }, new Date(), { months: p.bonusMonths, until: p.bonusUntil, plan: start }), usedBytes: p.usedBytes, albums, sub }
+    return { ...entitlement(sub, trial, { bytes: p.usedBytes, albums }, new Date(), { months: p.bonusMonths, until: p.bonusUntil, plan: start }), usedBytes: p.usedBytes, albums, paidAlbums, sub }
   }
   async assertWritable(photographerId: string) { const q = await this.for(photographerId); if (q.readOnly) throw new AppError(402, 'read_only'); return q }
+
+  /** What one album allows. An album paid for once lives by its own space and term, whatever happens to the plan. */
+  async album(a: Album): Promise<{ bytes: bigint; readOnly: boolean }> {
+    if (a.passUntil) return { bytes: a.passBytes!, readOnly: a.passUntil < new Date() }
+    const q = await this.for(a.photographerId)
+    return { bytes: q.plan.bytes, readOnly: q.readOnly }
+  }
+  /** Gives the album its own space, or prolongs it. Its files stop counting towards the plan. */
+  async grantPass(tx: Tx, albumId: string, photographerId: string) {
+    await tx.$executeRaw`SELECT 1 FROM "Album" WHERE id = ${albumId}::uuid FOR UPDATE`
+    const a = await tx.album.findFirst({ where: { id: albumId, photographerId, deletedAt: null } })
+    if (!a) return false
+    if (!a.passUntil) await tx.photographer.update({ where: { id: photographerId }, data: { usedBytes: { decrement: a.usedBytes } } })
+    const until = new Date(a.passUntil && a.passUntil > new Date() ? a.passUntil : new Date()); until.setUTCMonth(until.getUTCMonth() + eventPass.months)
+    await tx.album.update({ where: { id: albumId }, data: { passUntil: until, passBytes: BigInt(eventPass.bytes), passNoticeAt: null, version: { increment: 1 } } })
+    await tx.album.updateMany({ where: { photographerId, id: { not: albumId } }, data: { version: { increment: 1 } } })
+    return true
+  }
+  /** The term is over and there is a paid plan with room: the album moves into it instead of closing. */
+  async returnToPlan(albumId: string) {
+    return this.db.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT 1 FROM "Album" WHERE id = ${albumId}::uuid FOR UPDATE`
+      const a = await tx.album.findFirst({ where: { id: albumId, deletedAt: null, passUntil: { lt: new Date() } } })
+      if (!a) return false
+      const q = await this.for(a.photographerId)
+      if (q.readOnly || q.plan.id === 'trial') return false
+      const moved = await tx.photographer.updateMany({ where: { id: a.photographerId, usedBytes: { lte: q.plan.bytes - a.usedBytes } }, data: { usedBytes: { increment: a.usedBytes } } })
+      if (!moved.count) return false
+      await tx.album.update({ where: { id: albumId }, data: { passUntil: null, passBytes: null, passNoticeAt: null, version: { increment: 1 } } })
+      return true
+    })
+  }
 
   /** Starts a free month now, or keeps it for later while a subscription is being paid. */
   async grantMonth(tx: Tx, photographerId: string) {
@@ -59,14 +91,17 @@ export class Quota {
   }
 
   /** Atomically reserves bytes. The conditional UPDATEs make overshoot impossible under concurrency. */
-  async reserve(tx: Tx, album: Album, plan: Plan, size: bigint, guestId: string | null) {
-    const cap = guestId ? BigInt(Math.floor(Number(plan.bytes) * (1 + limits.guestOverflow))) : plan.bytes
+  async reserve(tx: Tx, album: Album, room: { bytes: bigint }, size: bigint, guestId: string | null) {
+    let row: Album | undefined
     if (guestId) {
       const g = await tx.guest.updateMany({ where: { id: guestId, bytes: { lte: BigInt(limits.guestBytes) - size }, files: { lt: limits.guestFiles } }, data: { bytes: { increment: size }, files: { increment: 1 } } })
       if (!g.count) throw new AppError(409, 'guest_limit')
-      const a = await tx.album.updateMany({ where: { id: album.id, guestUsedBytes: { lte: album.guestAlbumBytes - size } }, data: { guestUsedBytes: { increment: size }, usedBytes: { increment: size } } })
-      if (!a.count) throw new AppError(409, 'album_guest_limit')
-    } else await tx.album.update({ where: { id: album.id }, data: { usedBytes: { increment: size } } })
+      ;[row] = await tx.album.updateManyAndReturn({ where: { id: album.id, guestUsedBytes: { lte: album.guestAlbumBytes - size } }, data: { guestUsedBytes: { increment: size }, usedBytes: { increment: size } } })
+      if (!row) throw new AppError(409, 'album_guest_limit')
+    } else row = await tx.album.update({ where: { id: album.id }, data: { usedBytes: { increment: size } } })
+    // The row that was just locked decides where the bytes count: a payment may have landed a moment ago.
+    const own = row.passUntil ? row.passBytes! : null, bytes = own ?? room.bytes, cap = guestId ? BigInt(Math.floor(Number(bytes) * (1 + limits.guestOverflow))) : bytes
+    if (own !== null) { if (row.usedBytes > cap) throw new AppError(409, guestId ? 'album_full' : 'pass_full'); return }
     const p = await tx.photographer.updateMany({ where: { id: album.photographerId, usedBytes: { lte: cap - size } }, data: { usedBytes: { increment: size } } })
     if (!p.count) throw new AppError(409, guestId ? 'album_full' : 'quota_exceeded')
   }
@@ -74,7 +109,7 @@ export class Quota {
     if (photo.archivedAt) return
     const guest = photo.source === 'GUEST'
     const album = await tx.album.update({ where: { id: photo.albumId }, data: { usedBytes: { decrement: photo.bytes }, ...(guest ? { guestUsedBytes: { decrement: photo.bytes } } : {}) } })
-    await tx.photographer.update({ where: { id: album.photographerId }, data: { usedBytes: { decrement: photo.bytes } } })
+    if (!album.passUntil) await tx.photographer.update({ where: { id: album.photographerId }, data: { usedBytes: { decrement: photo.bytes } } })
     if (guest && photo.guestId) await tx.guest.updateMany({ where: { id: photo.guestId }, data: { bytes: { decrement: photo.bytes }, files: { decrement: 1 } } })
   }
 }

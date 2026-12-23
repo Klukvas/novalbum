@@ -43,7 +43,7 @@ export function BrandPage({ sample }: { sample: { nameA: string; nameB: string |
       <div className="field"><span className="lab">{t('theme')}</span><div className="seg" style={{ maxWidth: 280 }}>{(['light', 'dark'] as const).map((x) => <button type="button" key={x} aria-pressed={b.theme === x} onClick={() => set({ ...b, theme: x })}>{t(x)}</button>)}</div></div>
       <Area label={t('about')} maxLength={240} value={b.about ?? ''} placeholder={t('aboutPlaceholder')} onChange={(e) => set({ ...b, about: e.target.value })} />
       <Field label={t('link')} value={b.linkUrl ?? ''} placeholder="@studio" onChange={(e) => set({ ...b, linkUrl: e.target.value })} />
-      <Select label={t('leadMode')} value={b.leadMode} onChange={(e) => set({ ...b, leadMode: e.target.value as 'FORM' })}><option value="FORM">{t('leadFORM')}</option><option value="LINK">{t('leadLINK')}</option></Select>
+      <Select label={t('leadMode')} value={b.leadMode} onChange={(e) => set({ ...b, leadMode: e.target.value as 'FORM' })}><option value="FORM">{t('leadFORM')}</option><option value="LINK">{t('leadLINK')}</option><option value="OFF">{t('leadOFF')}</option></Select>
       {b.leadMode === 'LINK' && <Field label={t('leadUrl')} required value={b.leadUrl ?? ''} onChange={(e) => set({ ...b, leadUrl: e.target.value })} />}
       <Field label={t('domain')} value={b.customDomain ?? ''} disabled={!me.plan.customDomain} placeholder="foto.example.com" hint={me.plan.customDomain ? t('domainHint', { host: brand.domain }) : t('domainPlan')} onChange={(e) => set({ ...b, customDomain: e.target.value })} />
       {a.error && <Alert>{a.error}</Alert>}<button className="btn" style={{ justifySelf: 'start' }} aria-busy={a.busy}>{tc('save')}</button></form>

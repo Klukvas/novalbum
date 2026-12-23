@@ -1,5 +1,5 @@
 'use client'
-import { Camera, Check, Images, Plus, X } from 'lucide-react'
+import { Camera, Check, Images, Mic, Plus, X } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { api } from '@/lib/api'
@@ -10,7 +10,7 @@ import { Sheet } from '@/ui/sheet'
 import { useAlbum } from './context'
 
 /** One button, two sources, one progress screen. */
-export function useGuestUpload(onArrived: () => void) {
+export function useGuestUpload(onArrived: () => void, onWish?: () => void) {
   const { base, album, introduce } = useAlbum(), t = useTranslations('guest'), toast = useToast()
   const [up] = useState(() => new Uploader(base, { parallel: 3, persist: true })), [pick, setPick] = useState(false), [open, setOpen] = useState(false)
   const cam = useRef<HTMLInputElement>(null), gal = useRef<HTMLInputElement>(null)
@@ -41,6 +41,7 @@ export function useGuestUpload(onArrived: () => void) {
         <h2 className="d-m">{t('pickTitle')}</h2>
         <div className="row" style={{ gap: 8, margin: '18px 0 14px' }}><button type="button" className="btn quiet grow" onClick={() => cam.current!.click()}><Camera size={20} strokeWidth={1.5} />{t('camera')}</button><button type="button" className="btn grow" onClick={() => gal.current!.click()}><Images size={20} strokeWidth={1.5} />{t('gallery')}</button></div>
         <p className="mute t-s">{t('pickText')}</p>
+        {onWish && <button type="button" className="btn quiet full" style={{ marginTop: 20 }} onClick={() => { setPick(false); onWish() }}><Mic size={20} strokeWidth={1.5} />{t('wish')}</button>}
       </Sheet>
       {open && snap.total > 0 && <Progress up={up} onClose={() => { setOpen(false); if (!snap.active) up.clear() }} onMore={() => setPick(true)} />}
     </>

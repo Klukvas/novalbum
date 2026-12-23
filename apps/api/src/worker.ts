@@ -9,15 +9,17 @@ import type { ImageJob, QueueName } from './core/queues'
 import { RedisService } from './core/redis'
 import { CronTasks } from './jobs/cron'
 import { ImageProcessor, Unprocessable } from './jobs/images'
+import { ImportProcessor } from './jobs/import'
 import { MailProcessor } from './jobs/mail'
 import { VideoProcessor } from './jobs/video'
+import { VoiceProcessor } from './jobs/voice'
 import { ExportService } from './media/exports'
 import { Db } from './core/db'
 
 export async function startWorkers() {
   const app = await NestFactory.createApplicationContext(WorkerModule, { logger: ['error', 'warn'] })
   const connection = app.get(RedisService).client.duplicate()
-  const images = app.get(ImageProcessor), video = app.get(VideoProcessor), mail = app.get(MailProcessor), cron = app.get(CronTasks), exports = app.get(ExportService), db = app.get(Db)
+  const images = app.get(ImageProcessor), video = app.get(VideoProcessor), mail = app.get(MailProcessor), cron = app.get(CronTasks), exports = app.get(ExportService), db = app.get(Db), voice = app.get(VoiceProcessor), imports = app.get(ImportProcessor)
   // A file that cannot be decoded is the guest's problem to fix, not something to retry.
   const guard = (fn: Processor): Processor => async (job) => { try { return await fn(job) } catch (e) { if (e instanceof Unprocessable) { await images.fail((job.data as { photoId: string }).photoId, e.message); throw new UnrecoverableError(e.message) } throw e } }
   const make = (name: QueueName, concurrency: number, fn: Processor, lockDuration = 60_000) => {
@@ -28,6 +30,8 @@ export async function startWorkers() {
       if (!last) { log.warn({ queue: name, job: job?.name, id: job?.id, err: err.message }, 'job will be retried'); return }
       capture(err, { queue: name, job: job?.name, id: job?.id })
       if ((name === 'images' && job?.name === 'thumb') || name === 'video') void images.fail((job!.data as { photoId: string }).photoId, 'processing_failed')
+      if (name === 'voice') void voice.fail((job!.data as { id: string }).id)
+      if (name === 'imports') void imports.finish((job!.data as { id: string }).id, { status: 'FAILED', error: 'import_failed' })
       if (name === 'exports') void db.export.updateMany({ where: { id: (job!.data as { id: string }).id }, data: { status: 'FAILED' } })
     })
     w.on('error', (err) => log.error({ err, queue: name }, 'worker error'))
@@ -36,6 +40,8 @@ export async function startWorkers() {
   const workers = [
     make('images', env.IMAGE_CONCURRENCY, guard((j) => images.run(j.name as ImageJob, (j.data as { photoId: string }).photoId))),
     make('video', env.VIDEO_CONCURRENCY, guard((j) => video.run((j.data as { photoId: string }).photoId)), 300_000),
+    make('voice', 2, (j) => voice.run((j.data as { id: string }).id)),
+    make('imports', 2, (j) => imports.run((j.data as { id: string }).id), 300_000),
     make('exports', 1, (j) => exports.build((j.data as { id: string }).id), 300_000),
     make('mail', 5, (j) => mail.run(j.data, j.id!)),
     make('cleanup', 2, (j) => cron.cleanup(j.name, j.data), 300_000),

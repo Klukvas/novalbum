@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common'
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { env } from '../core/env'
 import { AppError } from '../core/errors'
-import { CheckoutArgs, PaymentProvider, planOf, productKey, ProviderEvent, ProviderSub } from './provider'
+import { CheckoutArgs, PASS_PRODUCT, PassCheckoutArgs, PaymentProvider, planOf, productKey, ProviderEvent, ProviderPass, ProviderSub } from './provider'
 
 type Json = Record<string, unknown>
 /** Creem sends either a bare id or an expanded object. */
@@ -23,14 +23,22 @@ export function parseCreemSub(o: Json, fallbackTime: Date): ProviderSub {
   const plan = planOf(product), meta = (o.metadata ?? {}) as Json, periodEnd = time(o.current_period_end_date)
   return { id: o.id, customerId: idOf(o.customer), planId: plan?.planId ?? null, interval: plan?.interval ?? 'month', status, photographerId: typeof meta.photographer_id === 'string' ? meta.photographer_id : null, periodEnd, cancelAt: o.status === 'scheduled_cancel' ? periodEnd : null, updatedAt: time(o.updated_at) ?? fallbackTime }
 }
+/** Null when the checkout is for something else: subscriptions fire the same event and have their own. */
+export function parseCreemPass(o: Json): ProviderPass | null {
+  const product = env.CREEM_PRODUCTS[PASS_PRODUCT]
+  if (typeof o.id !== 'string' || !product || idOf(o.product) !== product) return null
+  const order = (o.order && typeof o.order === 'object' ? o.order : {}) as Json, meta = (o.metadata ?? {}) as Json, text = (v: unknown) => (typeof v === 'string' ? v : null)
+  return { checkoutId: o.id, orderId: text(order.id), paid: o.status === 'completed' && order.status === 'paid' && order.type !== 'recurring', photographerId: text(meta.photographer_id), albumId: text(meta.album_id), amount: typeof order.amount === 'number' ? order.amount : null, currency: text(order.currency) }
+}
 export function parseCreemEvent(raw: Buffer): ProviderEvent {
   const e = JSON.parse(raw.toString('utf8')) as Json
   if (typeof e.id !== 'string' || typeof e.eventType !== 'string') throw new AppError(400, 'invalid_input')
   const object = (e.object ?? {}) as Json
   // expired is ignored on purpose: Creem keeps charging attempts going until canceled arrives.
   const isSub = e.eventType.startsWith('subscription.') && e.eventType !== 'subscription.expired'
-  if (isSub && object.mode && (object.mode === 'prod') !== env.CREEM_LIVE) return { id: e.id, type: `${e.eventType} (wrong mode)`, sub: null, raw: e }
-  return { id: e.id, type: e.eventType, sub: isSub ? parseCreemSub(object, time(e.created_at) ?? new Date()) : null, raw: e }
+  const isPass = e.eventType === 'checkout.completed'
+  if ((isSub || isPass) && object.mode && (object.mode === 'prod') !== env.CREEM_LIVE) return { id: e.id, type: `${e.eventType} (wrong mode)`, sub: null, pass: null, raw: e }
+  return { id: e.id, type: e.eventType, sub: isSub ? parseCreemSub(object, time(e.created_at) ?? new Date()) : null, pass: isPass ? parseCreemPass(object) : null, raw: e }
 }
 
 /** https://docs.creem.io: x-api-key auth, separate hosts for test and live. */
@@ -45,6 +53,13 @@ export class CreemProvider extends PaymentProvider {
   }
   private product(planId: string, interval: string) { const id = env.CREEM_PRODUCTS[productKey(planId, interval)]; if (!id) throw new AppError(503, 'billing_unavailable'); return id }
   async checkout(a: CheckoutArgs) { return (await this.call<{ checkout_url: string }>('POST', '/v1/checkouts', { product_id: this.product(a.planId, a.interval), success_url: a.successUrl, customer: { email: a.email }, metadata: { photographer_id: a.photographerId } })).checkout_url }
+  async checkoutPass(a: PassCheckoutArgs) {
+    const product = env.CREEM_PRODUCTS[PASS_PRODUCT]
+    if (!product) throw new AppError(503, 'billing_unavailable')
+    const r = await this.call<{ id: string; checkout_url: string }>('POST', '/v1/checkouts', { product_id: product, success_url: a.successUrl, customer: { email: a.email }, metadata: { photographer_id: a.photographerId, album_id: a.albumId } })
+    return { id: r.id, url: r.checkout_url }
+  }
+  async fetchPass(id: string) { try { return parseCreemPass(await this.call<Json>('GET', `/v1/checkouts?checkout_id=${encodeURIComponent(id)}`)) } catch (e) { if (e instanceof AppError && e.getStatus() === 404) return null; throw e } }
   async change(id: string, planId: string, interval: 'month' | 'year') { await this.call('POST', `/v1/subscriptions/${encodeURIComponent(id)}/upgrade`, { product_id: this.product(planId, interval), update_behavior: 'proration-charge-immediately' }) }
   async cancel(id: string) { await this.call('POST', `/v1/subscriptions/${encodeURIComponent(id)}/cancel`, { mode: 'scheduled', onExecute: 'cancel' }) }
   async portal(customerId: string) { return (await this.call<{ customer_portal_link: string }>('POST', '/v1/customers/billing', { customer_id: customerId })).customer_portal_link }

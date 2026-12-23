@@ -105,6 +105,27 @@
 
 Init отвечает 200 со списком планов (`UploadPlan`). Отказ по файлу приходит внутри: `action: "rejected"`, `reason`: `unsupported_type`, `photo_too_large`, `video_too_large`, `id_conflict`, `blocked`, `uploading_elsewhere`, `guest_limit`, `album_guest_limit`, `album_full`, `quota_exceeded`.
 
+## Перенос по ссылке (`media/imports.controller.ts`)
+
+| Метод и путь | Guard | Тело | Ошибки, лимит |
+| --- | --- | --- | --- |
+| POST `/api/studio/albums/:albumId/imports` | Studio | `importInput` | 400 `import_link`, `import_drive_off`; 402 `read_only`; 409 `import_busy` |
+| DELETE `/api/studio/albums/:albumId/imports/active` | Studio | - | останавливает; добавленное остаётся |
+
+Ход работы приходит в `GET /api/studio/albums/:albumId`, поле `import`. Сама ссылка не возвращается.
+
+## Голосовые пожелания (`guest/wishes.controller.ts`)
+
+Префикс `/api/g/:token/wishes`.
+
+| Метод и путь | Guard | Тело | Ошибки, лимит |
+| --- | --- | --- | --- |
+| GET `` | Guest | - | паре все, гостю только свои |
+| POST `` | Guest | `application/octet-stream`, до 8 МБ | 400 `wish_broken`, 403 `wishes_off`, 409 `wish_limit` |
+| GET `/:id/audio` | Guest | - | 302 на временную ссылку; 404 чужому |
+| GET `/all.zip` | пара | - | 403, 404 |
+| DELETE `/:id` | автор или пара | - | 404 |
+
 ## Гость (`guest/guest.controller.ts`)
 
 Префикс `/api/g/:token`.
@@ -157,6 +178,7 @@ Init отвечает 200 со списком планов (`UploadPlan`). От�
 | Метод и путь | Guard | Тело | Ошибки, лимит |
 | --- | --- | --- | --- |
 | GET `/api/plans` | нет | - | |
+| GET `/api/plans/event` | нет | - | `{ offer }`, `null` без товара |
 | GET `/api/live/:token?mode=` | нет (`liveToken`) | - | 404; до 400 фото |
 | POST `/api/unsubscribe/:token` | нет | - | всегда успех; без проверки Origin |
 | POST `/api/legal/notice` | нет | `noticeInput` | 10/час на IP |
@@ -168,6 +190,7 @@ Init отвечает 200 со списком планов (`UploadPlan`). От�
 | --- | --- | --- | --- |
 | POST `/api/webhooks/billing` | подпись `creem-signature` | событие Creem | 400 `invalid_input`, 401 `bad_signature`, 500 (неизвестный статус или товар) |
 | POST `/api/studio/billing/checkout` | Studio | `checkoutInput` | 404, 400 `invalid_input` (год выключен), 409 `same_plan`, `plan_too_small`, 503 `billing_unavailable` |
+| POST `/api/studio/albums/:albumId/pass` | Studio | - | 404, 503 `billing_unavailable`; возвращает адрес оплаты |
 | POST `/api/studio/billing/cancel` | Studio | - | 400 `no_subscription` |
 | POST `/api/studio/billing/portal` | Studio | - | 400 `no_subscription` |
 | POST `/api/fake-billing/pay` | нет | `{ id }` без схемы | 404, если драйвер не `fake` |

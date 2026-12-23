@@ -1,5 +1,5 @@
 interface Copy { subject: string; title: string; body: string[]; button?: string }
-type Kinds = 'verify' | 'reset' | 'firstUpload' | 'digest' | 'report' | 'lead' | 'quota' | 'paymentFailed' | 'readOnly' | 'coupleInvite' | 'albumReady' | 'guestReady' | 'selection' | 'export' | 'archive' | 'deletion' | 'notice' | 'referral' | 'referralKept' | 'unsubscribe'
+type Kinds = 'verify' | 'reset' | 'firstUpload' | 'digest' | 'report' | 'lead' | 'quota' | 'paymentFailed' | 'readOnly' | 'coupleInvite' | 'albumReady' | 'guestReady' | 'selection' | 'export' | 'archive' | 'deletion' | 'notice' | 'referral' | 'referralKept' | 'passEnds' | 'imported' | 'importFailed' | 'wish' | 'unsubscribe'
 
 /** Owner-editable. Placeholders in {braces} are filled by code. */
 export const mailCopy: Record<'uk' | 'pl' | 'en', Record<Kinds, Copy>> = {
@@ -23,6 +23,10 @@ export const mailCopy: Record<'uk' | 'pl' | 'en', Record<Kinds, Copy>> = {
     notice: { subject: 'Ми отримали ваше повідомлення', title: 'Ми отримали ваше повідомлення', body: ['Номер: {id}. Ми розглянемо його й напишемо про рішення.'] },
     referral: { subject: 'Вам місяць у подарунок', title: 'Вам місяць у подарунок', body: ['{studio} тепер теж із нами. Дякуємо, що порадили. Безкоштовний місяць уже почався.'], button: 'Переглянути підписку' },
     referralKept: { subject: 'Вам місяць у подарунок', title: 'Вам місяць у подарунок', body: ['{studio} тепер теж із нами. Дякуємо, що порадили. Безкоштовний місяць почнеться одразу після вашої оплаченої підписки.'], button: 'Переглянути підписку' },
+    passEnds: { subject: '{album}: альбом відкритий до {date}', title: 'Термін альбому добігає кінця', body: ['Альбом «{album}» оплачено до {date}. Потім гості й далі бачитимуть фото, але додати нові не можна буде.', 'Щоб усе працювало ще рік, оплатіть подію знову.'], button: 'Відкрити альбом' },
+    imported: { subject: '{album}: фото перенесено', title: 'Фото перенесено', body: ['Додано файлів: {count}. {rest}'], button: 'Відкрити альбом' },
+    importFailed: { subject: '{album}: перенести все не вдалося', title: 'Перенести все не вдалося', body: ['Додано файлів: {count}. В альбомі видно, що завадило. Коли запустите ще раз, повторів не буде.'], button: 'Відкрити альбом' },
+    wish: { subject: '{album}: вам залишили побажання', title: 'Перше голосове побажання', body: ['Хтось із гостей записав для вас побажання. Інші гості його не бачать.'], button: 'Послухати' },
     unsubscribe: { subject: '', title: '', body: [], button: 'Відписатися' },
   },
   pl: {
@@ -45,6 +49,10 @@ export const mailCopy: Record<'uk' | 'pl' | 'en', Record<Kinds, Copy>> = {
     notice: { subject: 'Mamy Twoje zgłoszenie', title: 'Mamy Twoje zgłoszenie', body: ['Numer: {id}. Sprawdzimy je i napiszemy o decyzji.'] },
     referral: { subject: 'Miesiąc w prezencie', title: 'Miesiąc w prezencie', body: ['{studio} jest już z nami. Dziękujemy za polecenie. Darmowy miesiąc właśnie się zaczął.'], button: 'Zobacz subskrypcję' },
     referralKept: { subject: 'Miesiąc w prezencie', title: 'Miesiąc w prezencie', body: ['{studio} jest już z nami. Dziękujemy za polecenie. Darmowy miesiąc zacznie się zaraz po Twojej opłaconej subskrypcji.'], button: 'Zobacz subskrypcję' },
+    passEnds: { subject: '{album}: album otwarty do {date}', title: 'Kończy się czas albumu', body: ['Album „{album}” jest opłacony do {date}. Później goście nadal będą widzieć zdjęcia, ale nie dodadzą nowych.', 'Aby wszystko działało przez kolejny rok, opłać wydarzenie ponownie.'], button: 'Otwórz album' },
+    imported: { subject: '{album}: zdjęcia przeniesione', title: 'Zdjęcia przeniesione', body: ['Dodane pliki: {count}. {rest}'], button: 'Otwórz album' },
+    importFailed: { subject: '{album}: nie udało się przenieść wszystkiego', title: 'Nie udało się przenieść wszystkiego', body: ['Dodane pliki: {count}. W albumie widać, co przeszkodziło. Po ponownym uruchomieniu nic się nie powtórzy.'], button: 'Otwórz album' },
+    wish: { subject: '{album}: ktoś zostawił Wam życzenia', title: 'Pierwsze życzenia głosowe', body: ['Jeden z gości nagrał dla Was życzenia. Inni goście ich nie widzą.'], button: 'Posłuchaj' },
     unsubscribe: { subject: '', title: '', body: [], button: 'Wypisz się' },
   },
   en: {
@@ -67,11 +75,15 @@ export const mailCopy: Record<'uk' | 'pl' | 'en', Record<Kinds, Copy>> = {
     notice: { subject: 'We received your notice', title: 'We received your notice', body: ['Reference: {id}. We will review it and write to you with the decision.'] },
     referral: { subject: 'A month on us', title: 'A month on us', body: ['{studio} has joined. Thank you for the recommendation. Your free month has started.'], button: 'View subscription' },
     referralKept: { subject: 'A month on us', title: 'A month on us', body: ['{studio} has joined. Thank you for the recommendation. Your free month starts right after your paid subscription ends.'], button: 'View subscription' },
+    passEnds: { subject: '{album}: open until {date}', title: 'The album term is ending', body: ['“{album}” is paid for until {date}. After that guests can still see the photos but cannot add new ones.', 'To keep everything working for another year, pay for the event again.'], button: 'Open the album' },
+    imported: { subject: '{album}: photos moved', title: 'Photos moved', body: ['Files added: {count}. {rest}'], button: 'Open the album' },
+    importFailed: { subject: '{album}: not everything was moved', title: 'Not everything was moved', body: ['Files added: {count}. The album shows what got in the way. Starting again will not create duplicates.'], button: 'Open the album' },
+    wish: { subject: '{album}: someone left you a wish', title: 'Your first voice wish', body: ['A guest recorded a wish for you. Other guests cannot see it.'], button: 'Listen' },
     unsubscribe: { subject: '', title: '', body: [], button: 'Unsubscribe' },
   },
 }
 export const phrases = {
-  uk: { peek: 'Перші кадри', full: 'Повна зйомка готова', photo: 'фото', comment: 'коментар', near: 'Щоб завантаження не зупинилось, видаліть зайве або змініть тариф.', full100: 'Нові фото додати не вийде, доки не звільниться місце. Гості ще мають невеликий запас.' },
-  pl: { peek: 'Pierwsze kadry', full: 'Cały reportaż jest gotowy', photo: 'zdjęcie', comment: 'komentarz', near: 'Aby przesyłanie się nie zatrzymało, usuń zbędne pliki lub zmień plan.', full100: 'Nowych zdjęć nie dodasz, dopóki nie zwolni się miejsce. Goście mają jeszcze niewielki zapas.' },
-  en: { peek: 'First photos', full: 'The full gallery is ready', photo: 'photo', comment: 'comment', near: 'To keep uploads going, remove what you do not need or change the plan.', full100: 'New photos cannot be added until there is space. Guests still have a small reserve.' },
+  uk: { importHad: 'Уже були в альбомі', importSkipped: 'Не підійшли', peek: 'Перші кадри', full: 'Повна зйомка готова', photo: 'фото', comment: 'коментар', near: 'Щоб завантаження не зупинилось, видаліть зайве або змініть тариф.', full100: 'Нові фото додати не вийде, доки не звільниться місце. Гості ще мають невеликий запас.' },
+  pl: { importHad: 'Były już w albumie', importSkipped: 'Nie pasowały', peek: 'Pierwsze kadry', full: 'Cały reportaż jest gotowy', photo: 'zdjęcie', comment: 'komentarz', near: 'Aby przesyłanie się nie zatrzymało, usuń zbędne pliki lub zmień plan.', full100: 'Nowych zdjęć nie dodasz, dopóki nie zwolni się miejsce. Goście mają jeszcze niewielki zapas.' },
+  en: { importHad: 'Already in the album', importSkipped: 'Not suitable', peek: 'First photos', full: 'The full gallery is ready', photo: 'photo', comment: 'comment', near: 'To keep uploads going, remove what you do not need or change the plan.', full100: 'New photos cannot be added until there is space. Guests still have a small reserve.' },
 }

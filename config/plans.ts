@@ -30,6 +30,9 @@ export const plans: PlanSeed[] = [
   { id: 'studio', name: 'Studio', priceMonth: 10000, priceYear: 100000, currency: 'USD', bytes: 3 * TB, albums: null, customDomain: true, fullBranding: true, sort: 3 },
 ]
 
+/** One-time payment for one album, for people who shoot rarely and couples without a photographer. */
+export const eventPass = { price: 2900, currency: 'USD', bytes: 50 * GB, months: 12 } as const
+
 export const limits = {
   /** Guests may exceed a full quota by this share, so a party never stops mid-evening. */
   guestOverflow: 0.1,
@@ -38,6 +41,8 @@ export const limits = {
   guestFiles: 300,
   photoBytes: 100_000_000,
   videoBytes: 300_000_000,
+  /** The photographer's own videos. */
+  ownVideoBytes: 5 * GB,
   videoSeconds: 60,
   graceDays: 14,
   quarantineDays: 30,
@@ -47,4 +52,9 @@ export const limits = {
   archiveMonths: Number(process.env.ARCHIVE_MONTHS || 12),
   reportsToHide: 3,
   staleUploadDays: 3,
+  passNoticeDays: 14,
+  wishSeconds: 60,
+  wishesPerGuest: 3,
+  wishBytes: 8_000_000,
+  importFiles: 20_000,
 } as const

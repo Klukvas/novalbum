@@ -17,7 +17,7 @@ const EMOJI: Record<string, string> = { laugh: '😂', wow: '😮', tears: '😢
 const GAP = 24
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches
 
-export function Lightbox({ items, index, onIndex, onClose, onRemoved, onReject, onLead }: { items: GalleryItem[]; index: number; onIndex: (i: number) => void; onClose: () => void; onRemoved: (id: string) => void; onReject?: (id: string) => void; onLead: () => void }) {
+export function Lightbox({ items, index, onIndex, onClose, onRemoved, onReject, onLead }: { items: GalleryItem[]; index: number; onIndex: (i: number) => void; onClose: () => void; onRemoved: (id: string) => void; onReject?: (id: string) => void; onLead?: () => void }) {
   const t = useTranslations('guest'), tc = useTranslations('common'), dialog = useRef<HTMLDialogElement>(null), stage = useRef<HTMLDivElement>(null), track = useRef<HTMLDivElement>(null), bg = useRef<HTMLDivElement>(null)
   const item = items[index]!, [tall, setTall] = useState(false), [zoomed, setZoomed] = useState(false), seen = useRef(new Set<string>()), [lead, setLead] = useState(false)
   const z = useRef({ s: 1, x: 0, y: 0 }), closing = useRef(false)
@@ -156,7 +156,7 @@ function Slide({ item, offset, zoomed, label }: { item: GalleryItem; offset: num
   )
 }
 
-function Panel({ item, index, total, tall, setTall, lead, onLead, onRemoved, onReject }: { item: GalleryItem; index: number; total: number; tall: boolean; setTall: (v: boolean) => void; lead: boolean; onLead: () => void; onRemoved: (id: string) => void; onReject?: (id: string) => void }) {
+function Panel({ item, index, total, tall, setTall, lead, onLead, onRemoved, onReject }: { item: GalleryItem; index: number; total: number; tall: boolean; setTall: (v: boolean) => void; lead: boolean; onLead?: () => void; onRemoved: (id: string) => void; onReject?: (id: string) => void }) {
   const { album, setAlbum, base, begin, introduce, favourites, toggleFavourite } = useAlbum(), t = useTranslations('guest'), tc = useTranslations('common'), locale = useLocale(), toast = useToast(), text = useErrorText()
   const [d, setD] = useState<PhotoDetail | null>(null), [smile, setSmile] = useState(false), [body, setBody] = useState(''), [reply, setReply] = useState<CommentView | null>(null), [menu, setMenu] = useState(false), [hit, setHit] = useState(false), [report, setReport] = useState<{ target: 'PHOTO' | 'COMMENT'; id: string } | null>(null)
   const say = useAction(), box = useRef<HTMLTextAreaElement>(null), couple = album.viewer.role === 'COUPLE', fav = favourites.has(item.id), path = `${base}/photos/${item.id}`
@@ -215,7 +215,7 @@ function Panel({ item, index, total, tall, setTall, lead, onLead, onRemoved, onR
         {!d && <p className="sk" aria-hidden>&nbsp;</p>}
         {album.comments && d && !roots.length && <p className="mute">{t('noComments')}</p>}
         {roots.map((c) => <div key={c.id} className="stack-s">{line(c, c)}{d!.comments.filter((r) => r.parentId === c.id).map((r) => <div className="reply" key={r.id}>{line(r, c)}</div>)}</div>)}
-        {lead && <button type="button" className="link" onClick={onLead}>{t('leadBy', { studio: album.studio.name })}. {t('leadButton')}</button>}
+        {lead && onLead && <button type="button" className="link" onClick={onLead}>{t('leadBy', { studio: album.studio.name })}. {t('leadButton')}</button>}
       </div>
       {album.comments && (
         <form className="stack-s" onSubmit={(e) => { e.preventDefault(); void send() }}>

@@ -146,6 +146,8 @@ dc exec -T worker node -e "const {Queue}=require('bullmq'),R=require('ioredis');
 
 ### Кончился диск
 
+Перенос архива по ссылке временно занимает на диске воркера до `IMPORT_MAX_GB`. Если места мало, уменьшите это число.
+
 | Проверка | Действие |
 | --- | --- |
 | `df -h`, `docker system df` | старые образы деплоев никто не чистит: удалить `qr-album-*`, кроме тегов из `infra/.current` и `infra/.previous` |
