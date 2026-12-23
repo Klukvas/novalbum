@@ -29,7 +29,7 @@ export function wantedProducts() {
 
 function settings() {
   for (const [k, v] of Object.entries({ NEXT_PUBLIC_BRAND_SUPPORT_EMAIL: brand.supportEmail, NEXT_PUBLIC_BRAND_ABUSE_EMAIL: brand.abuseEmail, NEXT_PUBLIC_BRAND_DOMAIN: brand.domain, APP_URL: env.APP_URL, MEDIA_URL: env.MEDIA_URL, MAIL_FROM: env.MAIL_FROM })) if (example(v)) say('FAIL', k, 'still a sample value')
-  if (brand.legalEntity === 'QR Album') say('warn', 'NEXT_PUBLIC_BRAND_LEGAL_ENTITY', 'not set')
+  if (brand.legalEntity === brand.name) say('warn', 'NEXT_PUBLIC_BRAND_LEGAL_ENTITY', 'not set')
   const url = new URL(env.APP_URL)
   if (url.protocol !== 'https:' || url.host !== e.APP_HOST) say('FAIL', 'APP_URL', 'must be https:// followed by APP_HOST')
   if (env.APP_URL.endsWith('/') || env.MEDIA_URL.endsWith('/')) say('FAIL', 'APP_URL, MEDIA_URL', 'no slash at the end')

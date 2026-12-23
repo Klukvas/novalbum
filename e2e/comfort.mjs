@@ -46,7 +46,7 @@ const steps = {
   },
   async lightroom() {
     const s = await studio(), { c, p, bad } = await login(s); await c.grantPermissions(['clipboard-read', 'clipboard-write']); await p.goto(`${WEB}/uk/studio/settings#lightroom`)
-    const [zip] = await Promise.all([p.waitForEvent('download'), p.getByRole('link', { name: 'Завантажити плагін' }).click()]); ok(zip.suggestedFilename() === 'qr-album-lightroom.zip', 'the plug-in downloads')
+    const [zip] = await Promise.all([p.waitForEvent('download'), p.getByRole('link', { name: 'Завантажити плагін' }).click()]); ok(zip.suggestedFilename() === 'novalbum-lightroom.zip', 'the plug-in downloads')
     await p.getByRole('button', { name: 'Створити ключ' }).click(); await p.getByRole('button', { name: 'Копіювати ключ' }).click(); await p.getByText('Ключ скопійовано').waitFor(); const key = await p.evaluate(() => navigator.clipboard.readText()), call = () => fetch(`${WEB}/api/lightroom`, { headers: { authorization: `Bearer ${key}` } })
     ok((await call()).status === 200, 'the copied key works'); await p.locator('#lightroom').scrollIntoViewIfNeeded(); await seen(p, 'lightroom'); await p.reload(); await p.getByText('востаннє').waitFor(); ok(!(await p.getByLabel('Ваш ключ').count()), 'the key is shown once')
     await p.setViewportSize({ width: 360, height: 780 }); await p.locator('#lightroom').scrollIntoViewIfNeeded(); await shot(p, 'lightroom-360'); ok(await p.evaluate(() => document.documentElement.scrollWidth <= 360), 'fits 360')

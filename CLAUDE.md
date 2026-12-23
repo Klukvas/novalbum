@@ -1,4 +1,4 @@
-# QR Album
+# Novalbum
 
 Album service for event photographers: one QR, guests open the album in the browser, add photos, find themselves by selfie. Working name; brand values live in `config/brand.ts` and env.
 

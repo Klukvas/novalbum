@@ -10,11 +10,11 @@
 
 | Переменная | Назначение | По умолчанию | Прод | Где взять |
 | --- | --- | --- | --- | --- |
-| `NEXT_PUBLIC_BRAND_NAME` | название | `QR Album` | нет | владелец |
+| `NEXT_PUBLIC_BRAND_NAME` | название | `Novalbum` | нет | владелец |
 | `NEXT_PUBLIC_BRAND_DOMAIN` | домен бренда | `localhost:3000` | да | владелец |
 | `NEXT_PUBLIC_BRAND_SUPPORT_EMAIL` | поддержка | `support@example.com` | да | владелец |
 | `NEXT_PUBLIC_BRAND_ABUSE_EMAIL` | сюда приходят обращения о контенте | `abuse@example.com` | да | владелец |
-| `NEXT_PUBLIC_BRAND_LEGAL_ENTITY` | юрлицо | `QR Album` | да | владелец |
+| `NEXT_PUBLIC_BRAND_LEGAL_ENTITY` | юрлицо | `Novalbum` | да | владелец |
 | `LEGAL_PUBLISHED` | `true` открывает `/terms`, `/privacy`, `/dpa`, ссылки внизу сайта и строку при регистрации | выключено | да до боевых платежей | решение владельца после юриста |
 | `LEGAL_ADDRESS` | адрес юрлица в этих текстах | нет | вместе с `LEGAL_PUBLISHED` | владелец |
 | `LEGAL_DATE` | дата вступления в силу, как её читать: `01.03.2027` | нет | вместе с `LEGAL_PUBLISHED` | владелец |

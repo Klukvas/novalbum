@@ -50,6 +50,10 @@
 	import site
 }
 
+www.{$APP_HOST} {
+	redir https://{$APP_HOST}{uri} permanent
+}
+
 # Studio domains (Studio plan): CNAME to {$APP_HOST}.
 https:// {
 	tls {

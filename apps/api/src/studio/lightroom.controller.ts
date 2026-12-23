@@ -72,8 +72,8 @@ export class LightroomKeysController {
   @Get('plugin.zip')
   plugin(@Me() me: Photographer, @Res() res: Response) {
     const locale = (me.locale in menu ? me.locale : 'uk') as Locale, lua = (s: string) => `"${s.replace(/[\\"]/g, '\\$&').replace(/[\r\n]/g, ' ')}"`
-    const zip = archiver('zip'), dir = 'qr-album.lrplugin'
-    res.setHeader('Content-Type', 'application/zip'); res.setHeader('Content-Disposition', 'attachment; filename="qr-album-lightroom.zip"')
+    const zip = archiver('zip'), dir = 'novalbum.lrplugin'
+    res.setHeader('Content-Type', 'application/zip'); res.setHeader('Content-Disposition', 'attachment; filename="novalbum-lightroom.zip"')
     zip.on('error', () => res.destroy()); zip.pipe(res)
     for (const f of readdirSync(PLUGIN)) zip.append(f === 'Info.lua' ? readFileSync(join(PLUGIN, f), 'utf8').replaceAll('"{{brand}}"', lua(brand.name)).replaceAll('"{{menu}}"', lua(menu[locale])) : readFileSync(join(PLUGIN, f)), { name: `${dir}/${f}` })
     zip.append(`-- Written by the site when the plug-in was downloaded.\nreturn { site = ${lua(env.APP_URL)}, locale = ${lua(locale)}, brand = ${lua(brand.name)} }\n`, { name: `${dir}/Config.lua` })

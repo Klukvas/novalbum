@@ -685,7 +685,7 @@
   "upContinue": "Kontynuuj",
   "lrText": "Publikuj zdjęcia w albumie prosto z Lightroom Classic i oglądaj wybór pary jako kolekcję w katalogu. Zmieniony kadr zastąpi stary, a komentarze i wybór zostaną.",
   "lrStep1": "Pobierz wtyczkę i rozpakuj archiwum w stałym folderze.",
-  "lrStep2": "W Lightroomie otwórz File, Plug-in Manager, kliknij Add i wybierz folder qr-album.lrplugin.",
+  "lrStep2": "W Lightroomie otwórz File, Plug-in Manager, kliknij Add i wybierz folder novalbum.lrplugin.",
   "lrStep3": "Utwórz klucz i wklej go w ustawieniach usługi publikowania.",
   "lrGet": "Pobierz wtyczkę",
   "lrNew": "Utwórz klucz",

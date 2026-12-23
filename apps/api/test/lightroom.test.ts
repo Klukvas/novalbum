@@ -17,7 +17,7 @@ const API = `http://127.0.0.1:${process.env.PORT}`, sh = promisify(execFile)
 async function lightroom(s: Client) {
   const dir = mkdtempSync(join(tmpdir(), 'lr-')), zip = await fetch(`${API}/api/studio/lightroom/plugin.zip`, { headers: { cookie: [...s.jar].map(([k, v]) => `${k}=${v}`).join('; ') } })
   writeFileSync(join(dir, 'p.zip'), Buffer.from(await zip.arrayBuffer())); execFileSync('unzip', ['-q', join(dir, 'p.zip'), '-d', dir])
-  const plugin = join(dir, 'qr-album.lrplugin'), config = join(plugin, 'Config.lua')
+  const plugin = join(dir, 'novalbum.lrplugin'), config = join(plugin, 'Config.lua')
   const written = readFileSync(config, 'utf8'); writeFileSync(config, written.replace(/site = "[^"]*"/, `site = "${API}"`))
   const run = async (lua: string) => { writeFileSync(join(dir, 'step.lua'), lua); const r = await sh('lua5.1', [join(__dirname, 'lightroom/host.lua'), plugin, join(dir, 'state.lua'), join(dir, 'step.lua')], { maxBuffer: 1 << 24 }); return JSON.parse(r.stdout) as any }
   return { dir, plugin, run, written }

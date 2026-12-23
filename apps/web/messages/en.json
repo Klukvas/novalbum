@@ -685,7 +685,7 @@
   "upContinue": "Continue",
   "lrText": "Publish photos to an album straight from Lightroom Classic and see the couple’s selection as a collection in your catalog. An edited shot replaces the old one, comments and choices stay.",
   "lrStep1": "Download the plug-in and unpack it into a permanent folder.",
-  "lrStep2": "In Lightroom open File, Plug-in Manager, press Add and choose the folder qr-album.lrplugin.",
+  "lrStep2": "In Lightroom open File, Plug-in Manager, press Add and choose the folder novalbum.lrplugin.",
   "lrStep3": "Create a key and paste it in the publish service settings.",
   "lrGet": "Download the plug-in",
   "lrNew": "Create a key",

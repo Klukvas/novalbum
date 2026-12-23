@@ -8,7 +8,7 @@
 
 | Вопрос | Что предлагаю |
 | --- | --- |
-| Название и домен | выбран **novalbum.com**, 11,17 $ в год в Cloudflare. Покупает владелец в панели. Реестры торговых марок не проверялись |
+| Название и домен | **Novalbum, novalbum.com**, куплен. Реестры торговых марок не проверялись |
 | Creem | у владельца своя договорённость, вопрос о выплатах закрыт |
 | Возврат денег | в черновике условий: вся сумма в течение 14 дней после первой оплаты |
 | Ответственность и сроки | в черновике: не больше оплаты за 12 месяцев; об изменениях за 30 дней, о закрытии за 90 |
@@ -32,20 +32,31 @@
 
 ### 1. Домен и Cloudflare
 
-1. Купите домен прямо в Cloudflare: Domain Registration → Register Domains. Тогда он сразу окажется в вашем аккаунте. Домен и хранилище превью [должны быть в одном аккаунте](https://developers.cloudflare.com/r2/buckets/public-buckets/).
+1. Домен `novalbum.com` куплен 23.12.2026, оплачен до 23.12.2027, автопродление включено, зона в Cloudflare активна. Бакет для превью создавайте [в этом же аккаунте](https://developers.cloudflare.com/r2/buckets/public-buckets/).
 2. Заведите ящики `support@` и `abuse@` на этом домене. Creem требует рабочий адрес поддержки, и он должен совпадать с указанным на сайте.
 3. R2 → Create bucket: имя `media`, **Specify jurisdiction → European Union**. Изменить это потом нельзя.
-4. Bucket → Settings → Custom Domains: `media.ваш-домен`.
+4. Bucket → Settings → Custom Domains: `media.novalbum.com`.
 5. R2 → Manage API tokens: ключ Object Read & Write только для этого бакета. CORS задайте вручную (Settings → CORS policy), ключ с такими правами этого не умеет:
 
    ```json
    [{ "AllowedOrigins": ["*"], "AllowedMethods": ["GET", "HEAD"], "AllowedHeaders": ["*"], "MaxAgeSeconds": 86400 }]
    ```
 6. My Profile → API Tokens: ключ с одним правом Zone → Cache Purge для этой зоны.
-7. Turnstile → Add widget: ваш домен, режим Invisible.
+7. Turnstile → Add widget: `novalbum.com`, режим Invisible.
 8. Caching → Configuration → [CSAM Scanning Tool](https://developers.cloudflare.com/cache/reference/csam-scanning/): включите и укажите почту. Политика приватности обещает эту проверку.
 
-**Готово, когда** домен в Cloudflare активен, а `media.ваш-домен` в R2 имеет статус Active.
+**Готово, когда** домен в Cloudflare активен, а `media.novalbum.com` в R2 имеет статус Active.
+
+**Все записи DNS одним списком.** Значения появятся по ходу шагов.
+
+| Тип | Имя | Значение | Облачко | Когда |
+| --- | --- | --- | --- | --- |
+| A | `novalbum.com` | адрес сервера | серое | шаг 2 |
+| A | `www` | адрес сервера | серое | шаг 2 |
+| CNAME | `media` | создаёт сам Cloudflare, когда домен привязан к бакету | оранжевое | этот шаг |
+| MX, TXT | `novalbum.com` | создаёт Email Routing для `support@` и `abuse@` | — | этот шаг |
+| MX, TXT | `mail` и его поддомены | со вкладки Records в Resend | — | шаг 3 |
+| TXT | `_dmarc` | `v=DMARC1; p=none; rua=mailto:support@novalbum.com` | — | шаг 3 |
 
 ### 2. Hetzner
 
@@ -53,14 +64,14 @@
 2. Ключ для копий создайте в отдельном проекте вместе с бакетом `backups`: ключ Hetzner открывает все бакеты своего проекта.
 3. Сервер: Ubuntu 24.04, CPX42, та же страна, ваш SSH-ключ. В поле Cloud config вставьте [infra/server-init.sh](../infra/server-init.sh): он ставит Docker, закрывает лишние порты и вход по паролю.
 4. Включите Backups сервера, если хотите ещё одну страховку (+20 % к цене).
-5. DNS в Cloudflare: запись A `album.ваш-домен` на адрес сервера, **облачко серое (DNS only)**.
+5. DNS в Cloudflare: записи A `novalbum.com` и `www` на адрес сервера, у обеих **облачко серое (DNS only)**. `www` сам переводит на основной адрес.
 
 **Готово, когда** `ssh root@адрес docker --version` отвечает, а в `/var/log/cloud-init-output.log` последняя строка `server is ready`.
 
 ### 3. Resend
 
-1. Domains → Add: [отдельный поддомен](https://resend.com/docs/dashboard/domains/introduction), например `mail.ваш-домен`, регион Ireland. Данные о письмах Resend хранит в США в любом регионе, это уже написано в политике.
-2. Перенесите в Cloudflare записи с вкладки Records точно как есть, без проксирования. Добавьте DMARC: TXT `_dmarc`, значение `v=DMARC1; p=none; rua=mailto:support@ваш-домен`.
+1. Domains → Add: [отдельный поддомен](https://resend.com/docs/dashboard/domains/introduction), например `mail.novalbum.com`, регион Ireland. Данные о письмах Resend хранит в США в любом регионе, это уже написано в политике.
+2. Перенесите в Cloudflare записи с вкладки Records точно как есть, без проксирования. Добавьте DMARC: TXT `_dmarc`, значение `v=DMARC1; p=none; rua=mailto:support@novalbum.com`.
 3. Ключ с правом Sending access.
 
 **Готово, когда** домен имеет статус Verified. Обычно до 15 минут, иногда до 72 часов.
@@ -68,7 +79,7 @@
 ### 4. Creem в тестовом режиме
 
 1. Аккаунт, внизу слева Test Mode. Developers → API Keys: тестовый ключ начинается с `creem_test_`.
-2. Developers → Webhooks: `https://album.ваш-домен/api/webhooks/billing`, все события. Секрет запишите в `CREEM_WEBHOOK_SECRET`.
+2. Developers → Webhooks: `https://novalbum.com/api/webhooks/billing`, все события. Секрет запишите в `CREEM_WEBHOOK_SECRET`.
 
 ### 5. Первый запуск, закрытый
 
@@ -150,7 +161,7 @@ Creem [проверяет сайт](https://docs.creem.io/merchant-of-record/acc
 2. Тестовые подписки в базе боевым ключом не видны. Удалите тестовые аккаунты до переключения.
 3. `scripts/deploy.sh`. С боевым ключом он не пойдёт дальше, если условия не опубликованы или цена в Creem отличается от сайта.
 4. Купите Start настоящей картой и верните себе деньги через Creem.
-5. Поставьте uptime-проверку на `https://album.ваш-домен/api/health` и адрес для `BACKUP_PING_URL`.
+5. Поставьте uptime-проверку на `https://novalbum.com/api/health` и адрес для `BACKUP_PING_URL`.
 6. Создайте демо-альбом из синтетических фото или из своих с согласием людей, его ключ запишите в `DEMO_ALBUM_TOKEN`.
 7. Подключите поиск: Google Search Console, Bing и `INDEXNOW_KEY`, полчаса по [SEO.md](SEO.md).
 8. Первую неделю работайте с 3–5 знакомыми фотографами и раз в день смотрите журнал ошибок: команды в [RUNBOOK.md](RUNBOOK.md).
