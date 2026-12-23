@@ -2,7 +2,7 @@
 
 > **DRAFT.** Not legal advice. Do not publish or connect to the site before a lawyer has reviewed it and the owner has confirmed it.
 
-Between the photographer (controller) and {legal entity} (processor). In force while the account exists.
+Between the photographer (controller) and {entity} (processor). In force while the account exists.
 
 1. **Subject.** Storing and showing album photos and videos, comments, messages to guests and, when separately enabled, face search.
 2. **Data subjects.** Couples, guests and other people pictured, clients who send enquiries. **Data.** Images, names, contacts, comments, technical data; biometric data only while the search is on.

@@ -2,7 +2,7 @@
 
 > **DRAFT / PROJEKT.** To nie jest porada prawna. Nie publikować i nie podłączać do serwisu bez weryfikacji prawnika i zgody właściciela.
 
-Między fotografem (administrator) a {podmiot} (podmiot przetwarzający). Obowiązuje, dopóki istnieje konto.
+Między fotografem (administrator) a {entity} (podmiot przetwarzający). Obowiązuje, dopóki istnieje konto.
 
 1. **Przedmiot.** Przechowywanie i prezentacja zdjęć i filmów, komentarze, wiadomości do gości, a po osobnym włączeniu wyszukiwanie po twarzy.
 2. **Kategorie osób.** Pary, goście i inne osoby na zdjęciach, klienci wysyłający zapytania. **Kategorie danych.** Wizerunki, imiona, kontakty, komentarze, dane techniczne; dane biometryczne tylko przy włączonym wyszukiwaniu.

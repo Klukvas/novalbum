@@ -753,3 +753,6 @@ studio.lrUnused	ще не використано	jeszcze nieużywany	not used ye
 studio.lrDrop	Відключити	Odłącz	Disconnect
 studio.lrDropAsk	Відключити? Плагін перестане публікувати	Odłączyć? Wtyczka przestanie publikować	Disconnect? The plug-in will stop publishing
 studio.lrFromSelection	Відкрити цей вибір у Lightroom	Otwórz ten wybór w Lightroomie	Open this selection in Lightroom
+landing.terms	Умови	Regulamin	Terms
+landing.privacy	Приватність	Prywatność	Privacy
+auth.agree	Створюючи акаунт, ви приймаєте <terms>умови</terms> та <privacy>політику приватності</privacy>.	Zakładając konto, akceptujesz <terms>regulamin</terms> i <privacy>politykę prywatności</privacy>.	By creating an account you accept the <terms>terms</terms> and the <privacy>privacy policy</privacy>.

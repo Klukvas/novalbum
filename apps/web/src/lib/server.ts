@@ -13,4 +13,5 @@ export const load = cache(async <T,>(path: string): Promise<{ status: number; da
 export const runtimeConfig = (): RuntimeConfig => ({
   media: process.env.MEDIA_URL ?? 'http://127.0.0.1:9000/media', brand: { ...brand }, turnstile: process.env.TURNSTILE_SITE_KEY || null,
   sentry: process.env.SENTRY_DSN_WEB || null, yearly: process.env.YEARLY_BILLING === 'true', demo: process.env.DEMO_ALBUM_TOKEN || null, fakeBilling: (process.env.BILLING_DRIVER ?? 'fake') === 'fake',
+  legal: process.env.LEGAL_PUBLISHED === 'true',
 })

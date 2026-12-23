@@ -337,7 +337,8 @@
   "ownTitle": "Album na Twoje wydarzenie",
   "ownText": "Na początek za darmo. Wydarzenie opłacisz w dowolnej chwili w samym albumie.",
   "ownName": "Od kogo jest album",
-  "ownNameHint": "Na przykład „Lena i Tomek”. Goście zobaczą to u góry."
+  "ownNameHint": "Na przykład „Lena i Tomek”. Goście zobaczą to u góry.",
+  "agree": "Zakładając konto, akceptujesz <terms>regulamin</terms> i <privacy>politykę prywatności</privacy>."
  },
  "studio": {
   "albums": "Albumy",
@@ -763,6 +764,8 @@
   "contact": "Napisz do nas",
   "once": "Jedno wydarzenie",
   "onceText": "Na wesele bez fotografa albo jedną sesję w roku. {size} na 12 miesięcy, jedna płatność.",
-  "onceStart": "Utwórz album"
+  "onceStart": "Utwórz album",
+  "terms": "Regulamin",
+  "privacy": "Prywatność"
  }
 }

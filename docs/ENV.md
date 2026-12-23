@@ -15,6 +15,9 @@
 | `NEXT_PUBLIC_BRAND_SUPPORT_EMAIL` | поддержка | `support@example.com` | да | владелец |
 | `NEXT_PUBLIC_BRAND_ABUSE_EMAIL` | сюда приходят обращения о контенте | `abuse@example.com` | да | владелец |
 | `NEXT_PUBLIC_BRAND_LEGAL_ENTITY` | юрлицо | `QR Album` | да | владелец |
+| `LEGAL_PUBLISHED` | `true` открывает `/terms`, `/privacy`, `/dpa`, ссылки внизу сайта и строку при регистрации | выключено | да до боевых платежей | решение владельца после юриста |
+| `LEGAL_ADDRESS` | адрес юрлица в этих текстах | нет | вместе с `LEGAL_PUBLISHED` | владелец |
+| `LEGAL_DATE` | дата вступления в силу, как её читать: `01.03.2027` | нет | вместе с `LEGAL_PUBLISHED` | владелец |
 | `APP_HOST` | имя хоста для Caddy | нет | да | DNS |
 | `APP_URL` | адрес сайта: ссылки, QR, проверка Origin, `Secure` у cookie | `http://localhost:3000` | да | DNS |
 | `MEDIA_URL` | публичная база превью | API: `http://127.0.0.1:9000/media`; web: то же | да | домен бакета R2 |
@@ -134,3 +137,7 @@
 ## `pnpm dev` и `.env`
 
 Скрипт `dev` в `apps/api/package.json` читает `.env` в корне репозитория, если он есть. Без файла берутся значения по умолчанию.
+
+## Проверка
+
+`scripts/preflight.sh` сверяет заполненный файл с настоящими сервисами: DNS, хранилища и CORS, CDN, очистка кэша, бакет копий, Resend, DMARC, товары и цены в Creem. `scripts/deploy.sh` запускает её сам после сборки и останавливается на `FAIL`. `SKIP_PREFLIGHT=yes` в `infra/.env.prod` отключает её, если лежит сам внешний сервис, а выпустить исправление нужно.

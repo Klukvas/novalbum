@@ -8,6 +8,7 @@ want 200 "$url/api/plans" priceMonth
 for l in uk pl en; do want 200 "$url/$l" '<html'; done
 want 200 "$url/en/login" password
 want 200 "$url/en/notice" '<form'
+[ -n "${LEGAL:-}" ] && for l in uk pl en; do for d in terms privacy dpa; do want 200 "$url/$l/$d" '<article'; done; done
 want 401 "$url/api/auth/me"
 want 404 "$url/a/unknown-album-00"
 want 404 "$url/api/internal/domain?domain=example.com"

@@ -4,7 +4,7 @@
 
 Version 0.1. Effective: {date}.
 
-**Who we are.** {legal entity, address, contact}. For account data we are the controller. For album content the photographer is the controller and we are the processor.
+**Who we are.** {entity}, {address}, {contact}. For account data we are the controller. For album content the photographer is the controller and we are the processor.
 
 | Data | Purpose | Basis | Kept |
 |---|---|---|---|

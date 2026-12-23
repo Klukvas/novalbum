@@ -22,7 +22,7 @@ configs:
         tls internal
         reverse_proxy s3:9000
       }
-      https://localhost:9444 {
+      https://localhost:9444, https://tls:9444 {
         tls internal
         reverse_proxy s3media:9000
       }

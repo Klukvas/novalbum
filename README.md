@@ -154,6 +154,8 @@ docker compose --env-file infra/.env.prod -f infra/docker-compose.prod.yml run -
 
 ## Что нужно от владельца
 
+По шагам, с ценами и проверками: [docs/LAUNCH.md](docs/LAUNCH.md).
+
 Ничего из этого не создано. Всё подставляется в `infra/.env.prod`.
 
 | Что | Переменные | Заметки |

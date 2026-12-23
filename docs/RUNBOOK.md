@@ -29,12 +29,14 @@ dc exec -T api sh -c 'curl -s -H "Authorization: Bearer $METRICS_TOKEN" http://1
 
 ## Первая настройка сервера
 
+Полный порядок с аккаунтами и проверками: [LAUNCH.md](LAUNCH.md). Коротко:
+
 1. Получить согласие владельца на деплой и аккаунты.
 2. Сервер с Docker и Compose, `git`, `curl`, bash. Клонировать репозиторий.
 3. `cp .env.example infra/.env.prod`, заполнить по [ENV.md](ENV.md). Обязательно `NODE_ENV=production`, `BILLING_DRIVER=creem`, `MAIL_DRIVER=resend`.
 4. DNS: A-записи сайта на сервер, домен медиа привязать к бакету R2.
 5. Бакеты оригиналов, архива, медиа и бэкапов. Если ключ не имеет прав на настройку бакета, вручную задать: CORS originals (`PUT`, `GET`, `HEAD`, любые origin и заголовки, expose `ETag`), CORS media (`GET`, `HEAD`), lifecycle «прерывать незавершённый multipart через 3 дня».
-6. `DEPLOY_CONFIRMED=yes`, затем `scripts/deploy.sh`.
+6. `scripts/preflight.sh`, исправить все `FAIL`. Затем `DEPLOY_CONFIRMED=yes` и `scripts/deploy.sh`.
 7. `scripts/smoke.sh https://<домен>`, `scripts/restore-check.sh`, настроить uptime на `/api/health`.
 
 ## Деплой

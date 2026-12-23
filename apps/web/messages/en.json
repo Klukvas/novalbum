@@ -337,7 +337,8 @@
   "ownTitle": "An album for your event",
   "ownText": "Free to start. You can pay for the event any time from the album.",
   "ownName": "Who the album is from",
-  "ownNameHint": "For example, “Lesia & Taras”. Guests see it at the top."
+  "ownNameHint": "For example, “Lesia & Taras”. Guests see it at the top.",
+  "agree": "By creating an account you accept the <terms>terms</terms> and the <privacy>privacy policy</privacy>."
  },
  "studio": {
   "albums": "Albums",
@@ -763,6 +764,8 @@
   "contact": "Write to us",
   "once": "One event",
   "onceText": "For a wedding without a photographer or one shoot a year. {size} for 12 months, one payment.",
-  "onceStart": "Create an album"
+  "onceStart": "Create an album",
+  "terms": "Terms",
+  "privacy": "Privacy"
  }
 }

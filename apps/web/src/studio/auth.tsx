@@ -23,11 +23,11 @@ export function Login() {
     {a.error && <Alert>{a.error}</Alert>}<button className="btn" aria-busy={a.busy}>{t('signIn')}</button><div className="row wrap" style={{ gap: '0 24px' }}><Link className="link" href={`/${l}/forgot`}>{t('forgot')}</Link><Link className="link" href={`/${l}/register`}>{t('noAccount')}</Link></div></form></Frame>
 }
 export function Register({ invite, own }: { invite: { code: string; studio: string } | null; own: boolean }) {
-  const t = useTranslations('auth'), tc = useTranslations('common'), te = useTranslations('errors'), a = useAction(), l = useLocale(), r = useRouter(), [short, setShort] = useState(false)
+  const t = useTranslations('auth'), tc = useTranslations('common'), te = useTranslations('errors'), { legal } = useConfig(), a = useAction(), l = useLocale(), r = useRouter(), [short, setShort] = useState(false)
   return <Frame title={t(own ? 'ownTitle' : 'signUpTitle')} text={own ? t('ownText') : invite ? t('invitedText', { studio: invite.studio }) : t('signUpText')}><form className="stack" onSubmit={(e) => { e.preventDefault(); const v = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>; if (v.password!.length < 10) { setShort(true); return } setShort(false); void a.run(async () => { await api('POST', '/auth/register', { ...v, locale: l, ref: invite?.code, own }); r.replace(`/${l}/studio/new`) }) }}>
     <Field key={String(own)} label={t(own ? 'ownName' : 'studio')} name="studio" required maxLength={80} autoComplete={own ? 'off' : 'organization'} hint={t(own ? 'ownNameHint' : 'studioHint')} /><Field label={tc('email')} name="email" type="email" required autoComplete="email" />
     <Field label={t('password')} name="password" type="password" required autoComplete="new-password" hint={t('passwordHint')} error={short ? te('password') : null} /><Countries />
-    {a.error && <Alert>{a.error}</Alert>}<button className="btn" aria-busy={a.busy}>{t('signUp')}</button><Link className="link" href={`/${l}/login`}>{t('haveAccount')}</Link></form></Frame>
+    {a.error && <Alert>{a.error}</Alert>}<button className="btn" aria-busy={a.busy}>{t('signUp')}</button>{legal && <p className="t-s mute">{t.rich('agree', { terms: (c) => <Link className="link in-text" href={`/${l}/terms`}>{c}</Link>, privacy: (c) => <Link className="link in-text" href={`/${l}/privacy`}>{c}</Link> })}</p>}<Link className="link" href={`/${l}/login`}>{t('haveAccount')}</Link></form></Frame>
 }
 export function Forgot() {
   const t = useTranslations('auth'), tc = useTranslations('common'), a = useAction(), [done, setDone] = useState(false)

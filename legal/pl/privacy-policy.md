@@ -2,9 +2,9 @@
 
 > **DRAFT / PROJEKT.** To nie jest porada prawna. Nie publikować i nie podłączać do serwisu bez weryfikacji prawnika i zgody właściciela.
 
-Wersja 0.1. Obowiązuje od: {data}.
+Wersja 0.1. Obowiązuje od: {date}.
 
-**Kim jesteśmy.** {podmiot, adres, kontakt}. Dla danych konta jesteśmy administratorem. Dla treści albumu administratorem jest fotograf, a my podmiotem przetwarzającym.
+**Kim jesteśmy.** {entity}, {address}, {contact}. Dla danych konta jesteśmy administratorem. Dla treści albumu administratorem jest fotograf, a my podmiotem przetwarzającym.
 
 | Dane | Cel | Podstawa | Okres |
 |---|---|---|---|
@@ -26,6 +26,6 @@ Wersja 0.1. Obowiązuje od: {data}.
 
 **Treści nielegalne.** Formularz „Zgłoś nielegalną treść” na dole strony. Podglądy sprawdza automatyczne narzędzie wykrywające materiały przedstawiające seksualne wykorzystywanie dzieci.
 
-**Twoje prawa.** Dostęp, sprostowanie, usunięcie, przeniesienie, ograniczenie, sprzeciw, wycofanie zgody, skarga. Napisz na {kontakt}, odpowiadamy w ciągu 30 dni. Gość może sam usunąć swoje zdjęcia i komentarze z tego samego urządzenia.
+**Twoje prawa.** Dostęp, sprostowanie, usunięcie, przeniesienie, ograniczenie, sprzeciw, wycofanie zgody, skarga. Napisz na {contact}, odpowiadamy w ciągu 30 dni. Gość może sam usunąć swoje zdjęcia i komentarze z tego samego urządzenia.
 
 **Dzieci.** Usługa nie jest przeznaczona dla dzieci. Wyszukiwanie po twarzy jest niedostępne poniżej 16 lat.

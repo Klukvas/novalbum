@@ -8,10 +8,12 @@ export TAG=${TAG:-$(git rev-parse --short=12 HEAD)}
 prev=$(cat infra/.current 2>/dev/null || true)
 echo "deploy $TAG (now running: ${prev:-nothing})"
 dc build
+# Stops here when a key, an address or a product is wrong: the running version is not touched yet.
+[ "$(val SKIP_PREFLIGHT)" = yes ] || scripts/preflight.sh
 dc up -d postgres redis
 if [ -n "$prev" ]; then echo "copy of the database before the migration"; dc exec -T -u postgres backup pgbackrest --stanza=main --type=incr backup; fi
 dc run --rm migrate
-if dc up -d --remove-orphans --wait --wait-timeout 180 && scripts/smoke.sh "$(val APP_URL)"; then
+if dc up -d --remove-orphans --wait --wait-timeout 180 && LEGAL=$(val LEGAL_PUBLISHED | grep -x true || true) scripts/smoke.sh "$(val APP_URL)"; then
   echo "$TAG" > infra/.current; [ -n "$prev" ] && [ "$prev" != "$TAG" ] && echo "$prev" > infra/.previous
   echo "deployed $TAG"
 else

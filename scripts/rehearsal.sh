@@ -6,6 +6,7 @@ cd "$(dirname "$0")/.."
 r() { openssl rand -hex 24; }
 export ENV_FILE=infra/.env.rehearsal COMPOSE_EXTRA="-p qr-album-rehearsal -f infra/docker-compose.rehearsal.yml" TAG=${TAG:-rehearsal}
 pass=$(r)
+umask 077
 cat > $ENV_FILE <<X
 NODE_ENV=production
 APP_HOST=localhost:8443
@@ -46,6 +47,9 @@ SMTP_URL=smtp://mailpit:1025
 MAIL_FROM=album@example.com
 BILLING_DRIVER=fake
 REHEARSAL=yes
+LEGAL_PUBLISHED=true
+LEGAL_ADDRESS=Kyiv
+LEGAL_DATE=01.01.2030
 LOG_LEVEL=info
 CREEM_API_KEY=
 RESEND_API_KEY=
@@ -62,7 +66,9 @@ bucket
 dc up -d --no-build --wait postgres
 dc run --rm -T migrate
 step "all services"; dc up -d --no-build --wait --wait-timeout 180
-step smoke; scripts/smoke.sh "$(val APP_URL)"
+# Inside a container "localhost" is the container itself, so the stand-ins are reached by their service name.
+step preflight; PREFLIGHT_ARGS="-e S3_PUBLIC_ENDPOINT=https://tls:9443 -e MEDIA_URL=https://tls:9444/media -e NODE_TLS_REJECT_UNAUTHORIZED=0" scripts/preflight.sh
+step smoke; LEGAL=1 scripts/smoke.sh "$(val APP_URL)"
 step "guest path in a browser"; APP_URL=https://localhost:8443 API=https://localhost:8443/api INSECURE_TLS=1 NODE_NO_WARNINGS=1 NODE_TLS_REJECT_UNAUTHORIZED=0 node e2e/guest.mjs android
 step "backup and restore"; dc exec -T backup backup.sh once | tail -2
 dc exec -T postgres psql -U app -d app -Atc "select 'live rows: '||count(*) from \"Photo\""
