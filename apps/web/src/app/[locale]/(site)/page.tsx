@@ -7,6 +7,7 @@ import type { ReactNode } from 'react'
 import { load, runtimeConfig } from '@/lib/server'
 import { PlanText } from '@/studio/billing'
 import { bytes, money } from '@/lib/format'
+import { avif, Pic } from '@/lib/pic'
 import { JsonLd, organization, pageMeta, site } from '@/lib/seo'
 import { SiteFoot, SiteHead } from './frame'
 import type { Me, PlanRow } from '@/studio/types'
@@ -18,12 +19,11 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
   const { locale } = await params, t = await getTranslations({ locale: locale as 'uk', namespace: 'landing' })
   return pageMeta({ locale, path: '', title: t('metaTitle'), description: t('description') })
 }
-const Pic = ({ n, sizes, eager }: { n: string; sizes: string; eager?: boolean }) => <img src={`/demo/${n}.jpg`} srcSet={`/demo/${n}-640.webp 640w, /demo/${n}-1200.webp 1200w`} sizes={sizes} alt="" width={1216} height={832} loading={eager ? undefined : 'lazy'} fetchPriority={eager ? 'high' : undefined} />
 export default async function Landing({ params }: P) {
   const locale = (await params).locale as 'uk', t = await getTranslations({ locale, namespace: 'landing' })
   const { brand, demo } = runtimeConfig(), plans = (await load<PlanRow[]>('/plans')).data ?? [], once = (await load<{ offer: Me['pass'] }>('/plans/event')).data?.offer, start = `/${locale}/register`, all = (await import(`../../../../messages/${locale}.json`)).default as typeof messages
   const sizes = '(min-width:900px) 70vw, 85vw'
-  preload('/demo/table.jpg', { as: 'image', imageSrcSet: '/demo/table-640.webp 640w, /demo/table-1200.webp 1200w', imageSizes: sizes, fetchPriority: 'high' })
+  preload('/demo/table-960.avif', { as: 'image', type: 'image/avif', imageSrcSet: avif('table'), imageSizes: sizes, fetchPriority: 'high' })
   const offer = (name: string, cents: number) => ({ '@type': 'Offer', name, price: cents / 100, priceCurrency: 'USD' })
   return <div className="ld page">
     <JsonLd data={[organization(), { '@type': 'WebSite', url: site(), name: brand.name, publisher: { '@id': `${site()}/#org` } }, { '@type': 'WebApplication', name: brand.name, url: `${site()}/${locale}`, description: t('description'), inLanguage: locale, applicationCategory: 'MultimediaApplication', operatingSystem: 'Any', offers: [...plans.map((p) => offer(p.name, p.priceMonth)), ...(once ? [offer(t('once'), once.price)] : [])] }]} />

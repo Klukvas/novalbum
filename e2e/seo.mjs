@@ -1,4 +1,5 @@
 /** What a search engine meets: every address of the sitemap opens, describes itself, links back to its translations and to live pages only. */
+/* global innerWidth */
 import { chromium, looker, ok, studio, WEB } from './kit.mjs'
 
 const get = async (u) => { const r = await fetch(u, { redirect: 'manual' }); return { status: r.status, text: await r.text() } }

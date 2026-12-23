@@ -1,0 +1,3 @@
+/** A picture of the site itself, from public/demo. AVIF first: it is a third of the weight on a phone. */
+export const avif = (n: string) => [640, 960, 1200].map((w) => `/demo/${n}-${w}.avif ${w}w`).join(', ')
+export const Pic = ({ n, sizes, eager, className }: { n: string; sizes: string; eager?: boolean; className?: string }) => <picture style={{ display: 'contents' }}><source type="image/avif" srcSet={avif(n)} sizes={sizes} /><img className={className} src={`/demo/${n}.jpg`} srcSet={`/demo/${n}-640.webp 640w, /demo/${n}-1200.webp 1200w`} sizes={sizes} alt="" width={1216} height={832} loading={eager ? undefined : 'lazy'} fetchPriority={eager ? 'high' : undefined} /></picture>
