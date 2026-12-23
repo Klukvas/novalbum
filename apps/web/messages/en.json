@@ -766,6 +766,17 @@
   "onceText": "For a wedding without a photographer or one shoot a year. {size} for 12 months, one payment.",
   "onceStart": "Create an album",
   "terms": "Terms",
-  "privacy": "Privacy"
+  "privacy": "Privacy",
+  "metaTitle": "Wedding QR album: guest and photographer photos together",
+  "blog": "Blog",
+  "home": "Home",
+  "blogTitle": "On photos, guests and weddings",
+  "blogText": "Advice for couples and photographers: how to gather photos, deliver a shoot and lose nothing.",
+  "minutes": "{n} min read",
+  "more": "Read next",
+  "forWeddings": "For weddings",
+  "forPhotographers": "For photographers",
+  "tryTitle": "Try it on your own album",
+  "tryText": "The first album is free, no card needed."
  }
 }

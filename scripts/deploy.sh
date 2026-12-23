@@ -16,6 +16,8 @@ dc run --rm migrate
 if dc up -d --remove-orphans --wait --wait-timeout 180 && LEGAL=$(val LEGAL_PUBLISHED | grep -x true || true) scripts/smoke.sh "$(val APP_URL)"; then
   echo "$TAG" > infra/.current; [ -n "$prev" ] && [ "$prev" != "$TAG" ] && echo "$prev" > infra/.previous
   echo "deployed $TAG"
+  # New texts reach Bing sooner. A refusal there never spoils a release.
+  [ -z "$(val INDEXNOW_KEY)" ] || scripts/indexnow.sh "$(val APP_URL)" "$(val INDEXNOW_KEY)" || true
 else
   echo "the new version did not start or did not pass the smoke check"; [ -n "$prev" ] && scripts/rollback.sh "$prev"; exit 1
 fi

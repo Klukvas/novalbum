@@ -36,3 +36,4 @@ Proposed: one server, `infra/docker-compose.prod.yml`, builds on the server.
 2. `scripts/deploy.sh` builds, copies the database, migrates, starts, runs `scripts/smoke.sh` and rolls back on failure.
 3. `scripts/rollback.sh [tag]` starts an earlier version. The database is not rolled back, so a migration must keep the previous version working: add first, remove one release later.
 4. `scripts/restore-check.sh` monthly.
+- Articles and search pages live in `content/<slug>/{uk,pl,en}.md`, legal texts in `legal/`: both are exceptions from the dictionary rule. Only true facts, no invented numbers or reviews. `node e2e/seo.mjs` checks every address of the sitemap.

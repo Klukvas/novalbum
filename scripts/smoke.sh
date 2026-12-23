@@ -7,6 +7,9 @@ want 200 "$url/api/health" '"ok":true'
 want 200 "$url/api/plans" priceMonth
 for l in uk pl en; do want 200 "$url/$l" '<html'; done
 want 200 "$url/en/login" password
+want 200 "$url/robots.txt" "Sitemap: "
+want 200 "$url/sitemap.xml" "<loc>"
+for l in uk pl en; do want 200 "$url/$l/blog" "<h1"; want 200 "$url/$l/for/weddings" "<h1"; done
 want 200 "$url/en/notice" '<form'
 [ -n "${LEGAL:-}" ] && for l in uk pl en; do for d in terms privacy dpa; do want 200 "$url/$l/$d" '<article'; done; done
 want 401 "$url/api/auth/me"

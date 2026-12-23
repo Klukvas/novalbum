@@ -766,6 +766,17 @@
   "onceText": "Na wesele bez fotografa albo jedną sesję w roku. {size} na 12 miesięcy, jedna płatność.",
   "onceStart": "Utwórz album",
   "terms": "Regulamin",
-  "privacy": "Prywatność"
+  "privacy": "Prywatność",
+  "metaTitle": "Album QR na wesele: zdjęcia gości i fotografa razem",
+  "blog": "Blog",
+  "home": "Strona główna",
+  "blogTitle": "O zdjęciach, gościach i weselach",
+  "blogText": "Porady dla par i fotografów: jak zebrać zdjęcia, oddać reportaż i niczego nie zgubić.",
+  "minutes": "{n} min czytania",
+  "more": "Przeczytaj też",
+  "forWeddings": "Na wesele",
+  "forPhotographers": "Dla fotografów",
+  "tryTitle": "Wypróbuj na swoim albumie",
+  "tryText": "Pierwszy album jest bezpłatny, karta nie jest potrzebna."
  }
 }

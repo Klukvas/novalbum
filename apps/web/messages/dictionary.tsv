@@ -756,3 +756,14 @@ studio.lrFromSelection	Відкрити цей вибір у Lightroom	Otwórz t
 landing.terms	Умови	Regulamin	Terms
 landing.privacy	Приватність	Prywatność	Privacy
 auth.agree	Створюючи акаунт, ви приймаєте <terms>умови</terms> та <privacy>політику приватності</privacy>.	Zakładając konto, akceptujesz <terms>regulamin</terms> i <privacy>politykę prywatności</privacy>.	By creating an account you accept the <terms>terms</terms> and the <privacy>privacy policy</privacy>.
+landing.metaTitle	QR-альбом для весілля: фото гостей і фотографа разом	Album QR na wesele: zdjęcia gości i fotografa razem	Wedding QR album: guest and photographer photos together
+landing.blog	Блог	Blog	Blog
+landing.home	Головна	Strona główna	Home
+landing.blogTitle	Про фото, гостей і весілля	O zdjęciach, gościach i weselach	On photos, guests and weddings
+landing.blogText	Поради для пар і фотографів: як зібрати кадри, віддати зйомку й не загубити жодного.	Porady dla par i fotografów: jak zebrać zdjęcia, oddać reportaż i niczego nie zgubić.	Advice for couples and photographers: how to gather photos, deliver a shoot and lose nothing.
+landing.minutes	{n} хв читання	{n} min czytania	{n} min read
+landing.more	Читайте також	Przeczytaj też	Read next
+landing.forWeddings	Для весілля	Na wesele	For weddings
+landing.forPhotographers	Для фотографів	Dla fotografów	For photographers
+landing.tryTitle	Спробуйте на своєму альбомі	Wypróbuj na swoim albumie	Try it on your own album
+landing.tryText	Перший альбом безкоштовний, картка не потрібна.	Pierwszy album jest bezpłatny, karta nie jest potrzebna.	The first album is free, no card needed.
