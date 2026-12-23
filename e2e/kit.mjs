@@ -8,7 +8,10 @@ import { client, SOURCES, sources, upload } from '../scripts/lib.mjs'
 import { variant } from '../scripts/synthetic.mjs'
 
 const SOURCES_FILES = sources()
-export const { chromium, devices } = createRequire(import.meta.url)('playwright')
+const pw = createRequire(import.meta.url)('playwright')
+export const devices = pw.devices
+/** INSECURE_TLS=1 is for the local rehearsal with a self-signed certificate only. */
+export const chromium = { launch: async () => { const b = await pw.chromium.launch(), make = b.newContext.bind(b); if (process.env.INSECURE_TLS) b.newContext = (o) => make({ ...o, ignoreHTTPSErrors: true }); return b } }
 export const WEB = process.env.APP_URL ?? 'http://localhost:3000'
 export const DIR = join(tmpdir(), 'qr-album-e2e'); mkdirSync(join(DIR, 'shots'), { recursive: true })
 export const ok = (cond, text) => { if (!cond) throw new Error(`FAILED: ${text}`); console.log(`  ok  ${text}`) }

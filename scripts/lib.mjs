@@ -7,11 +7,11 @@ export const SOURCES = join(import.meta.dirname, '../design/synthetic-photos')
 export const sources = () => readdirSync(SOURCES).filter((f) => f.endsWith('.jpg')).sort().map((f) => join(SOURCES, f))
 export const arg = (name, fallback) => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? fallback : typeof fallback === 'number' ? Number(process.argv[i + 1]) : typeof fallback === 'boolean' ? true : process.argv[i + 1] }
 
-/** Small client with its own cookie jar. */
+/** Small client with its own cookie jar and address, so rate limits count it as a separate visitor (works only without an edge proxy). */
 export function client() {
-  const jar = new Map()
+  const jar = new Map(), ip = `10.${randomBytes(3).join('.')}`
   const call = async (method, path, body) => {
-    const res = await fetch(API + path, { method, headers: { origin: ORIGIN, cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; '), ...(body === undefined ? {} : { 'content-type': Buffer.isBuffer(body) ? 'application/octet-stream' : 'application/json' }) }, body: body === undefined ? undefined : Buffer.isBuffer(body) ? body : JSON.stringify(body) })
+    const res = await fetch(API + path, { method, headers: { origin: ORIGIN, 'x-forwarded-for': ip, cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; '), ...(body === undefined ? {} : { 'content-type': Buffer.isBuffer(body) ? 'application/octet-stream' : 'application/json' }) }, body: body === undefined ? undefined : Buffer.isBuffer(body) ? body : JSON.stringify(body) })
     for (const c of res.headers.getSetCookie()) { const [kv] = c.split(';'), i = kv.indexOf('='); jar.set(kv.slice(0, i), kv.slice(i + 1)) }
     const text = await res.text(), data = text ? JSON.parse(text) : null
     if (!res.ok) throw Object.assign(new Error(`${method} ${path}: ${res.status} ${text}`), { status: res.status, data })

@@ -8,7 +8,7 @@ import pytest
 
 ROOT = Path(__file__).parents[1]
 sys.path.insert(0, str(ROOT))
-from engine import MODELS, Engine  # noqa: E402
+from engine import MIN_SIZE, MODELS, Engine  # noqa: E402
 
 PHOTOS = sorted((ROOT.parents[1] / "design" / "synthetic-photos").glob("*.jpg"))
 engine = Engine()
@@ -24,7 +24,7 @@ def test_matches_opencv(path: Path) -> None:
     rec = cv2.FaceRecognizerSF.create(str(MODELS / "face_recognition_sface_2021dec.onnx"), "")
     faces = ref.detect(img)[1]
     faces = np.zeros((0, 15)) if faces is None else faces
-    faces = faces[np.minimum(faces[:, 2], faces[:, 3]) >= 28]
+    faces = faces[np.minimum(faces[:, 2], faces[:, 3]) >= MIN_SIZE]
     ours = engine.detect(img)
     assert len(ours) == len(faces)
     for f in faces:

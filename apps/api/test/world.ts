@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- responses are read loosely in tests */
 import { createHash, randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -8,7 +9,7 @@ import { createApp } from '../src/http-app'
 import { Db } from '../src/core/db'
 import { startWorkers } from '../src/worker'
 
-const BASE = 'http://127.0.0.1:4100/api'
+const BASE = `http://127.0.0.1:${process.env.PORT}/api`
 export const photoFile = (name: string) => readFileSync(join(__dirname, '../../../design/synthetic-photos', name))
 export interface Res<T = any> { status: number; body: T; headers: Headers }
 
@@ -37,7 +38,7 @@ export class Client {
 
 export async function start(opts: { workers: boolean }) {
   const app = await createApp()
-  await app.listen(4100)
+  await app.listen(Number(process.env.PORT))
   const db = app.get(Db)
   for (const { id, ...p } of plans) await db.plan.upsert({ where: { id }, create: { id, ...p, bytes: BigInt(p.bytes) }, update: {} })
   const w = opts.workers ? await startWorkers() : null

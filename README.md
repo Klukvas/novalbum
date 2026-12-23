@@ -1,0 +1,161 @@
+# QR Album
+
+Облачная галерея для свадебных и событийных фотографов. Один QR на всю жизнь альбома: гости открывают его в браузере, смотрят и добавляют фото, находят себя по селфи.
+
+Состояние: **продукт собран и проверен локально, не развёрнут**. Решения и отклонения: [docs/PLAN.md](docs/PLAN.md). Замеры: [docs/QA.md](docs/QA.md). Дизайн: [design/system/DESIGN.md](design/system/DESIGN.md).
+
+## Запуск на своей машине
+
+Нужны Docker, Node 22.12+, pnpm 10, Python 3.12, а также ffmpeg, exiftool и libheif с `heif-convert`.
+
+macOS:
+
+```bash
+brew install ffmpeg exiftool libheif python@3.12 && corepack enable
+```
+
+Debian или Ubuntu:
+
+```bash
+sudo apt-get install -y ffmpeg libimage-exiftool-perl libheif-examples libheif-plugin-libde265 fonts-dejavu-core
+```
+
+Установка, база и тарифы:
+
+```bash
+pnpm install && pnpm infra && pnpm build:libs && pnpm db:migrate && pnpm db:seed
+```
+
+Сервис лиц (отдельный терминал):
+
+```bash
+cd services/faces && python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt && .venv/bin/uvicorn main:app --port 8100
+```
+
+Сайт, API и воркер:
+
+```bash
+pnpm dev
+```
+
+Готовый альбом с фото, гостями и комментариями (логин и ссылки печатаются в конце):
+
+```bash
+node scripts/demo.mjs --count 180 --guests 40 --faces
+```
+
+| Адрес | Что там |
+| --- | --- |
+| http://localhost:3000 | сайт и кабинет |
+| http://localhost:4000/api/health | API |
+| http://localhost:8025 | все письма (Mailpit) |
+
+Платежи локально фейковые: «Подписка» → выбрать тариф → «Оплатить». Там же кнопки `past_due`, `unpaid`, `canceled` проигрывают события. Файл `.env` не нужен, значения по умолчанию совпадают с `infra/docker-compose.dev.yml`.
+
+## Тесты
+
+Все модульные и интеграционные тесты, части идут параллельно:
+
+```bash
+scripts/test.sh
+```
+
+Путь гостя (Android и iPhone) и путь фотографа в браузере. Нужны запущенные сервисы, `heif-enc` (пакеты `libheif-examples` и `libheif-plugin-x265`) и Playwright с Chromium:
+
+```bash
+node e2e/guest.mjs
+```
+
+```bash
+node e2e/photographer.mjs
+```
+
+## Как воспроизвести критерии готовности
+
+| Критерий | Как |
+| --- | --- |
+| Регистрация → QR за 5 минут, тариф, заявка, выбор пары, ZIP | `node e2e/photographer.mjs` |
+| Гость: 10 фото и видео с HEIC, комментарий с ответом, реакция, поиск себя, «все мои фото» | `node e2e/guest.mjs` |
+| 1500 JPEG по 12 МБ, время обработки, удаление альбома | `node scripts/synthetic.mjs --out /tmp/heavy --count 48 --edge 6000 --mb 12`, затем `node scripts/load.mjs --from /tmp/heavy --count 1500 --mbps 300` |
+| Поиск по лицу p95 | `node scripts/demo.mjs --count 3000 --guests 0 --name big --faces`, затем `node scripts/search-load.mjs --name big` |
+| LCP, CLS, INP | `node e2e/vitals.mjs <ссылка на альбом>` (приложение собрано, не `dev`) |
+| Обрыв связи и закрытая страница у гостя | `node e2e/resume.mjs` |
+| 1500 файлов у фотографа, задержка ввода, перезагрузка | `node e2e/bulk.mjs` |
+| 0 объектов, вырезок и эмбеддингов после удаления | тест `deleting an album` в `apps/api/test/pipeline.test.ts` |
+| Пустые состояния и ключевые экраны в трёх ширинах | `node e2e/screens.mjs`, кадры в `docs/screens` |
+| Точность поиска | `cd services/faces && .venv/bin/python tools/evaluate.py --people <папка>`: по подпапке на человека |
+
+## Прод
+
+> **Не согласовано с владельцем.** Первый деплой, аккаунты, домен и DNS решает владелец. `scripts/deploy.sh` не запустится, пока в `infra/.env.prod` нет `DEPLOY_CONFIRMED=yes`.
+
+Один сервер, `infra/docker-compose.prod.yml`: Caddy, сайт, API, воркер, сервис лиц, Postgres, Redis, бэкапы.
+
+```bash
+cp .env.example infra/.env.prod
+```
+
+```bash
+scripts/deploy.sh
+```
+
+```bash
+scripts/rollback.sh
+```
+
+```bash
+scripts/smoke.sh https://album.example.com
+```
+
+`deploy.sh` собирает образы с тегом коммита, снимает копию базы, применяет миграции, поднимает сервисы и проверяет их. Если проверка не прошла, возвращает прежнюю версию. Базу откат не трогает, поэтому миграции пишутся совместимыми с предыдущей версией.
+
+### Бэкапы Postgres
+
+pgBackRest в отдельный бакет: WAL уходит непрерывно (не реже раза в 5 минут), полная копия каждую ночь, хранение 30 дней, шифрование AES-256. Без `BACKUP_PASSPHRASE` копии не прочитать: держите её и вне сервера.
+
+Проверка восстановления в отдельном контейнере, рабочая база не затрагивается:
+
+```bash
+scripts/restore-check.sh
+```
+
+Состояние на момент времени:
+
+```bash
+scripts/restore-check.sh "2026-06-21 03:00:00+00"
+```
+
+Восстановление после потери сервера: заполнить `infra/.env.prod` теми же значениями, затем
+
+```bash
+docker compose --env-file infra/.env.prod -f infra/docker-compose.prod.yml run --rm --no-deps --user root --entrypoint bash backup -c 'install -d -o postgres -g postgres -m 700 "$PGDATA" && su postgres -s /bin/bash -c restore.sh'
+```
+
+и `scripts/deploy.sh`. Оригиналы фото в этот бэкап не входят: их хранит Object Storage.
+
+### Мониторинг
+
+- Внешний uptime (любой сервис): `https://<домен>/api/health` раз в минуту. Бэкап шлёт сигнал на `BACKUP_PING_URL`.
+- Метрики Prometheus: `api:4000/api/metrics` с `Authorization: Bearer $METRICS_TOKEN`, только изнутри сервера. Тревожные признаки: `queue_oldest_seconds{queue="images"} > 300`, `queue_jobs{state="failed"} > 0`.
+- Ошибки сайта, API, воркера и сервиса лиц идут в Sentry, когда заданы `SENTRY_DSN` и `SENTRY_DSN_WEB`. Логи в JSON: `docker compose logs`.
+
+## Что нужно от владельца
+
+Ничего из этого не создано. Всё подставляется в `infra/.env.prod`.
+
+| Что | Переменные | Заметки |
+| --- | --- | --- |
+| Название, домен, контактные адреса | `NEXT_PUBLIC_BRAND_*`, `APP_HOST`, `APP_URL` | «QR Album» рабочее. DNS сайта: запись A на сервер, без проксирования Cloudflare |
+| Сервер | — | 8 vCPU / 16 ГБ, Германия или Финляндия, Docker |
+| Hetzner Object Storage | `S3_*`, `BACKUP_S3_*` | бакеты для оригиналов, архива и бэкапов. Для бэкапов отдельный ключ и другая локация |
+| Cloudflare: зона и R2 в юрисдикции ЕС | `MEDIA_S3_*`, `S3_BUCKET_MEDIA`, `MEDIA_URL`, `CLOUDFLARE_*` | к бакету привязать домен медиа, включить кэш. CORS для GET с любых адресов |
+| CSAM Scanning Tool | — | Cloudflare → Caching → Configuration, подтвердить e-mail для уведомлений |
+| Turnstile | `TURNSTILE_*` | режим invisible |
+| Creem: аккаунт, три товара, вебхук на `/api/webhooks/billing` | `CREEM_*`, `BILLING_DRIVER=creem` | сначала тестовый режим; реальный обмен с Creem не проверен |
+| Resend и записи SPF, DKIM, DMARC | `RESEND_API_KEY`, `MAIL_FROM`, `MAIL_DRIVER=resend` | реальная доставка не проверена |
+| Sentry, uptime | `SENTRY_DSN*`, `BACKUP_PING_URL` | по желанию |
+| Юрист: `legal/` | `FACES_EU_ENABLED` | до вашего подтверждения тексты не опубликованы, поиск по лицу для ЕС выключен |
+| Вычитка носителями | `apps/web/messages/dictionary.tsv` | таблица: ключ, uk, pl, en. Польский и английский писал не носитель |
+| Реальные фото с согласием людей | — | точность поиска измерена только на синтетических лицах |
+| Реальные iPhone и Android | — | Safari iOS здесь не запускался |
+| Цены в гривне и злотых | `config/plans.ts` | в ТЗ даны только доллары, поэтому все видят доллары |

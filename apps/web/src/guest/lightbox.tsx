@@ -192,7 +192,7 @@ function Panel({ item, index, total, tall, setTall, lead, onLead, onRemoved }: {
             <button type="button" className="icon num" aria-pressed={fav} aria-label={t(fav ? 'unfav' : 'fav')} onClick={heart}><Heart strokeWidth={1.5} size={22} style={fav ? { fill: 'var(--accent)', stroke: 'var(--accent)' } : undefined} />{hearts > 0 && hearts}</button>
             <button type="button" className="icon" aria-expanded={smile} aria-label={t('react')} onClick={() => setSmile(!smile)}><SmilePlus strokeWidth={1.5} size={22} /></button>
             <button type="button" className="icon" aria-label={t('share')} onClick={() => void share()}><Share strokeWidth={1.5} size={22} /></button>
-            {d?.canDownload && <a className="icon" href={`/api${path}/download`} aria-label={tc('download')}><Download strokeWidth={1.5} size={22} /></a>}
+            {(d ? d.canDownload : album.download !== 'OFF' && album.downloadScope === 'ALL') && <a className="icon" href={`/api${path}/download`} aria-label={tc('download')}><Download strokeWidth={1.5} size={22} /></a>}
             <button type="button" className="icon" aria-label={t('more')} onClick={() => setMenu(true)}><EllipsisVertical strokeWidth={1.5} size={22} /></button>
           </div>
         </div>
@@ -208,7 +208,7 @@ function Panel({ item, index, total, tall, setTall, lead, onLead, onRemoved }: {
       </div>
       <div className="talk" aria-label={t('comments')} role="region" tabIndex={0}>
         {d?.author && <p className="t-s mute">{d.author}</p>}
-        {!d && <div className="sk" style={{ height: 44 }} />}
+        {!d && <p className="sk" aria-hidden>&nbsp;</p>}
         {album.comments && d && !roots.length && <p className="mute">{t('noComments')}</p>}
         {roots.map((c) => <div key={c.id} className="stack-s">{line(c, c)}{d!.comments.filter((r) => r.parentId === c.id).map((r) => <div className="reply" key={r.id}>{line(r, c)}</div>)}</div>)}
         {lead && <button type="button" className="link" onClick={onLead}>{t('leadBy', { studio: album.studio.name })}. {t('leadButton')}</button>}

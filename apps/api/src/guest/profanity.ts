@@ -6,7 +6,7 @@ const stems = {
 }
 const latinToCyr: Record<string, string> = { a: 'а', e: 'е', o: 'о', p: 'р', c: 'с', y: 'у', x: 'х', k: 'к', m: 'м', t: 'т', b: 'б', i: 'і', 0: 'о', 3: 'з', 6: 'б', '@': 'а' }
 const fold = (s: string) => s.replace(/(.)\1+/gu, '$1')
-const words = (s: string) => s.toLowerCase().normalize('NFKC').replace(/[*_.\-]/g, '').split(/[^\p{L}\p{N}@]+/u).filter(Boolean)
+const words = (s: string) => s.toLowerCase().normalize('NFKC').replace(/[*_.-]/g, '').split(/[^\p{L}\p{N}@]+/u).filter(Boolean)
 
 export function isProfane(text: string): boolean {
   return words(text).some((w) => {

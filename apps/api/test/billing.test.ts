@@ -10,7 +10,7 @@ let w: Awaited<ReturnType<typeof start>>
 beforeAll(async () => { w = await start({ workers: false }) })
 afterAll(() => w.stop())
 
-const send = (body: object, secret = 'whsec_local') => { const raw = JSON.stringify(body); return fetch('http://127.0.0.1:4100/api/webhooks/billing', { method: 'POST', headers: { 'content-type': 'application/json', 'creem-signature': createHmac('sha256', secret).update(raw).digest('hex') }, body: raw }) }
+const send = (body: object, secret = 'whsec_local') => { const raw = JSON.stringify(body); return fetch(`http://127.0.0.1:${process.env.PORT}/api/webhooks/billing`, { method: 'POST', headers: { 'content-type': 'application/json', 'creem-signature': createHmac('sha256', secret).update(raw).digest('hex') }, body: raw }) }
 // Shape follows the event reference at docs.creem.io.
 const event = (photographerId: string, sub: string, eventType: string, status: string, o: { plan?: string; at?: number; id?: string; interval?: string } = {}) => ({
   id: o.id ?? `evt_${randomUUID()}`, eventType, created_at: o.at ?? Date.now(),

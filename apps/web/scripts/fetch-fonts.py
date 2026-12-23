@@ -1,6 +1,7 @@
-"""Downloads OFL fonts and writes public/fonts plus src/app/fonts.css. Run once when a pair changes."""
-import re, urllib.request as u
+"""Needs `pip install fonttools brotli`. Downloads OFL fonts and writes public/fonts plus src/app/fonts.css. Run once when a pair changes."""
+import io, re, urllib.parse, urllib.request as u
 from pathlib import Path
+from fontTools import subset
 root = Path(__file__).parents[1]
 out = root / 'public/fonts'
 UA = {'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/140 Safari/537.36'}
@@ -15,4 +16,26 @@ for fam in FAMILIES:
         url = re.search(r'url\((.*?)\)', block)[1]; file = f'{name}-{weight}{style}-{sub}.woff2'
         (out / file).write_bytes(u.urlopen(url).read())
         css += re.sub(r'\s+', ' ', block.replace(url, f'/fonts/{file}')) + '\n'
+# One compact file per face with everything the three interface languages need. It is declared last, so the browser prefers it
+# and opens the wider subsets above only for rare letters in names.
+CORE = ''.join(map(chr, range(0x20, 0x7f))) + '\u00a0«»„”“’‘—–…·×№₴€' + 'АБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯабвгґдеєжзиіїйклмнопрстуфхцчшщьюя' + 'ĄĆĘŁŃÓŚŹŻąćęłńóśźż'
+def slim(data):
+    o = subset.Options(flavor='woff2', layout_features=['kern', 'liga', 'locl', 'ccmp', 'mark', 'tnum', 'lnum'], hinting=False, desubroutinize=True, notdef_outline=True)
+    font = subset.load_font(io.BytesIO(data), o); s = subset.Subsetter(o); s.populate(unicodes=font.getBestCmap().keys()); s.subset(font)
+    b = io.BytesIO(); subset.save_font(font, b, o); return b.getvalue()
+ranges = ','.join(sorted({f'U+{ord(c):04X}' for c in CORE}))
+for fam in FAMILIES:
+    t = u.urlopen(u.Request(f'https://fonts.googleapis.com/css2?family={fam}&display=swap&text={urllib.parse.quote(CORE)}', headers=UA)).read().decode()
+    for block in re.findall(r'@font-face \{.*?\}', t, re.S):
+        name = fam.split(':')[0].replace('+', ''); style = 'i' if 'italic' in block.split('font-style')[1][:12] else ''
+        weight = re.search(r'font-weight: ([\d ]+)', block)[1].split()[0]
+        url = re.search(r'url\((.*?)\)', block)[1]; file = f'{name}-{weight}{style}-core.woff2'
+        (out / file).write_bytes(slim(u.urlopen(url).read()))
+        css += re.sub(r'\s+', ' ', block.replace(url, f'/fonts/{file}')).replace(' }', f' unicode-range: {ranges}; }}') + '\n'
+# The italic "and" between two names is on the first screen of every album. A face of its own spares a 30 KB download for one word.
+for fam in ('Spectral:ital,wght@1,300', 'EB+Garamond:ital,wght@1,400', 'Noto+Serif+Display:ital,wght@1,300', 'Lora:ital,wght@1,400'):
+    t = u.urlopen(u.Request(f'https://fonts.googleapis.com/css2?family={fam}&display=swap&text={urllib.parse.quote("іiand")}', headers=UA)).read().decode()
+    name = fam.split(':')[0].replace('+', ' '); url = re.search(r'url\((.*?)\)', t)[1]; file = f'{name.replace(" ", "")}-and.woff2'
+    (out / file).write_bytes(slim(u.urlopen(url).read()))
+    css += f"@font-face {{ font-family: '{name} And'; font-style: italic; font-weight: 200 400; font-display: swap; src: url(/fonts/{file}) format('woff2'); }}\n"
 (root / 'src/app/fonts.css').write_text(css)

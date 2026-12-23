@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Builds and starts the current commit on this server. Rolls back by itself when the smoke check fails.
+# NOT AGREED WITH THE OWNER: never run against a real server before the owner says so.
+set -euo pipefail
+source "$(dirname "$0")/_prod.sh"
+[ "$(val DEPLOY_CONFIRMED)" = yes ] || { echo "The first deploy needs the owner's decision. After it, set DEPLOY_CONFIRMED=yes in $ENV_FILE."; exit 1; }
+export TAG=${TAG:-$(git rev-parse --short=12 HEAD)}
+prev=$(cat infra/.current 2>/dev/null || true)
+echo "deploy $TAG (now running: ${prev:-nothing})"
+dc build
+dc up -d postgres redis
+if [ -n "$prev" ]; then echo "copy of the database before the migration"; dc exec -T -u postgres backup pgbackrest --stanza=main --type=incr backup; fi
+dc run --rm migrate
+dc up -d --remove-orphans --wait --wait-timeout 180
+if scripts/smoke.sh "$(val APP_URL)"; then
+  echo "$TAG" > infra/.current; [ -n "$prev" ] && [ "$prev" != "$TAG" ] && echo "$prev" > infra/.previous
+  echo "deployed $TAG"
+else
+  echo "smoke check failed"; [ -n "$prev" ] && scripts/rollback.sh "$prev"; exit 1
+fi

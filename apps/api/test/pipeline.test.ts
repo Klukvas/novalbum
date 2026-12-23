@@ -14,7 +14,7 @@ const dir = mkdtempSync(join(tmpdir(), 'pipe-'))
 beforeAll(async () => { w = await start({ workers: true }) })
 afterAll(() => w.stop())
 const settled = (id: string) => until(async () => { const p = await w.db.photo.findUnique({ where: { id } }); return p && (p.status === 'FAILED' || (p.status === 'READY' && (p.hasLarge || p.kind === 'VIDEO'))) ? p : null })
-const media = (k: string) => fetch(`http://127.0.0.1:9000/test-media/${k}`)
+const media = (k: string) => fetch(`${process.env.MEDIA_URL}/${k}`)
 const original = async (albumId: string, id: string) => { const chunks: Buffer[] = []; for await (const c of await w.app.get(Storage).stream('originals', `a/${albumId}/o/${id}`)) chunks.push(c as Buffer); return Buffer.concat(chunks) }
 
 describe('processing', () => {
@@ -29,7 +29,7 @@ describe('processing', () => {
     expect(p.takenAt?.toISOString()).toBe('2026-08-15T17:30:00.000Z')
     expect(Math.abs(p.width! / p.height! - src.height! / src.width!)).toBeLessThan(0.01)
     const { items } = (await g.get(`/g/${a.token}/items?section=guests`)).body
-    for (const size of ['t.webp', 't.jpg', 'g.webp', 'g.jpg', 'l.webp', 'l.jpg']) {
+    for (const size of ['t.webp', 't.jpg', 'm.webp', 'g.webp', 'g.jpg', 'l.webp', 'l.jpg']) {
       const r = await media(`${items[0].k}/${size}`)
       expect(r.status, size).toBe(200)
       expect(r.headers.get('cache-control')).toContain('immutable')

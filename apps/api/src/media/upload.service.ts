@@ -49,6 +49,7 @@ export class UploadService {
         photo = await this.db.$transaction(async (tx) => {
           await this.quota.reserve(tx, album, plan, BigInt(f.size), guest?.id ?? null)
           return tx.photo.create({ data: {
+    // eslint-disable-next-line no-control-regex
             id: f.id, albumId: album.id, source: guest ? 'GUEST' : 'PHOTOGRAPHER', guestId: guest?.id, kind, filename: f.name.replace(/[/\\\x00-\x1f]/g, '_'), mime: f.mime || 'application/octet-stream', bytes: BigInt(f.size), sha256: f.sha256,
             secret: randomToken(12), sortAt: taken ?? new Date(), visibility: guest?.role === 'GUEST' && album.premoderate ? 'PENDING' : 'VISIBLE',
           } })

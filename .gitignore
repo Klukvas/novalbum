@@ -15,3 +15,6 @@ __pycache__
 *.pyc
 qa/out
 next-env.d.ts
+*-backup.zip
+infra/.current
+infra/.previous

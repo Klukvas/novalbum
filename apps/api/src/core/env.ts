@@ -23,6 +23,11 @@ const schema = z.object({
   S3_ACCESS_KEY: z.string().default('localaccess'),
   S3_SECRET_KEY: z.string().default('localsecret123'),
   S3_PATH_STYLE: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
+  /** Separate storage for public previews and videos (Cloudflare R2 in production). Empty: same storage as originals. */
+  MEDIA_S3_ENDPOINT: optional,
+  MEDIA_S3_REGION: z.string().default('auto'),
+  MEDIA_S3_ACCESS_KEY: z.string().default(''),
+  MEDIA_S3_SECRET_KEY: z.string().default(''),
   S3_BUCKET_ORIGINALS: z.string().default('originals'),
   S3_BUCKET_MEDIA: z.string().default('media'),
   S3_BUCKET_ARCHIVE: z.string().default('archive'),
@@ -59,11 +64,13 @@ const schema = z.object({
   need(!v.APP_SECRET.startsWith('dev-only'), 'APP_SECRET')
   need(v.FACES_TOKEN !== 'dev-faces-token', 'FACES_TOKEN')
   need(v.S3_SECRET_KEY !== 'localsecret123', 'S3_SECRET_KEY')
+  if (v.MEDIA_S3_ENDPOINT) { need(v.MEDIA_S3_ACCESS_KEY, 'MEDIA_S3_ACCESS_KEY'); need(v.MEDIA_S3_SECRET_KEY, 'MEDIA_S3_SECRET_KEY') }
   if (v.MAIL_DRIVER === 'resend') need(v.RESEND_API_KEY, 'RESEND_API_KEY')
   if (v.BILLING_DRIVER === 'creem') { need(v.CREEM_API_KEY, 'CREEM_API_KEY'); need(v.CREEM_WEBHOOK_SECRET !== 'whsec_local', 'CREEM_WEBHOOK_SECRET') }
 })
 
-const parsed = schema.safeParse(process.env)
+// An empty line in the env file means "use the default", not an empty value.
+const parsed = schema.safeParse(Object.fromEntries(Object.entries(process.env).filter(([, v]) => v !== '')))
 if (!parsed.success) {
   console.error('Invalid environment:\n' + parsed.error.issues.map((i) => `  ${i.path.join('.')}: ${i.message}`).join('\n'))
   process.exit(1)

@@ -23,7 +23,7 @@ import { albumTitle, AlbumService, mediaPath } from '../studio/album.service'
 
 const run = promisify(execFile)
 /** Widths by long edge. Keep in sync with `imageUrl` in the web app. */
-export const SIZES = { t: 480, g: 1080, l: 2400 } as const
+export const SIZES = { t: 480, m: 720, g: 1080, l: 2400 } as const
 sharp.concurrency(1) // parallelism comes from the job pool
 sharp.cache(false)
 
@@ -32,7 +32,7 @@ export function sniff(b: Buffer): 'jpeg' | 'png' | 'webp' | 'heif' | 'video' | n
   if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'jpeg'
   if (b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'png'
   if (b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP') return 'webp'
-  if (b.toString('latin1', 4, 8) === 'ftyp') { const brand = b.toString('latin1', 8, 12); if (/^(heic|heix|hevc|hevx|heim|heis|mif1|msf1)$/.test(brand)) return 'heif'; if (/^(isom|iso[2-9]|mp4[12]|qt  |M4V |avc1|MSNV|3gp|dash)/.test(brand) || brand.startsWith('mp4')) return 'video' }
+  if (b.toString('latin1', 4, 8) === 'ftyp') { const brand = b.toString('latin1', 8, 12); if (/^(heic|heix|hevc|hevx|heim|heis|mif1|msf1)$/.test(brand)) return 'heif'; if (/^(isom|iso[2-9]|mp4[12]|qt {2}|M4V |avc1|MSNV|3gp|dash)/.test(brand) || brand.startsWith('mp4')) return 'video' }
   if (['moov', 'mdat', 'wide', 'free'].includes(b.toString('latin1', 4, 8))) return 'video'
   return null
 }
@@ -82,7 +82,7 @@ export class ImageProcessor {
   }
   private open(input: { file: string; rotated: boolean }) { const s = sharp(input.file, { failOn: 'error', limitInputPixels: 300_000_000 }); return input.rotated ? s : s.rotate() }
 
-  private async render(album: Album, photo: Photo, input: { file: string; rotated: boolean }, sizes: ('t' | 'g' | 'l')[], secret: string) {
+  private async render(album: Album, photo: Photo, input: { file: string; rotated: boolean }, sizes: (keyof typeof SIZES)[], secret: string) {
     const top = Math.max(...sizes.map((s) => SIZES[s])), prefix = mediaPath(album, { secret })
     // One decode at the largest size (JPEG shrink-on-load), the rest is derived from memory.
     const { data, info } = await this.open(input).resize(top, top, { fit: 'inside', withoutEnlargement: true }).toColourspace('srgb').flatten({ background: '#fff' }).raw().toBuffer({ resolveWithObject: true })
@@ -91,14 +91,15 @@ export class ImageProcessor {
     for (const s of sizes) {
       let base = sharp(data, { raw }).resize(SIZES[s], SIZES[s], { fit: 'inside', withoutEnlargement: true })
       if (mark && s !== 't') { const r = await base.toBuffer({ resolveWithObject: true }); base = sharp(r.data, { raw: { width: r.info.width, height: r.info.height, channels: r.info.channels } }).composite([{ input: watermark(mark, r.info.width, r.info.height) }]) }
-      const [webp, jpg] = await Promise.all([base.clone().webp({ quality: s === 't' ? 72 : 78, effort: s === 'l' ? 2 : 3 }).toBuffer(), base.clone().jpeg({ quality: s === 'l' ? 86 : 78, progressive: s === 'l' }).toBuffer()])
-      await Promise.all([this.storage.put('media', `${prefix}/${s}.webp`, webp, 'image/webp'), this.storage.put('media', `${prefix}/${s}.jpg`, jpg, 'image/jpeg')])
+      // JPEG is the fallback for old browsers and link previews; the in-between size does not need one.
+      const [webp, jpg] = await Promise.all([base.clone().webp({ quality: s === 't' ? 72 : 78, effort: s === 'l' ? 2 : 3 }).toBuffer(), s === 'm' ? null : base.clone().jpeg({ quality: s === 'l' ? 86 : 78, progressive: s === 'l' }).toBuffer()])
+      await Promise.all([this.storage.put('media', `${prefix}/${s}.webp`, webp, 'image/webp'), jpg && this.storage.put('media', `${prefix}/${s}.jpg`, jpg, 'image/jpeg')])
     }
     return { data, raw }
   }
   /** Everything the gallery grid needs, in one pass. */
   async preview(album: Album, photo: Photo, input: { file: string; rotated: boolean }) {
-    const { data, raw } = await this.render(album, photo, input, ['g', 't'], photo.secret)
+    const { data, raw } = await this.render(album, photo, input, ['g', 'm', 't'], photo.secret)
     const small = await sharp(data, { raw }).resize(96, 96, { fit: 'inside' }).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
     return { width: raw.width, height: raw.height, thumbhash: Buffer.from(rgbaToThumbHash(small.info.width, small.info.height, small.data)).toString('base64') }
   }
@@ -145,7 +146,7 @@ export class ImageProcessor {
   /** Previews are cached forever, so changed pixels get a new path. */
   private async rerender(photo: Photo, album: Album, input: { file: string; rotated: boolean }) {
     const secret = randomToken(12)
-    await this.render(album, photo, input, ['l', 'g', 't'], secret)
+    await this.render(album, photo, input, ['l', 'g', 'm', 't'], secret)
     await this.db.$transaction([this.db.photo.update({ where: { id: photo.id }, data: { secret, hasLarge: true } }), this.db.album.update({ where: { id: album.id }, data: { version: { increment: 1 } } })])
     await purgeCdn(await this.storage.removePrefix('media', mediaPath(album, photo) + '/'))
   }

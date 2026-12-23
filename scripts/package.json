@@ -1,1 +1,1 @@
-{ "name": "@app/scripts", "private": true, "type": "module", "dependencies": { "sharp": "^0.34.0" } }
+{"name":"@app/scripts","private":true,"type":"module","dependencies":{"pg":"^8.23.1","sharp":"^0.34.0"}}

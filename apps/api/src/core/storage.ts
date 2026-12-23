@@ -16,32 +16,38 @@ export type Bucket = 'originals' | 'media' | 'archive'
 const names: Record<Bucket, string> = { originals: env.S3_BUCKET_ORIGINALS, media: env.S3_BUCKET_MEDIA, archive: env.S3_BUCKET_ARCHIVE }
 const IMMUTABLE = 'public, max-age=31536000, immutable'
 
-/** S3-compatible storage. RustFS locally, Hetzner Object Storage in production: only env differs. */
+/**
+ * S3-compatible storage. RustFS locally; in production originals live in Hetzner Object Storage and previews in Cloudflare R2.
+ * Cloudflare's terms allow a picture gallery and video on its CDN only from its own storage, hence the separate media client.
+ */
 @Injectable()
 export class Storage {
   private readonly s3 = this.make(env.S3_ENDPOINT)
   private readonly pub = this.make(env.S3_PUBLIC_ENDPOINT)
-  private make(endpoint: string) {
+  private readonly media = env.MEDIA_S3_ENDPOINT ? this.make(env.MEDIA_S3_ENDPOINT, env.MEDIA_S3_REGION, env.MEDIA_S3_ACCESS_KEY, env.MEDIA_S3_SECRET_KEY) : this.s3
+  private of(bucket: Bucket) { return bucket === 'media' ? this.media : this.s3 }
+  private make(endpoint: string, region = env.S3_REGION, accessKeyId = env.S3_ACCESS_KEY, secretAccessKey = env.S3_SECRET_KEY) {
     return new S3Client({
-      endpoint, region: env.S3_REGION, forcePathStyle: env.S3_PATH_STYLE, credentials: { accessKeyId: env.S3_ACCESS_KEY, secretAccessKey: env.S3_SECRET_KEY },
+      endpoint, region, forcePathStyle: env.S3_PATH_STYLE, credentials: { accessKeyId, secretAccessKey },
       requestChecksumCalculation: 'WHEN_REQUIRED', responseChecksumValidation: 'WHEN_REQUIRED', maxAttempts: 4,
     })
   }
 
   async put(bucket: Bucket, Key: string, Body: Buffer | Readable, ContentType: string) {
     const CacheControl = bucket === 'media' ? IMMUTABLE : undefined
-    if (Buffer.isBuffer(Body)) await this.s3.send(new PutObjectCommand({ Bucket: names[bucket], Key, Body, ContentType, CacheControl }))
-    else await new Upload({ client: this.s3, params: { Bucket: names[bucket], Key, Body, ContentType, CacheControl }, partSize: 16 << 20, queueSize: 3 }).done()
+    if (Buffer.isBuffer(Body)) await this.of(bucket).send(new PutObjectCommand({ Bucket: names[bucket], Key, Body, ContentType, CacheControl }))
+    else await new Upload({ client: this.of(bucket), params: { Bucket: names[bucket], Key, Body, ContentType, CacheControl }, partSize: 16 << 20, queueSize: 3 }).done()
   }
-  async stream(bucket: Bucket, Key: string) { return (await this.s3.send(new GetObjectCommand({ Bucket: names[bucket], Key }))).Body as Readable }
+  async stream(bucket: Bucket, Key: string) { return (await this.of(bucket).send(new GetObjectCommand({ Bucket: names[bucket], Key }))).Body as Readable }
   async download(bucket: Bucket, key: string, file: string) { await pipeline(await this.stream(bucket, key), createWriteStream(file)) }
   async size(bucket: Bucket, Key: string): Promise<number | null> {
-    try { return (await this.s3.send(new HeadObjectCommand({ Bucket: names[bucket], Key }))).ContentLength ?? 0 } catch (e) { if (isMissing(e)) return null; throw e }
+    try { return (await this.of(bucket).send(new HeadObjectCommand({ Bucket: names[bucket], Key }))).ContentLength ?? 0 } catch (e) { if (isMissing(e)) return null; throw e }
   }
-  async copy(from: Bucket, key: string, to: Bucket) { await this.s3.send(new CopyObjectCommand({ Bucket: names[to], Key: key, CopySource: `${names[from]}/${encodeURI(key)}` })) }
+  /** Server-side copy between the private buckets. */
+  async copy(from: Exclude<Bucket, 'media'>, key: string, to: Exclude<Bucket, 'media'>) { await this.s3.send(new CopyObjectCommand({ Bucket: names[to], Key: key, CopySource: `${names[from]}/${encodeURI(key)}` })) }
   async remove(bucket: Bucket, keys: string[]) {
     for (let i = 0; i < keys.length; i += 1000) {
-      const r = await this.s3.send(new DeleteObjectsCommand({ Bucket: names[bucket], Delete: { Quiet: true, Objects: keys.slice(i, i + 1000).map((Key) => ({ Key })) } }))
+      const r = await this.of(bucket).send(new DeleteObjectsCommand({ Bucket: names[bucket], Delete: { Quiet: true, Objects: keys.slice(i, i + 1000).map((Key) => ({ Key })) } }))
       if (r.Errors?.length) throw new Error(`delete failed: ${r.Errors[0]!.Key} ${r.Errors[0]!.Message}`)
     }
   }
@@ -49,7 +55,7 @@ export class Storage {
     const keys: string[] = []
     let ContinuationToken: string | undefined
     do {
-      const r = await this.s3.send(new ListObjectsV2Command({ Bucket: names[bucket], Prefix, ContinuationToken }))
+      const r = await this.of(bucket).send(new ListObjectsV2Command({ Bucket: names[bucket], Prefix, ContinuationToken }))
       for (const o of r.Contents ?? []) keys.push(o.Key!)
       ContinuationToken = r.IsTruncated ? r.NextContinuationToken : undefined
     } while (ContinuationToken)
@@ -70,7 +76,7 @@ export class Storage {
   }
   presignGet(key: string, filename: string, bucket: Bucket = 'originals', expiresIn = 300) {
     const ascii = filename.replace(/[^\x20-\x7e]|["\\]/g, '_')
-    return getSignedUrl(this.pub, new GetObjectCommand({ Bucket: names[bucket], Key: key, ResponseContentDisposition: `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(filename)}` }), { expiresIn })
+    return getSignedUrl(bucket === 'media' && env.MEDIA_S3_ENDPOINT ? this.media : this.pub, new GetObjectCommand({ Bucket: names[bucket], Key: key, ResponseContentDisposition: `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(filename)}` }), { expiresIn })
   }
   async createMultipart(key: string, type: string) { return (await this.s3.send(new CreateMultipartUploadCommand({ Bucket: names.originals, Key: key, ContentType: type }))).UploadId! }
   /** Uploaded parts according to the storage itself, or null when the upload no longer exists. */
@@ -95,12 +101,17 @@ export class Storage {
 
   /** Creates buckets, CORS, lifecycle and the public read policy. Safe to run on every start. */
   async ensureBuckets() {
-    for (const [id, Bucket] of Object.entries(names)) {
-      try { await this.s3.send(new HeadBucketCommand({ Bucket })) } catch { await this.s3.send(new CreateBucketCommand({ Bucket })) }
-      await this.s3.send(new PutBucketLifecycleConfigurationCommand({ Bucket, LifecycleConfiguration: { Rules: [{ ID: 'abort-stale-multipart', Status: 'Enabled', Filter: { Prefix: '' }, AbortIncompleteMultipartUpload: { DaysAfterInitiation: 3 } }] } }))
+    for (const id of ['originals', 'media', 'archive'] as const) {
+      const Bucket = names[id], s3 = this.of(id), external = id === 'media' && !!env.MEDIA_S3_ENDPOINT
+      // A storage key limited to objects cannot configure buckets. That is a sane production setup, so it only warns.
+      const setup = async (what: string, run: () => Promise<unknown>) => { try { await run() } catch (e) { if (env.NODE_ENV !== 'production') throw e; log.warn({ bucket: Bucket, what, err: String(e) }, 'bucket setup skipped, see README') } }
+      try { await s3.send(new HeadBucketCommand({ Bucket })) } catch { await setup('create', () => s3.send(new CreateBucketCommand({ Bucket }))) }
+      await setup('lifecycle', () => s3.send(new PutBucketLifecycleConfigurationCommand({ Bucket, LifecycleConfiguration: { Rules: [{ ID: 'abort-stale-multipart', Status: 'Enabled', Filter: { Prefix: '' }, AbortIncompleteMultipartUpload: { DaysAfterInitiation: 3 } }] } })))
       if (id === 'archive') continue
-      await this.s3.send(new PutBucketCorsCommand({ Bucket, CORSConfiguration: { CORSRules: [{ AllowedOrigins: [new URL(env.APP_URL).origin], AllowedMethods: id === 'media' ? ['GET', 'HEAD'] : ['PUT', 'GET', 'HEAD'], AllowedHeaders: ['*'], ExposeHeaders: ['ETag'], MaxAgeSeconds: 86400 }] } }))
-      if (id === 'media') await this.s3.send(new PutBucketPolicyCommand({ Bucket, Policy: JSON.stringify({ Version: '2012-10-17', Statement: [{ Effect: 'Allow', Principal: { AWS: ['*'] }, Action: ['s3:GetObject'], Resource: [`arn:aws:s3:::${Bucket}/*`] }] }) }))
+      // Any origin: studios use their own domains, and a presigned URL is what authorises an upload.
+      await setup('cors', () => s3.send(new PutBucketCorsCommand({ Bucket, CORSConfiguration: { CORSRules: [{ AllowedOrigins: ['*'], AllowedMethods: id === 'media' ? ['GET', 'HEAD'] : ['PUT', 'GET', 'HEAD'], AllowedHeaders: ['*'], ExposeHeaders: ['ETag'], MaxAgeSeconds: 86400 }] } })))
+      // R2 is opened by attaching a custom domain, not by a bucket policy.
+      if (id === 'media' && !external) await setup('policy', () => s3.send(new PutBucketPolicyCommand({ Bucket, Policy: JSON.stringify({ Version: '2012-10-17', Statement: [{ Effect: 'Allow', Principal: { AWS: ['*'] }, Action: ['s3:GetObject'], Resource: [`arn:aws:s3:::${Bucket}/*`] }] }) })))
     }
     log.info('storage ready')
   }

@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query, Res, UseGuards } from '@nestjs/common'
+import { Body, Controller, Get, HttpCode, Post, Put, Query, Res, UseGuards } from '@nestjs/common'
 import type { Album } from '@prisma/client'
 import type { Response } from 'express'
 import { moderateInput } from '@app/shared'

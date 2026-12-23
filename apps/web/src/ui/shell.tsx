@@ -1,6 +1,5 @@
 import { NextIntlClientProvider } from 'next-intl'
 import { headers } from 'next/headers'
-import { preload } from 'react-dom'
 import type { ReactNode } from 'react'
 import { NIGHT, PAPER, safeAccent } from '@app/shared/dist/color'
 import type { FontPair, Locale } from '@app/shared/dist/constants'
@@ -21,12 +20,12 @@ export function accentCss(hex: string | null) {
 /** The html document. Only the dictionaries a page needs travel to the browser. */
 export async function Shell({ locale, ns, theme = 'light', font = 'journal', accent = null, children }: { locale: Locale; ns: Ns[]; theme?: 'light' | 'dark'; font?: FontPair; accent?: string | null; children: ReactNode }) {
   const all = (await import(`../../messages/${locale}.json`)).default as typeof messages
-  const script = locale === 'uk' ? 'cyrillic' : 'latin', nonce = (await headers()).get('x-nonce') ?? undefined
-  for (const f of [DISPLAY[font], UI[font]]) preload(`/fonts/${f}-${script}.woff2`, { as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' })
+  const nonce = (await headers()).get('x-nonce') ?? undefined
   const css = accentCss(accent), config = runtimeConfig()
   return (
     <html lang={locale} data-theme={theme} data-font={font} suppressHydrationWarning>
       <head>
+        {[DISPLAY[font], UI[font]].map((f) => <link key={f} rel="preload" as="font" type="font/woff2" href={`/fonts/${f}-core.woff2`} crossOrigin="anonymous" />)}
         <link rel="preconnect" href={new URL(config.media).origin} />
         <meta name="theme-color" content={theme === 'dark' ? NIGHT : PAPER} />
         {css && <style nonce={nonce} dangerouslySetInnerHTML={{ __html: css }} />}

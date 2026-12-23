@@ -1,0 +1,37 @@
+# QR Album
+
+Album service for event photographers: one QR, guests open the album in the browser, add photos, find themselves by selfie. Working name; brand values live in `config/brand.ts` and env.
+
+## Map
+
+- `apps/api` NestJS + Prisma. `src/main.ts` is the API, `src/worker.ts` the job worker (same build).
+- `apps/web` Next.js. Guest side `src/guest`, workspace `src/studio`, shared UI `src/ui`.
+- `services/faces` Python, ONNX Runtime, YuNet + SFace. Stateless.
+- `packages/shared` types, zod schemas, colour and layout maths. `config` brand and plans.
+- `infra` compose, Docker, Caddy, backups. `scripts` data generator, demo, load tests, deploy. `e2e` browser paths.
+- `docs/PLAN.md` decisions with reasons, `docs/QA.md` measurements, `design/system/DESIGN.md` the source of truth for UI, `legal` drafts.
+
+## Rules
+
+- Code, commits and comments in English; talk to the owner in Russian. Commits end with `[skip ci]`; do not run full CI.
+- Texts only through `apps/web/messages/dictionary.tsv` (uk, pl, en), then `python3 apps/web/scripts/dict.py`. Never edit the generated JSON.
+- UI: neutral palette and one accent, no gradients, glass, coloured shadows or emoji in the interface. Check 360, 768 and 1440.
+- Quota is reserved with one conditional UPDATE. Subscription state changes only from a signed webhook or the daily reconcile.
+- Face data belongs to one album. Every query on faces filters by `albumId`. No ANN index. Never use InsightFace weights.
+- Test pictures derive from `design/synthetic-photos`. Never add photos of real people.
+- Previews and videos are public by unguessable key; originals only by presigned URL.
+
+## Commands
+
+`pnpm infra`, `pnpm db:migrate`, `pnpm db:seed`, `pnpm dev`, `pnpm lint`, `pnpm typecheck`, `scripts/test.sh`, `node e2e/guest.mjs`, `node e2e/photographer.mjs`.
+
+## Deploy — NOT AGREED WITH THE OWNER
+
+Nothing has been deployed. Accounts, keys, domain, DNS and the first deploy are decisions of the owner. Publishing `legal/` and `FACES_EU_ENABLED=true` too. `scripts/deploy.sh` refuses to run until `DEPLOY_CONFIRMED=yes` is set.
+
+Proposed: one server, `infra/docker-compose.prod.yml`, builds on the server.
+
+1. `cp .env.example infra/.env.prod` and fill it in.
+2. `scripts/deploy.sh` builds, copies the database, migrates, starts, runs `scripts/smoke.sh` and rolls back on failure.
+3. `scripts/rollback.sh [tag]` starts an earlier version. The database is not rolled back, so a migration must keep the previous version working: add first, remove one release later.
+4. `scripts/restore-check.sh` monthly.

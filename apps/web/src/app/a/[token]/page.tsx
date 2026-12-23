@@ -8,7 +8,7 @@ import { Album } from '@/guest/album'
 import { Pin } from '@/guest/gate'
 import { detectLocale } from '@/i18n'
 import { imageUrl, srcSet } from '@/lib/images'
-import { dayText, num, title } from '@/lib/format'
+import { dayText, title } from '@/lib/format'
 import { load, runtimeConfig } from '@/lib/server'
 import { Names } from '@/ui/names'
 

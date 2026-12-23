@@ -1,0 +1,45 @@
+{
+	email {$ACME_EMAIL}
+	# Certificates for studio domains are issued only when the API knows the domain.
+	on_demand_tls {
+		ask http://api:4000/api/internal/domain
+	}
+}
+
+(site) {
+	encode zstd gzip
+	request_body {
+		max_size 12MB
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+	# Answers only from inside the server.
+	@internal path /api/internal/* /api/metrics
+	respond @internal 404
+
+	# The visitor's address is taken from the connection itself, a header from outside cannot replace it.
+	handle /api/* {
+		reverse_proxy api:4000 {
+			header_up X-Forwarded-For {client_ip}
+		}
+	}
+	handle {
+		reverse_proxy web:3000 {
+			header_up X-Forwarded-For {client_ip}
+		}
+	}
+}
+
+{$APP_HOST} {
+	import site
+}
+
+# Studio domains (Studio plan): CNAME to {$APP_HOST}.
+https:// {
+	tls {
+		on_demand
+	}
+	import site
+}

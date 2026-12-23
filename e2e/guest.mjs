@@ -1,5 +1,5 @@
 /** Guest path on an emulated phone over 4G: open, upload, react, comment, reply, find yourself, download. */
-import { chromium, devices, DIR, ok, person, phoneFiles, studio, throttle, watch, WEB } from './kit.mjs'
+import { chromium, devices, DIR, ok, person, phoneFiles, studio, throttle, watch } from './kit.mjs'
 import { join } from 'node:path'
 
 const only = process.argv[2]
