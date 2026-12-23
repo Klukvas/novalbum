@@ -74,6 +74,6 @@ step "backup and restore"; dc exec -T backup backup.sh once | tail -2
 dc exec -T postgres psql -U app -d app -Atc "select 'live rows: '||count(*) from \"Photo\""
 dc exec -T postgres psql -U app -d app -Atc "select pg_switch_wal()" >/dev/null; sleep 3
 scripts/restore-check.sh
-step rollback; for i in api web faces; do docker tag "qr-album-$i:$TAG" "qr-album-$i:$TAG-previous"; done
+step rollback; for i in api web faces; do docker tag "${IMAGE_PREFIX}qr-album-$i:$TAG" "${IMAGE_PREFIX}qr-album-$i:$TAG-previous"; done
 cp infra/.current /tmp/qr-album-current 2>/dev/null || true; scripts/rollback.sh "$TAG-previous"; rm -f infra/.current; [ -f /tmp/qr-album-current ] && mv /tmp/qr-album-current infra/.current
 echo "rehearsal passed"

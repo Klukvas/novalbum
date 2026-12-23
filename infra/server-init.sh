@@ -18,4 +18,7 @@ printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgr
 # Room for a build on top of the running site.
 [ -f /swapfile ] || { fallocate -l 4G /swapfile; chmod 600 /swapfile; mkswap /swapfile; swapon /swapfile; echo '/swapfile none swap sw 0 0' >> /etc/fstab; }
 echo 'vm.swappiness=10' > /etc/sysctl.d/60-swap.conf; sysctl --system >/dev/null
+# GitHub Actions signs in as this user. Membership in docker equals root rights, so its key opens the whole server.
+id deploy >/dev/null 2>&1 || useradd -m -s /bin/bash deploy
+usermod -aG docker deploy; install -d -o deploy -g deploy -m 750 /opt/qr-album; install -d -o deploy -g deploy -m 700 /home/deploy/.ssh
 echo "server is ready"

@@ -1,0 +1,17 @@
+# Actions → Rollback → Run workflow. Empty tag: the version before the current one.
+name: Rollback
+on:
+  workflow_dispatch:
+    inputs: { tag: { description: "Version, 12 characters of the commit. Empty: the previous one", required: false } }
+concurrency: { group: production, cancel-in-progress: false }
+permissions: { contents: read }
+jobs:
+  rollback:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: { name: production, url: "${{ vars.APP_URL }}" }
+    steps:
+      - uses: actions/checkout@v7
+      - run: scripts/release.sh rollback
+        env: { SSH_KEY: "${{ secrets.DEPLOY_SSH_KEY }}", HOST_KEY: "${{ vars.DEPLOY_HOST_KEY }}", HOST: "${{ vars.DEPLOY_HOST }}", TAG: "${{ inputs.tag }}" }

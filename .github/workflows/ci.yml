@@ -1,0 +1,112 @@
+# Every change is checked. A change on main is also packed into images, tried as a whole, published and rolled out.
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+    # Articles and legal texts are part of the site, other documents are not.
+    paths: ["**", "!**.md", "!design/**", "content/**", "legal/**"]
+  workflow_dispatch:
+concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: "${{ github.event_name == 'pull_request' }}" }
+permissions: { contents: read }
+
+jobs:
+  check:
+    name: Lint and types
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: pnpm typecheck
+      - run: pnpm lint
+
+  test:
+    name: Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with: { services: "true" }
+      - run: pnpm build:libs
+      - run: scripts/test.sh
+        env: { TEST_JOBS: "2" }
+
+  e2e:
+    name: Browser paths
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with: { services: "true", browser: "true" }
+      - run: pnpm build
+      - run: scripts/e2e.sh
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with: { name: e2e, path: /tmp/qr-album-e2e, retention-days: 5 }
+
+  images:
+    name: Images and rehearsal
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions: { contents: read, packages: write }
+    outputs: { tag: "${{ steps.v.outputs.tag }}", pg: "${{ steps.v.outputs.pg }}", prefix: "${{ steps.v.outputs.prefix }}" }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with: { browser: "true" }
+      - id: v
+        run: |
+          # The database image changes only together with its folder, so an ordinary release never restarts Postgres.
+          { echo "tag=$(git rev-parse --short=12 HEAD)"; echo "pg=17-$(git rev-parse --short=12 HEAD:infra/backup)"; echo "prefix=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/"; } | tee -a "$GITHUB_OUTPUT"
+          # Name, address and mailboxes end up inside the pages, so they are set at build time.
+          grep '^NEXT_PUBLIC_BRAND_' .env.example >> "$GITHUB_ENV"
+      - name: Build and rehearse start, guest path, backup, restore, rollback
+        run: scripts/rehearsal.sh
+        env: { TAG: "${{ steps.v.outputs.tag }}", PG_TAG: "${{ steps.v.outputs.pg }}", IMAGE_PREFIX: "${{ steps.v.outputs.prefix }}" }
+      - name: Publish
+        env: { TAG: "${{ steps.v.outputs.tag }}", PG_TAG: "${{ steps.v.outputs.pg }}", PREFIX: "${{ steps.v.outputs.prefix }}", TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for i in web api faces migrate; do docker push -q "${PREFIX}qr-album-$i:$TAG"; done
+          docker push -q "${PREFIX}qr-album-postgres:$PG_TAG"
+
+  deploy:
+    name: Roll out
+    # Off until the server exists: set the repository variable DEPLOY_ENABLED to yes.
+    if: vars.DEPLOY_ENABLED == 'yes'
+    needs: [check, test, e2e, images]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: { name: production, url: "${{ vars.APP_URL }}" }
+    concurrency: { group: production, cancel-in-progress: false }
+    permissions: { contents: read, packages: read }
+    steps:
+      - uses: actions/checkout@v7
+      - name: Send the release to the server
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          HOST_KEY: ${{ vars.DEPLOY_HOST_KEY }}
+          HOST: ${{ vars.DEPLOY_HOST }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.images.outputs.tag }}
+          PG_TAG: ${{ needs.images.outputs.pg }}
+          IMAGE_PREFIX: ${{ needs.images.outputs.prefix }}
+        run: scripts/release.sh
+
+  old-images:
+    name: Remove old images
+    needs: [images, deploy]
+    if: ${{ !cancelled() && needs.images.result == 'success' && needs.deploy.result != 'failure' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: { packages: write }
+    strategy: { matrix: { image: [web, api, faces, migrate] } }
+    steps:
+      # Ten versions stay to go back to. The database image is not touched: a restore may need it.
+      - uses: actions/delete-package-versions@v5
+        with: { package-name: "qr-album-${{ matrix.image }}", package-type: container, min-versions-to-keep: 10 }
+        continue-on-error: true

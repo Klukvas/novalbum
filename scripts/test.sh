@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# All unit and integration tests, parts side by side. Needs `pnpm infra` and the face service.
+# All unit and integration tests, parts side by side. TEST_JOBS limits how many at once. Needs `pnpm infra` and the face service.
 cd "$(dirname "$0")/.." || exit 1
 out=$(mktemp -d); pids=(); names=()
-part() { local n=$1; shift; ("$@") > "$out/$n" 2>&1 & pids+=($!); names+=("$n"); }
+part() { local n=$1; shift; while [ "$(jobs -rp | wc -l)" -ge "${TEST_JOBS:-99}" ]; do sleep 0.3; done; ("$@") > "$out/$n" 2>&1 & pids+=($!); names+=("$n"); }
 part shared pnpm --filter @app/shared test
 part api-unit env TEST_SLOT=1 pnpm --filter @app/api exec vitest run src
 part api-billing env TEST_SLOT=2 pnpm --filter @app/api exec vitest run test/billing

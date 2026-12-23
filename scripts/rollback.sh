@@ -4,6 +4,6 @@
 set -euo pipefail
 source "$(dirname "$0")/_prod.sh"
 export TAG=${1:-$(cat infra/.previous)}
-for i in api web faces; do docker image inspect "qr-album-$i:$TAG" >/dev/null || { echo "no image qr-album-$i:$TAG on this server"; exit 1; }; done
+for i in api web faces; do docker image inspect "${IMAGE_PREFIX}qr-album-$i:$TAG" >/dev/null || { echo "no image qr-album-$i:$TAG on this server"; exit 1; }; done
 dc up -d --no-build --wait --wait-timeout 180 web api worker faces
 scripts/smoke.sh "$(val APP_URL)" && echo "$TAG" > infra/.current && echo "running $TAG"

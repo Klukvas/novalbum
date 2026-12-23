@@ -9,5 +9,5 @@ echo "server: $cores cores, $mem GB of memory, $disk GB free"
 [ "$cores" -ge 4 ] && [ "$mem" -ge 15 ] || echo "warn server is smaller than planned (8 cores, 16 GB)"
 [ "$disk" -ge 100 ] || echo "warn less than 100 GB free: archives and imports need room"
 [ "$(stat -c %a "$ENV_FILE")" = 600 ] || echo "warn $ENV_FILE is readable by others: chmod 600 $ENV_FILE"
-docker image inspect "qr-album-api:$TAG" >/dev/null 2>&1 || dc build api
+docker image inspect "${IMAGE_PREFIX}qr-album-api:$TAG" >/dev/null 2>&1 || dc build api
 dc run --rm --no-deps -T ${PREFLIGHT_ARGS:-} --entrypoint node api dist/preflight.js

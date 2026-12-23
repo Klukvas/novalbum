@@ -6,7 +6,7 @@ x-app: &app
   restart: unless-stopped
   logging: { driver: json-file, options: { max-size: 20m, max-file: "5" } }
 x-pg: &pg
-  image: qr-album-postgres:17
+  image: ${IMAGE_PREFIX:-}qr-album-postgres:${PG_TAG:-17}
   build: { context: backup, network: host }
   environment: &pgenv
     PGDATA: /var/lib/postgresql/data/pgdata
@@ -40,14 +40,14 @@ services:
     depends_on: { web: { condition: service_healthy }, api: { condition: service_healthy } }
   web:
     <<: *app
-    image: qr-album-web:${TAG:-latest}
+    image: ${IMAGE_PREFIX:-}qr-album-web:${TAG:-latest}
     build: { context: .., dockerfile: infra/node.Dockerfile, target: web, network: host, args: &args { NEXT_PUBLIC_BRAND_NAME: , NEXT_PUBLIC_BRAND_DOMAIN: , NEXT_PUBLIC_BRAND_SUPPORT_EMAIL: , NEXT_PUBLIC_BRAND_ABUSE_EMAIL: , NEXT_PUBLIC_BRAND_LEGAL_ENTITY: } }
     environment: { API_URL: "http://api:4000", PORT: "3000", HOSTNAME: 0.0.0.0 }
     healthcheck: { test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/en/login"], interval: 10s, timeout: 5s, retries: 12, start_period: 10s }
     mem_limit: 1g
   api:
     <<: *app
-    image: qr-album-api:${TAG:-latest}
+    image: ${IMAGE_PREFIX:-}qr-album-api:${TAG:-latest}
     build: { context: .., dockerfile: infra/node.Dockerfile, target: api, network: host, args: *args }
     environment: { PORT: "4000", FACES_URL: "http://faces:8100" }
     healthcheck: { test: ["CMD", "curl", "-fsS", "http://127.0.0.1:4000/api/health"], interval: 10s, timeout: 5s, retries: 12, start_period: 10s }
@@ -55,7 +55,7 @@ services:
     mem_limit: 1g
   worker:
     <<: *app
-    image: qr-album-api:${TAG:-latest}
+    image: ${IMAGE_PREFIX:-}qr-album-api:${TAG:-latest}
     command: ["node", "dist/worker.js"]
     environment: { WORKER_PORT: "4001", FACES_URL: "http://faces:8100" }
     healthcheck: { test: ["CMD", "curl", "-fsS", "http://127.0.0.1:4001/health"], interval: 15s, timeout: 5s, retries: 8, start_period: 10s }
@@ -66,14 +66,14 @@ services:
     mem_limit: 6g
   faces:
     <<: *app
-    image: qr-album-faces:${TAG:-latest}
+    image: ${IMAGE_PREFIX:-}qr-album-faces:${TAG:-latest}
     build: { context: ../services/faces, network: host }
     command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8100", "--no-access-log", "--workers", "2"]
     healthcheck: { test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8100/health')"], interval: 15s, timeout: 5s, retries: 8, start_period: 15s }
     mem_limit: 2g
   migrate:
     <<: *app
-    image: qr-album-migrate:${TAG:-latest}
+    image: ${IMAGE_PREFIX:-}qr-album-migrate:${TAG:-latest}
     build: { context: .., dockerfile: infra/node.Dockerfile, target: migrate, network: host, args: *args }
     restart: "no"
     profiles: [tools]
