@@ -36,6 +36,8 @@ export class CronTasks {
   async staleUploads() { const rows = await this.db.photo.findMany({ where: { status: 'UPLOADING', createdAt: { lt: new Date(Date.now() - limits.staleUploadDays * DAY) } }, take: 5000 }); for (const p of rows) await this.uploads.discard(p); return rows.length }
   /** Jobs lost with Redis are queued again from the database, which stays the source of truth. */
   async stuck() {
+    // A failed job keeps its id and blocks a new one, so it is started again itself: every six hours for a week.
+    for (const q of [this.queues.all.images, this.queues.all.video, this.queues.all.cleanup]) for (const j of await q.getJobs(['failed'], 0, 1000)) if ((j.finishedOn ?? 0) < Date.now() - 6 * 3_600_000 && j.timestamp > Date.now() - 7 * DAY) await j.retry().catch(() => {})
     const old = new Date(Date.now() - 20 * 60_000)
     const rows = await this.db.photo.findMany({ where: { status: 'PROCESSING', createdAt: { lt: old } }, select: { id: true, kind: true }, take: 3000 })
     for (const p of rows) await (p.kind === 'VIDEO' ? this.queues.video(p.id) : this.queues.image('thumb', p.id))
@@ -83,11 +85,12 @@ export class CronTasks {
       await this.db.album.update({ where: { id: a.id }, data: { archiveNoticeAt: new Date() } })
     }
     const ready = await this.db.photo.findMany({ where: { archivedAt: null, status: 'READY', hasLarge: true, createdAt: { lt: age }, album: { deletedAt: null, archiveNoticeAt: { lt: new Date(Date.now() - 30 * DAY) } } }, take: 20_000 })
+    let failed = 0
     for (const p of ready) {
-      await this.archive.store(originalKey(p.albumId, p.id))
+      try { await this.archive.store(originalKey(p.albumId, p.id)) } catch (e) { failed++; log.error({ photo: p.id, err: String(e) }, 'archive'); continue }
       await this.db.$transaction(async (tx) => { await this.quota.release(tx, p); await tx.photo.update({ where: { id: p.id }, data: { archivedAt: new Date() } }) })
     }
-    return { notified: due.length, archived: ready.length }
+    return { notified: due.length, archived: ready.length - failed, failed }
   }
   /** Summary of yesterday, only for albums whose event is within two days. */
   async digest() {

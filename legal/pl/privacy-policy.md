@@ -12,7 +12,7 @@ Wersja 0.1. Obowiązuje od: {data}.
 | Zdjęcia i filmy w albumie | galeria | umowa z fotografem; podstawę wobec osób na zdjęciach określa fotograf | do usunięcia albumu |
 | Gość: losowy identyfikator w cookie, imię (opcjonalnie) | podpis komentarzy i zdjęć, usuwanie własnych | uzasadniony interes | do usunięcia albumu |
 | E-mail gościa | wiadomość „zdjęcia gotowe” | zgoda | do wypisania się lub usunięcia albumu |
-| Adres IP | ochrona przed nadużyciami | uzasadniony interes | w licznikach do 1 godziny, nie zapisujemy w logach |
+| Adres IP | ochrona przed nadużyciami | uzasadniony interes | w licznikach do 1 godziny; do liczenia odwiedzin tylko skrót, 90 dni, nie zapisujemy w logach |
 | Twarze: wycinki i wzorce | wyszukiwanie po twarzy | wyraźna zgoda | do wyłączenia wyszukiwania lub usunięcia albumu |
 | Selfie | jedno wyszukanie | wyraźna zgoda | usuwane natychmiast |
 | Zapytanie o sesję | przekazanie fotografowi | zgoda | do usunięcia przez fotografa |

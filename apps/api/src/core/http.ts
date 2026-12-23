@@ -41,6 +41,9 @@ export class StudioGuard implements CanActivate {
   }
 }
 
+/** The album stays open through its last day. */
+export const expired = (a: { expiresAt: Date | null }) => !!a.expiresAt && a.expiresAt.getTime() + 86_400_000 < Date.now()
+
 /** Resolves the album by its public token, checks PIN and expiry, attaches the guest if one is known. */
 @Injectable()
 export class AlbumGuard implements CanActivate {
@@ -48,7 +51,7 @@ export class AlbumGuard implements CanActivate {
   async canActivate(ctx: ExecutionContext) {
     const req = ctx.switchToHttp().getRequest<AppRequest>()
     const album = await this.db.album.findUnique({ where: { token: String(req.params.token) } })
-    if (!album || album.deletedAt || (album.expiresAt && album.expiresAt.getTime() + 86_400_000 < Date.now())) throw notFound()
+    if (!album || album.deletedAt || expired(album)) throw notFound()
     req.album = album
     const token = verifySigned(req.cookies?.[guestCookie(album)])
     const guest = token ? await this.db.guest.findUnique({ where: { tokenHash: hash(token) } }) : null

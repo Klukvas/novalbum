@@ -4,11 +4,11 @@ import * as argon2 from 'argon2'
 import type { Response } from 'express'
 import { limits } from '@app/config'
 import { commentInput, guestName, guestStart, leadInput, moderateInput, pinTry, reactionInput, reportInput, selectInput, subscribeInput, type AlbumPublic, type CommentView, type GalleryItem, type Locale, type PhotoDetail } from '@app/shared'
-import { hash, issueSigned, randomToken, safeEqual } from '../core/crypto'
+import { hash, issueSigned, randomToken, safeEqual, verifySigned } from '../core/crypto'
 import { Db, isUnique } from '../core/db'
 import { env } from '../core/env'
 import { AppError, badRequest, forbidden, notFound, parse, uuid } from '../core/errors'
-import { AlbumGuard, AlbumParam, AppRequest, cookie, CoupleGuard, guestCookie, GuestGuard, GuestParam, pinCookie, pinProof } from '../core/http'
+import { AlbumGuard, AlbumParam, AppRequest, cookie, CoupleGuard, expired, guestCookie, GuestGuard, GuestParam, pinCookie, pinProof } from '../core/http'
 import { Quota } from '../core/quota'
 import { RedisService } from '../core/redis'
 import { originalKey, Storage } from '../core/storage'
@@ -39,8 +39,8 @@ export class GuestController {
   @Get()
   async album(@Param('token') token: string, @Req() req: AppRequest): Promise<AlbumPublic> {
     const album = await this.db.album.findUnique({ where: { token }, include: { photographer: { include: { brand: true } } } })
-    if (!album || album.deletedAt || (album.expiresAt && album.expiresAt.getTime() + 86_400_000 < Date.now())) throw notFound()
-    const signed = req.cookies?.[guestCookie(album)] as string | undefined
+    if (!album || album.deletedAt || expired(album)) throw notFound()
+    const signed = verifySigned(req.cookies?.[guestCookie(album)])
     const found = signed ? await this.db.guest.findUnique({ where: { tokenHash: hash(signed) } }) : null
     const guest = found?.albumId === album.id ? found : null
     const pinRequired = !!album.pinHash && guest?.role !== 'COUPLE' && req.cookies?.[pinCookie(album)] !== pinProof(album)
@@ -65,15 +65,15 @@ export class GuestController {
   }
   @Get('version')
   async version(@Param('token') token: string) {
-    const a = await this.db.album.findUnique({ where: { token }, select: { version: true, deletedAt: true } })
-    if (!a || a.deletedAt) throw notFound()
+    const a = await this.db.album.findUnique({ where: { token }, select: { version: true, deletedAt: true, expiresAt: true } })
+    if (!a || a.deletedAt || expired(a)) throw notFound()
     return { version: String(a.version) }
   }
 
   @Post('pin') @HttpCode(200)
   async pin(@Param('token') token: string, @Body() body: unknown, @Req() req: AppRequest, @Res({ passthrough: true }) res: Response) {
     const album = await this.db.album.findUnique({ where: { token } })
-    if (!album || album.deletedAt) throw notFound()
+    if (!album || album.deletedAt || expired(album)) throw notFound()
     if (!album.pinHash) return
     const { pin } = parse(pinTry, body)
     const key = `pin:${album.id}:${req.ip}`
@@ -191,7 +191,7 @@ export class GuestController {
   }
   @Delete('photos/:id') @UseGuards(GuestGuard)
   async removeOwn(@AlbumParam() a: Album, @GuestParam() g: Guest, @Param('id') id: string) {
-    const p = await this.db.photo.findFirst({ where: { id: uuid(id), albumId: a.id, guestId: g.id } })
+    const p = await this.db.photo.findFirst({ where: { id: uuid(id), albumId: a.id, guestId: g.id, visibility: { not: 'QUARANTINED' } } })
     if (!p) throw notFound()
     await this.albums.deletePhotos(a, [p])
   }

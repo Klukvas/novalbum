@@ -32,8 +32,14 @@ export class AlbumService {
       await tx.album.updateMany({ where: { id: album.id, coverId: { in: photos.map((p) => p.id) } }, data: { coverId: null } })
       await tx.album.update({ where: { id: album.id }, data: { version: { increment: 1 } } })
     }, { timeout: 60_000 })
+    await this.dropArchives(album.id, photos.map((p) => p.id))
     const items = photos.map((p) => ({ key: originalKey(album.id, p.id), media: mediaPath(album, p) + '/', uploadId: p.uploadId, crops: `a/${album.id}/f/${p.id}/` }))
     await this.queues.cleanup('photos', { items }, `photos-${hash(items.map((i) => i.key).join()).slice(0, 24)}`)
+  }
+  /** A ready archive must not outlive a photo that was taken down. Asking again builds a new one. */
+  async dropArchives(albumId: string, photoIds: string[]) {
+    const rows = await this.db.export.findMany({ where: { albumId, status: { not: 'EXPIRED' }, photoIds: { hasSome: photoIds } }, select: { id: true, token: true } })
+    for (const e of rows) { await this.db.export.update({ where: { id: e.id }, data: { status: 'EXPIRED' } }); await this.storage.removePrefix('originals', `a/${albumId}/z/${e.token}/`) }
   }
   async wipePhotoFiles(items: { key: string; media: string; uploadId: string | null; crops: string }[]) {
     for (const i of items) {

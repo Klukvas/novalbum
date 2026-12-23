@@ -26,8 +26,8 @@ export async function studio({ faces = false, country = 'UA', nameA = 'Леся'
 }
 /** The same generated person under other light, size and crop. */
 export const person = (i, name = 'found-4') => sharp(join(SOURCES, `${name}.jpg`)).resize(1500 - i * 90).modulate({ brightness: 1 - i * 0.06 }).rotate(i % 2 ? 3 : 0, { background: '#445' }).jpeg({ quality: 90 - i * 5 }).toBuffer()
-/** A guest's pictures without the person the search looks for: variant() picks source (i * 17) % 42 and found-4 is one of them. */
-const mine = SOURCES_FILES.findIndex((f) => f.endsWith('found-4.jpg')), others = (n) => { const out = []; for (let i = 900 + (Date.now() % 1000) * 50; out.length < n; i++) if ((i * 17) % SOURCES_FILES.length !== mine) out.push(i); return out }
+/** A guest's pictures without the person the search looks for, and without two generated look-alikes that score 0.47 and 0.45 against them (threshold 0.45, see docs/QA.md). */
+const SKIP = SOURCES_FILES.flatMap((f, i) => (/(found-4|found-1|veil)\.jpg$/.test(f) ? [i] : [])), others = (n) => { const out = []; for (let i = 900 + (Date.now() % 1000) * 50; out.length < n; i++) if (!SKIP.includes((i * 17) % SOURCES_FILES.length)) out.push(i); return out }
 /** Files a phone would send: JPEG, HEIC, PNG, WebP and a video. */
 export async function phoneFiles(n = 10) {
   const out = [], ids = others(n)

@@ -148,6 +148,20 @@ describe('album life', () => {
     expect((await media(`${k}/g.webp`)).ok).toBe(false)
     expect((await s.get(`/studio/albums/${a.id}/decisions`)).body.map((x: { actor: string }) => x.actor)).toEqual(['PHOTOGRAPHER', 'SYSTEM'])
   })
+  test('a taken-down photo cannot be brought back or erased by guests, and leaves ready archives', async () => {
+    const s = await studio(), a = await album(s), g = await guest(a.token), c = await guest(a.token), base = `/g/${a.token}`
+    await c.post(`${base}/join`, { invite: a.invite })
+    const { file } = await upload(g, base, await jpeg()); await settled(file.id)
+    await s.put(`/studio/albums/${a.id}`, { downloadScope: 'ALL' })
+    const zip = (await g.post(`${base}/exports`, { scope: 'ALL' })).body.token
+    await until(async () => (await g.get(`/exports/${zip}`)).body.status === 'READY')
+    await c.post(`${base}/reports`, { target: 'PHOTO', targetId: file.id, reason: 'ME' })
+    await s.post(`/studio/albums/${a.id}/moderate`, { target: 'PHOTO', ids: [file.id], action: 'DELETE', reason: 'privacy request' })
+    expect((await g.get(`/exports/${zip}`)).body).toMatchObject({ status: 'EXPIRED' })
+    expect((await g.del(`${base}/photos/${file.id}`)).status).toBe(404)
+    await c.post(`${base}/moderate`, { target: 'PHOTO', ids: [file.id], action: 'APPROVE' })
+    expect((await w.db.photo.findUniqueOrThrow({ where: { id: file.id } })).visibility).toBe('QUARANTINED')
+  })
   test('premoderation: only the author sees a pending photo until it is approved', async () => {
     const s = await studio(), a = await album(s, { premoderate: true }), g = await guest(a.token), other = await guest(a.token)
     const { file } = await upload(g, `/g/${a.token}`, await jpeg()); await settled(file.id)

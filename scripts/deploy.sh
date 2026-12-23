@@ -11,10 +11,9 @@ dc build
 dc up -d postgres redis
 if [ -n "$prev" ]; then echo "copy of the database before the migration"; dc exec -T -u postgres backup pgbackrest --stanza=main --type=incr backup; fi
 dc run --rm migrate
-dc up -d --remove-orphans --wait --wait-timeout 180
-if scripts/smoke.sh "$(val APP_URL)"; then
+if dc up -d --remove-orphans --wait --wait-timeout 180 && scripts/smoke.sh "$(val APP_URL)"; then
   echo "$TAG" > infra/.current; [ -n "$prev" ] && [ "$prev" != "$TAG" ] && echo "$prev" > infra/.previous
   echo "deployed $TAG"
 else
-  echo "smoke check failed"; [ -n "$prev" ] && scripts/rollback.sh "$prev"; exit 1
+  echo "the new version did not start or did not pass the smoke check"; [ -n "$prev" ] && scripts/rollback.sh "$prev"; exit 1
 fi

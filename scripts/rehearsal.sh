@@ -45,6 +45,7 @@ MAIL_DRIVER=smtp
 SMTP_URL=smtp://mailpit:1025
 MAIL_FROM=album@example.com
 BILLING_DRIVER=fake
+REHEARSAL=yes
 LOG_LEVEL=info
 CREEM_API_KEY=
 RESEND_API_KEY=

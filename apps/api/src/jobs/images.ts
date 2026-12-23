@@ -136,7 +136,8 @@ export class ImageProcessor {
     await this.db.album.update({ where: { id: album.id }, data: { version: { increment: 1 } } })
     if (photo.source !== 'GUEST') return
     const owner = await this.db.photographer.findUniqueOrThrow({ where: { id: album.photographerId } }), locale = owner.locale as Locale
-    if (wants(owner.notify, 'firstUpload')) await this.notifier.send({ kind: 'firstUpload', to: owner.email, locale, data: { album: albumTitle(album, locale), url: `${env.APP_URL}/${locale}/studio/albums/${album.id}?tab=guests` } }, `first-${album.id}`)
+    const others = await this.db.photo.count({ where: { albumId: album.id, source: 'GUEST', readyAt: { lt: new Date(Date.now() - 3_600_000) } } })
+    if (!others && wants(owner.notify, 'firstUpload')) await this.notifier.send({ kind: 'firstUpload', to: owner.email, locale, data: { album: albumTitle(album, locale), url: `${env.APP_URL}/${locale}/studio/albums/${album.id}?tab=guests` } }, `first-${album.id}`)
   }
   private async large(photo: Photo, album: Album, input: { file: string; rotated: boolean }, secret: string) {
     if (photo.hasLarge) return

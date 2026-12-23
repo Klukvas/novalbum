@@ -17,15 +17,17 @@ export class ModerationService {
     const { target, action } = v
     let affected: string[] = []
     if (target === 'PHOTO') {
-      const photos = await this.db.photo.findMany({ where: { albumId: album.id, id: { in: v.ids } } })
+      const photos = await this.db.photo.findMany({ where: { albumId: album.id, id: { in: v.ids }, ...(actor === 'COUPLE' && { visibility: { not: 'QUARANTINED' as const } }) } })
       affected = photos.map((p) => p.id)
       if (action === 'DELETE') {
         const reported = new Set((await this.db.report.findMany({ where: { target, targetId: { in: affected } }, select: { targetId: true } })).map((r) => r.targetId))
         const keep = photos.filter((p) => reported.has(p.id) && p.visibility !== 'QUARANTINED')
         await this.albums.deletePhotos(album, photos.filter((p) => !reported.has(p.id)))
         for (const p of keep) { await this.db.photo.update({ where: { id: p.id }, data: { visibility: 'QUARANTINED', quarantinedAt: new Date() } }); await this.albums.hideFiles(album, p) }
+        await this.albums.dropArchives(album.id, keep.map((p) => p.id))
       } else {
         await this.db.photo.updateMany({ where: { id: { in: affected } }, data: { visibility: action === 'APPROVE' ? 'VISIBLE' : 'HIDDEN', quarantinedAt: null } })
+        if (action === 'HIDE') await this.albums.dropArchives(album.id, affected)
         // Previews of quarantined files were deleted, so restoring means rendering them again.
         const restore = photos.filter((p) => p.visibility === 'QUARANTINED' && p.status === 'READY')
         await this.queues.images('rerender', restore.filter((p) => p.kind === 'PHOTO').map((p) => p.id))

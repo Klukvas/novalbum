@@ -4,7 +4,7 @@ import { brand } from '@app/config'
 import { Db } from '../core/db'
 import { env } from '../core/env'
 import { notFound, parse } from '../core/errors'
-import { AppRequest } from '../core/http'
+import { AppRequest, expired } from '../core/http'
 import { RedisService } from '../core/redis'
 import { Notifier } from '../notify/notifier'
 import { Quota } from '../core/quota'
@@ -22,7 +22,7 @@ export class PublicController {
   @Get('live/:token')
   async live(@Param('token') token: string, @Query('mode') mode: string) {
     const a = await this.db.album.findUnique({ where: { liveToken: token }, include: { photographer: { include: { brand: true } } } })
-    if (!a || a.deletedAt) throw notFound()
+    if (!a || a.deletedAt || expired(a)) throw notFound()
     const source = mode === 'photographer' ? 'PHOTOGRAPHER' : mode === 'guests' ? 'GUEST' : undefined
     const rows = await this.db.photo.findMany({ where: { albumId: a.id, kind: 'PHOTO', status: 'READY', visibility: 'VISIBLE', faceHidden: false, source }, orderBy: { readyAt: 'desc' }, take: 400 })
     return { nameA: a.nameA, nameB: a.nameB, eventDate: a.eventDate, locale: a.locale, link: this.albums.qrLink(a), studio: a.photographer.brand!.studioName, fontPair: a.photographer.brand!.fontPair, items: rows.reverse().map((p) => ({ ...toItem(a, p), guest: p.source === 'GUEST' })) }

@@ -65,6 +65,9 @@ const schema = z.object({
   need(v.FACES_TOKEN !== 'dev-faces-token', 'FACES_TOKEN')
   need(v.S3_SECRET_KEY !== 'localsecret123', 'S3_SECRET_KEY')
   if (v.MEDIA_S3_ENDPOINT) { need(v.MEDIA_S3_ACCESS_KEY, 'MEDIA_S3_ACCESS_KEY'); need(v.MEDIA_S3_SECRET_KEY, 'MEDIA_S3_SECRET_KEY') }
+  // Local stand-ins would give paid plans away and lose every letter without a word.
+  need(v.BILLING_DRIVER === 'creem' || process.env.REHEARSAL === 'yes', 'BILLING_DRIVER')
+  need(v.MAIL_DRIVER === 'resend' || !v.SMTP_URL.includes('127.0.0.1'), 'MAIL_DRIVER')
   if (v.MAIL_DRIVER === 'resend') need(v.RESEND_API_KEY, 'RESEND_API_KEY')
   if (v.BILLING_DRIVER === 'creem') { need(v.CREEM_API_KEY, 'CREEM_API_KEY'); need(v.CREEM_WEBHOOK_SECRET !== 'whsec_local', 'CREEM_WEBHOOK_SECRET') }
 })
