@@ -1,5 +1,6 @@
 {
  "common": {
+  "trial": "Trial",
   "close": "Close",
   "back": "Back",
   "next": "Next",

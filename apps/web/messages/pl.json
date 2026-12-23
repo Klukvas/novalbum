@@ -1,5 +1,6 @@
 {
  "common": {
+  "trial": "Próbny",
   "close": "Zamknij",
   "back": "Wstecz",
   "next": "Dalej",
@@ -338,7 +339,7 @@
   "tabReports": "Zgłoszenia",
   "tabHidden": "Ukryte",
   "tabSettings": "Ustawienia",
-  "emptyPhotos": "Zacznij od 20–30 kadrów",
+  "emptyPhotos": "Zacznij od 20⁠–⁠30 kadrów",
   "emptyPhotosText": "Na pierwsze zdjęcia następnego dnia goście czekają najbardziej. Przeciągnij tu pliki lub folder.",
   "emptyGuests": "Goście nic jeszcze nie dodali",
   "emptyGuestsText": "Wydrukuj karty z QR i postaw na stołach.",

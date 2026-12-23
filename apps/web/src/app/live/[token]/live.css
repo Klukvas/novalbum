@@ -7,3 +7,4 @@
 .live .bar2{position:absolute;top:0;left:0;right:0;display:flex;gap:6px;padding:14px 2.5vw;z-index:4;opacity:0;transition:opacity var(--t-fast);background:#0E0C0B}.live.awake .bar2,.live .bar2:focus-within{opacity:1}
 .live .wait{height:100%;display:grid;place-content:center;justify-items:center;gap:28px;text-align:center;padding:24px}.live .wait .big-qr{background:#FCFBF9;padding:24px;width:min(46vh,70vw)}.live .wait svg{width:100%;height:auto}
 @media (prefers-reduced-motion:reduce){.live .frame,.live .frame.out{animation-duration:1ms}}
+@media (max-width:639px){.live .bar2 .wide{display:none}.live .bar2 .btn{padding-inline:12px}}

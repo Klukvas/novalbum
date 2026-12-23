@@ -136,7 +136,7 @@ function Inner({ first, hero, brand, tab: wanted, photo }: { first: { section: '
           {couple && <button type="button" className="btn quiet" disabled={!picked.size} onClick={() => void bulk('HIDE')}>{tc('hide')}</button>}
           {canDownload && tab !== 'pending' && <button type="button" className="btn" disabled={!picked.size} onClick={() => setZip({ scope: 'SELECTED', ids: [...picked] })}><Download size={20} strokeWidth={1.5} />{tc('download')}</button>}
         </div>
-      ) : album.guestUploads && tab !== 'pending' && tab !== 'selection' && <button type="button" className="fab num" aria-label={t('add')} onClick={up.busy ? up.show : up.ask}>{up.busy ? `${Math.floor(up.share * 100)}%` : <Plus strokeWidth={1.5} size={28} />}</button>}
+      ) : album.guestUploads && tab !== 'pending' && tab !== 'selection' && (up.busy || !(items && !items.length && (tab === 'photographer' || tab === 'guests'))) && <button type="button" className="fab num" aria-label={t('add')} onClick={up.busy ? up.show : up.ask}>{up.busy ? `${Math.floor(up.share * 100)}%` : <Plus strokeWidth={1.5} size={28} />}</button>}
       {up.ui}
       {open && at >= 0 && <Lightbox items={list} index={at} onIndex={(i) => { const id = list[i]!.id; history.replaceState(null, '', url(id)); setOpen({ section: open.section, id }) }} onClose={close} onLead={() => { close(); lead() }}
         onRemoved={(id) => { const next = list[at + 1] ?? list[at - 1]; removed([id]); if (next) setOpen({ section: open.section, id: next.id }); else close() }} />}

@@ -1,4 +1,5 @@
 # Shared
+common.trial	Пробний	Próbny	Trial
 common.close	Закрити	Zamknij	Close
 common.back	Назад	Wstecz	Back
 common.next	Далі	Dalej	Next
@@ -333,7 +334,7 @@ studio.tabComments	Коментарі	Komentarze	Comments
 studio.tabReports	Скарги	Zgłoszenia	Reports
 studio.tabHidden	Приховані	Ukryte	Hidden
 studio.tabSettings	Налаштування	Ustawienia	Settings
-studio.emptyPhotos	Почніть із 20–30 кадрів	Zacznij od 20–30 kadrów	Start with 20 to 30 shots
+studio.emptyPhotos	Почніть із 20⁠–⁠30 кадрів	Zacznij od 20⁠–⁠30 kadrów	Start with 20 to 30 shots
 studio.emptyPhotosText	Перші фото наступного дня гості чекають найбільше. Перетягніть файли або папку сюди.	Na pierwsze zdjęcia następnego dnia goście czekają najbardziej. Przeciągnij tu pliki lub folder.	Guests wait most for the first photos the next day. Drop files or a folder here.
 studio.emptyGuests	Гості ще нічого не додали	Goście nic jeszcze nie dodali	Guests have not added anything yet
 studio.emptyGuestsText	Роздрукуйте картки з QR і поставте на столи.	Wydrukuj karty z QR i postaw na stołach.	Print the QR cards and put them on the tables.

@@ -40,7 +40,7 @@ for (const [label, device] of [['android', devices['Pixel 7']], ['iphone', devic
   ok(!(await page.getByLabel(/Погоджуюсь на обробку/).isChecked()) && await page.getByRole('button', { name: 'Зробити селфі' }).isDisabled(), 'consent is not ticked in advance and the camera waits for it')
   await page.getByLabel(/Погоджуюсь на обробку/).check(); await shot('7-consent')
   await page.getByTestId('selfie').setInputFiles({ name: 'selfie.jpg', mimeType: 'image/jpeg', buffer: await person(1) })
-  await page.locator('.big').waitFor({ timeout: 15_000 }); await page.waitForTimeout(500); await shot('8-found'); ok((await page.locator('.big').innerText()).trim() === '2', 'the search finds exactly the two photos of this person')
+  await page.locator('.big').waitFor({ timeout: 15_000 }); await page.waitForTimeout(500); await shot('8-found'); const n = (await page.locator('.big').innerText()).trim(); ok(n === '2', `the search finds exactly the two photos of this person (${n})`)
 
   await page.getByRole('button', { name: /Завантажити всі 2/ }).tap(); await page.getByRole('button', { name: 'Зібрати архів' }).tap()
   await page.getByRole('heading', { name: 'Архів готовий' }).waitFor({ timeout: 40_000 }); await shot('9-archive')

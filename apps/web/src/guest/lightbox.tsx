@@ -53,7 +53,10 @@ export function Lightbox({ items, index, onIndex, onClose, onRemoved, onLead }: 
     return an.finished.then(() => { if (stage.current) stage.current.style.overflow = '' }, () => {})
   }, [frame, items, index])
 
-  const close = useCallback(async () => { if (closing.current) return; closing.current = true; const el = document.querySelector<HTMLElement>(`.tile[data-id="${items[index]?.id}"]`); z.current.s = 1; await fly('out'); onClose(); el?.focus({ preventScroll: true }) }, [fly, onClose, items, index])
+  const close = useCallback(async () => { if (closing.current) return; closing.current = true; z.current.s = 1; await fly('out'); onClose() }, [fly, onClose])
+  // The page is inert while the dialog is open, so focus goes back to the tile only after it is gone.
+  const last = useRef(item.id); useEffect(() => { last.current = item.id }, [item.id])
+  useEffect(() => () => { setTimeout(() => document.querySelector<HTMLElement>(`.tile[data-id="${last.current}"]`)?.focus({ preventScroll: true })) }, [])
   useLayoutEffect(() => { const d = dialog.current!; d.showModal(); const o = document.documentElement.style.overflow; document.documentElement.style.overflow = 'hidden'; void fly('in'); return () => { document.documentElement.style.overflow = o } }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => { z.current = { s: 1, x: 0, y: 0 }; setZoomed(false); if (track.current) { track.current.style.transition = 'none'; track.current.style.transform = '' } seen.current.add(item.id); if (seen.current.size >= 8) setLead(true) }, [item.id])
   // The feed follows, so closing returns to the photo that was open.
@@ -189,7 +192,7 @@ function Panel({ item, index, total, tall, setTall, lead, onLead, onRemoved }: {
         <div className="acts">
           <div className="mute num t-s"><span className="sr" aria-live="polite">{t('position', { i: index + 1, n: total })}</span><span aria-hidden>{t('position', { i: index + 1, n: total })}</span></div>
           <div>
-            <button type="button" className="icon num" aria-pressed={fav} aria-label={t(fav ? 'unfav' : 'fav')} onClick={heart}><Heart strokeWidth={1.5} size={22} style={fav ? { fill: 'var(--accent)', stroke: 'var(--accent)' } : undefined} />{hearts > 0 && hearts}</button>
+            <button type="button" className="icon num" aria-pressed={fav} aria-label={`${t(fav ? 'unfav' : 'fav')}${hearts > 0 ? `, ${hearts}` : ''}`} onClick={heart}><Heart strokeWidth={1.5} size={22} style={fav ? { fill: 'var(--accent)', stroke: 'var(--accent)' } : undefined} />{hearts > 0 && hearts}</button>
             <button type="button" className="icon" aria-expanded={smile} aria-label={t('react')} onClick={() => setSmile(!smile)}><SmilePlus strokeWidth={1.5} size={22} /></button>
             <button type="button" className="icon" aria-label={t('share')} onClick={() => void share()}><Share strokeWidth={1.5} size={22} /></button>
             {(d ? d.canDownload : album.download !== 'OFF' && album.downloadScope === 'ALL') && <a className="icon" href={`/api${path}/download`} aria-label={tc('download')}><Download strokeWidth={1.5} size={22} /></a>}

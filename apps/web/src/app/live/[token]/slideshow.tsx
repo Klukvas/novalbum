@@ -44,7 +44,7 @@ export function Slideshow({ token, initial, qr }: { token: string; initial: Live
   return (
     <main ref={root} className={`live${awake ? ' awake' : ''}`}>
       <h1 className="sr">{title(initial, locale)}</h1>
-      <div className="bar2">{(['all', 'photographer', 'guests'] as const).map((m) => <button type="button" key={m} className={`btn${mode === m ? '' : ' quiet'}`} aria-pressed={mode === m} onClick={() => { seen.current.clear(); setMode(m) }}>{t(m)}</button>)}<span className="grow" /><button type="button" className="btn quiet" onClick={() => void (document.fullscreenElement ? document.exitFullscreen() : root.current!.requestFullscreen?.())}><Maximize size={20} strokeWidth={1.5} />{t('full')}</button></div>
+      <div className="bar2">{(['all', 'photographer', 'guests'] as const).map((m) => <button type="button" key={m} className={`btn${mode === m ? '' : ' quiet'}`} aria-pressed={mode === m} onClick={() => { seen.current.clear(); setMode(m) }}>{t(m)}</button>)}<span className="grow" /><button type="button" className="btn quiet" aria-label={t('full')} onClick={() => void (document.fullscreenElement ? document.exitFullscreen() : root.current!.requestFullscreen?.())}><Maximize size={20} strokeWidth={1.5} /><span className="wide">{t('full')}</span></button></div>
       {slides.now.length ? <>{frame(slides.before, true, slides.n - 1)}{frame(slides.now, false, slides.n)}<div className="qr"><div dangerouslySetInnerHTML={{ __html: qr }} />{t('scan')}</div></>
         : slides.n > 0 && <div className="wait"><p className="d-l">{title(initial, locale)}</p><div className="big-qr" dangerouslySetInnerHTML={{ __html: qr }} /><p className="t-l">{t('waiting')}</p></div>}
     </main>
