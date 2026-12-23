@@ -1,0 +1,14 @@
+/* Journal direction. The only source of visual values: components never use raw colours or sizes. */
+:root{
+  --bg:#FCFBF9; --surface:#FCFBF9; --raised:#F2F0EC; --ink:#171513; --ink-2:#69645D; --line:#DBD7D0; --field:#86817A; --danger:#A3271F; --scrim:rgb(23 21 19 / .4);
+  /* Photographer brand. Default is ink: a studio that skips step 2 still looks finished. */
+  --accent:var(--ink); --on-accent:var(--bg);
+  --font-display:'Spectral'; --font-ui:'Commissioner';
+  --display-xl:200 clamp(56px,18.5vw,128px)/.92 var(--font-display); --display-l:200 clamp(40px,6vw,72px)/.95 var(--font-display); --display-m:300 28px/1.1 var(--font-display);
+  --text-l:400 17px/1.45 var(--font-ui); --text-m:400 15px/1.45 var(--font-ui); --text-s:400 13px/1.45 var(--font-ui); --text-xs:400 12px/1.3 var(--font-ui);
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px; --s8:72px;
+  --r:2px; --r-sheet:8px; --tap:48px;
+  --spring:cubic-bezier(.22,1,.36,1); --t-fast:200ms; --t-move:320ms;
+}
+[data-theme=dark]{ --bg:#141210; --surface:#1D1A17; --raised:#282420; --ink:#F2EEE8; --ink-2:#A69E93; --line:#38332D; --field:#7D766C; --danger:#F08A7C }
+@media (prefers-reduced-motion:reduce){ :root{ --t-fast:0ms; --t-move:0ms } }

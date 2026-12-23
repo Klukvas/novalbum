@@ -1,0 +1,18 @@
+{
+  "name": "qr-album",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "engines": { "node": ">=22.12" },
+  "scripts": {
+    "infra": "docker compose -f infra/docker-compose.dev.yml up -d",
+    "build:libs": "pnpm --filter @app/config --filter @app/shared build",
+    "build": "pnpm build:libs && pnpm --filter @app/api --filter @app/web build",
+    "db:migrate": "pnpm --filter @app/api exec prisma migrate deploy",
+    "db:seed": "pnpm --filter @app/api seed",
+    "dev": "pnpm build:libs && pnpm --parallel --filter @app/api --filter @app/web dev",
+    "typecheck": "pnpm build:libs && pnpm -r --parallel typecheck",
+    "lint": "eslint .",
+    "test": "pnpm --filter @app/shared test && pnpm --filter @app/api test"
+  },
+  "devDependencies": { "@eslint/js": "^9.18.0", "eslint": "^9.18.0", "prettier": "^3.4.2", "typescript": "^5.9.0", "typescript-eslint": "^8.20.0", "eslint-plugin-react-hooks": "^7.0.0" }
+}

@@ -1,0 +1,48 @@
+// Renders the approved direction to screens/*.png. Env: PHOTOS, LUCIDE, OUT_HTML, PLAYWRIGHT.
+import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'
+import { journalLayout, metrics } from './journal-layout.mjs'
+import { brand, ev, pro, guest, ratio } from '../directions/src/content.mjs'
+const { PHOTOS, LUCIDE, OUT_HTML: tmp, PLAYWRIGHT = 'playwright' } = process.env, here = import.meta.dirname
+const ic = (n, s = 20) => fs.readFileSync(`${LUCIDE}/${n}.svg`, 'utf8').replace(/<!--.*?-->/s, '').replace(/class="[^"]*"/, `style="width:${s}px;height:${s}px;stroke-width:1.5;flex:none;display:block"`).replace(/stroke-width="2"/, '').trim()
+const img = (n, pos = '50% 30%') => `<img src="file://${PHOTOS}/${n}.jpg" alt="" style="object-position:${pos}">`
+const btn = (t, i = '', c = '') => `<span class="btn ${c}">${i ? ic(i) : ''}${t}</span>`
+const css = `*{box-sizing:border-box;margin:0;padding:0}body{background:var(--bg);color:var(--ink);font:var(--text-m);position:relative;-webkit-font-smoothing:antialiased;overflow-x:hidden}img{width:100%;height:100%;object-fit:cover;display:block}
+.xl{font:var(--display-xl);letter-spacing:-.03em}.l{font:var(--display-l);letter-spacing:-.03em}.md{font:var(--display-m);letter-spacing:-.015em}i{font-weight:300}.m{color:var(--ink-2)}.n{font-variant-numeric:tabular-nums}.sm{font:var(--text-s)}.xs{font:var(--text-xs)}
+.pg{padding-left:var(--mg);padding-right:var(--mg)}.row{display:flex;align-items:center;gap:12px}.sp{justify-content:space-between}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:var(--tap);padding:0 20px;border-radius:var(--r);background:var(--accent);color:var(--on-accent);border:1px solid var(--accent);font:500 15px/1 var(--font-ui);white-space:nowrap}.btn.q{background:transparent;color:var(--ink);border-color:var(--field)}.btn.w{width:100%}
+.tabs{display:flex;gap:22px;border-bottom:1px solid var(--line);color:var(--ink-2);white-space:nowrap}.tabs *{padding:14px 0}.tabs b{font-weight:500;color:var(--ink);box-shadow:inset 0 -2px 0 var(--accent)}
+.feed{position:relative}.feed figure{position:absolute}.feed figcaption{margin-top:6px;color:var(--ink-2)}.fab{position:absolute;right:20px;bottom:20px;width:60px;height:60px;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;border-radius:var(--r)}
+.fld label{display:block;margin-bottom:6px;color:var(--ink-2);font:var(--text-s)}.fld div{min-height:var(--tap);border:1px solid var(--field);border-radius:var(--r);padding:0 14px;display:flex;align-items:center;background:var(--bg)}.fld .err{border-color:var(--danger)}.msg{color:var(--danger);display:flex;gap:6px;align-items:center;margin-top:6px;font:var(--text-s)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--surface);border-radius:var(--r-sheet) var(--r-sheet) 0 0;padding:12px 20px 24px}.grab{width:36px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 20px}`
+const head = `<div class="row sp n sm pg" style="height:48px"><span>${brand.studio}</span><span>${ev.short}</span></div>`
+// Longest line decides the size, so long names shrink instead of overflowing (0.56em is a safe Spectral average).
+export const fitNames = (a, b, avail, max) => Math.max(28, Math.min(max, Math.floor(avail / (Math.max(a.length, b.length + 2) * 0.56))))
+const names = (c = 'xl', w = 390, a = ev.a, b = ev.b) => `<h1 class="${c}" ${c === 'xl' ? `style="font-size:${fitNames(a, b, w >= 1100 ? 470 : w - 2 * metrics(w).margin, w >= 640 ? 116 : w * .185)}px"` : ''}>${a}${c === 'xl' ? '<br>' : ' '}<i>і</i> ${b}</h1>`
+const tabs = on => `<div class="tabs pg">${['Фотограф', 'Гості', 'Мої фото', 'Обране'].map((t, i) => `<${i === on ? 'b' : 'span'}>${t}</${i === on ? 'b' : 'span'}>`).join('')}</div>`
+const list = [...pro, 'found-5', 'found-1', 'sparklers', 'toast', 'found-6', 'found-7', 'glasses', 'phone-table', 'friends-men', 'found-4']
+const feed = w => { const { boxes, height } = journalLayout(list.map(ratio), w); return `<div class="feed" style="height:${height}px">${boxes.map((b, i) => { const t = 680 + i * 19; return `<figure style="left:${b.x}px;top:${b.y}px;width:${b.w}px"><div style="height:${b.h}px">${img(list[i])}</div>${b.spread ? `<figcaption class="n xs" style="${b.x < 1 ? `padding-left:${metrics(w).margin}px` : ''}">${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}</figcaption>` : ''}</figure>` }).join('')}</div>` }
+const cover = (w, a, b) => w >= 1100 ? `<div style="display:grid;grid-template-columns:1fr 58%;gap:32px;align-items:end;padding:16px 0 0 var(--mg)"><div style="padding-bottom:8px">${names('xl', w, a, b)}<p class="m n" style="margin-top:24px">1 284 фото від фотографа, 312 від гостей</p></div><div style="height:640px">${img('cover', '60% 60%')}</div></div>` : `<div class="pg" style="padding-top:24px;padding-bottom:26px">${names('xl', w, a, b)}</div><div style="margin-left:15%;aspect-ratio:${w >= 640 ? 1.46 : .7}">${img(w >= 640 ? 'cover' : 'cover-p')}</div>`
+const lead = `<h2 class="l">Знімає ${brand.studio}</h2><p class="m" style="margin:14px 0 22px;max-width:420px">Весілля, родинні свята й вінчання. Львів та вся Україна.</p>${btn('Замовити зйомку')}`
+const feedPg = (w, a, b) => `${head}${cover(w, a, b)}<div style="height:24px"></div>${tabs(0)}<div style="height:28px"></div>${feed(w)}<div class="pg" style="padding-bottom:120px">${lead}</div><span class="fab">${ic('plus', 28)}</span>`
+const empty = (tab, h, p, action, icon) => `<div style="height:844px;position:relative">${head}<div class="pg" style="padding-top:6px;padding-bottom:14px">${names('md')}</div>${tabs(tab)}<div class="pg" style="padding-top:64px">${icon ? `<div style="margin-bottom:22px">${ic(icon, 32)}</div>` : ''}<h2 class="l" style="text-wrap:balance">${h}</h2><p class="m" style="font:var(--text-l);margin:16px 0 28px;max-width:310px;text-wrap:pretty">${p}</p>${action}</div></div>`
+const under = `<div style="height:844px;overflow:hidden;position:relative">${head}<div class="pg" style="padding-top:24px;padding-bottom:26px">${names()}</div><div style="margin-left:15%;aspect-ratio:.7">${img('cover-p')}</div><div style="position:absolute;inset:0;background:var(--scrim)"></div>`
+const sheet = b => `${under}<div class="sheet"><div class="grab"></div>${b}</div></div>`
+const fld = (l, v, e) => `<div class="fld" style="margin-bottom:16px"><label>${l}</label><div class="${e ? 'err' : ''}">${v}</div>${e ? `<p class="msg">${ic('triangle-alert', 16)}${e}</p>` : ''}</div>`
+const S = [
+  ['feed-360', 360, feedPg], ['feed-768', 768, feedPg], ['feed-1440', 1440, feedPg], ['feed-long-names-360', 360, w => feedPg(w, 'Олександра', 'Володимир-Святослав')], ['feed-dark-390', 390, feedPg, 'dark'],
+  ['feed-accent-390', 390, feedPg, '', '--accent:#3B5A4C;--on-accent:#FFFFFF'],
+  ['empty-guests-390', 390, () => empty(1, 'Станьте першим', 'Тут будуть фото й відео гостей. Додайте кілька своїх із телефона.', btn('Додати фото', 'plus', 'w'))],
+  ['empty-my-photos-390', 390, () => empty(2, 'Вас поки не знайшли', 'Залиште e-mail, і ми напишемо, коли фотограф завантажить зйомку.', `${fld('E-mail', '<span class="m">lesia@example.com</span>')}${btn('Повідомити мене', '', 'w')}<div style="margin-top:10px">${btn('Спробувати інше селфі', '', 'q w')}</div>`)],
+  ['empty-favourites-390', 390, () => empty(3, 'Тут буде обране', 'Торкніться серця під фото, і воно збережеться в цьому розділі на вашому телефоні.', btn('До фото', '', 'q w'), 'heart')],
+  ['sheet-name-390', 390, () => sheet(`<h2 class="md" style="margin-bottom:18px">Як вас підписати?</h2>${fld('Ім’я', 'Леся')}<div class="row" style="gap:8px">${btn('Залишитись гостем', '', 'q')}<span style="flex:1">${btn('Готово', '', 'w')}</span></div>`)],
+  ['sheet-lead-390', 390, () => sheet(`<h2 class="md" style="margin-bottom:18px">Замовити зйомку</h2>${fld('Ім’я', 'Леся Гриців')}${fld('Телефон або e-mail', 'lesia@', 'Допишіть адресу після @')}<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">${fld('Подія', 'Весілля')}${fld('Дата', '12.06.2027')}</div>${fld('Повідомлення', '<span class="m">Місто, скільки гостей, що важливо</span>')}<div class="row" style="align-items:flex-start;margin-bottom:18px"><span style="width:22px;height:22px;border:1px solid var(--field);border-radius:2px;flex:none"></span><span class="sm">Погоджуюсь передати ці контакти фотографу ${brand.studio}</span></div>${btn('Надіслати заявку', '', 'w')}`)],
+]
+const { chromium } = createRequire(import.meta.url)(PLAYWRIGHT), br = await chromium.launch(); fs.mkdirSync(tmp, { recursive: true })
+await Promise.all(S.map(async ([name, w, fn, theme = '', extra = '']) => {
+  const f = `${tmp}/sys-${name}.html`, body = fn(w).replace(/>[^<]+/g, t => t.replace(/(\d) (?=\d{3}(?!\d))/g, '$1\u202f'))
+  fs.writeFileSync(f, `<!doctype html><html lang="uk" data-theme="${theme}"><meta charset="utf-8"><link rel="stylesheet" href="file://${here}/../directions/src/fonts.css"><link rel="stylesheet" href="file://${here}/tokens.css"><style>${css}:root{--mg:${metrics(w).margin}px;${extra}}</style><body>${body}</body></html>`)
+  const p = await br.newPage({ viewport: { width: w, height: w === 390 ? 844 : 900 }, deviceScaleFactor: 2 }); await p.goto('file://' + f); await p.evaluate(() => document.fonts.ready)
+  const bad = await p.evaluate(w => [...document.querySelectorAll('body *')].filter(e => { const r = e.getBoundingClientRect(); return r.right > w + 1 || r.left < -1 }).map(e => e.className + ':' + e.textContent.slice(0, 30)).slice(0, 4), w)
+  if (bad.length) console.log(name, bad)
+  await p.screenshot({ path: `${here}/screens/${name}.png`, fullPage: true }); await p.close()
+})); await br.close()

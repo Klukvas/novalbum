@@ -1,0 +1,119 @@
+import { z } from 'zod'
+
+export const LOCALES = ['uk', 'pl', 'en'] as const
+export type Locale = (typeof LOCALES)[number]
+export const locale = z.enum(LOCALES)
+export const REACTIONS = ['heart', 'laugh', 'wow', 'tears', 'clap'] as const
+export const FONT_PAIRS = ['journal', 'classic', 'modern', 'soft'] as const
+export const SECTIONS = ['photographer', 'guests', 'couple'] as const
+export type Section = (typeof SECTIONS)[number]
+
+const text = (max: number) => z.string().trim().min(1).max(max)
+const optionalText = (max: number) => z.string().trim().max(max).nullish().transform((v) => v || null)
+export const email = z.string().trim().toLowerCase().pipe(z.email().max(254))
+const httpUrl = z.string().trim().max(500).pipe(z.url({ protocol: /^https?$/ }))
+const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/)
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((v) => !Number.isNaN(Date.parse(v)), 'date')
+
+export const registerInput = z.object({ email, password: z.string().min(10).max(200), studio: text(80), locale, country: z.string().length(2).toUpperCase().default('UA') })
+export const loginInput = z.object({ email, password: z.string().max(200) })
+export const forgotInput = z.object({ email })
+export const resetInput = z.object({ token: text(100), password: z.string().min(10).max(200) })
+export const tokenInput = z.object({ token: text(100) })
+
+export const notifyPrefs = z.object({ firstUpload: z.boolean(), digest: z.boolean(), reports: z.boolean(), leads: z.boolean(), quota: z.boolean() })
+export type NotifyPrefs = z.infer<typeof notifyPrefs>
+export const defaultNotify: NotifyPrefs = { firstUpload: true, digest: true, reports: true, leads: true, quota: true }
+export const accountInput = z.object({ locale: locale.optional(), country: z.string().length(2).toUpperCase().optional(), notify: notifyPrefs.optional() })
+export const deleteAccountInput = z.object({ password: z.string().max(200) })
+
+export const brandInput = z.object({
+  studioName: text(80),
+  accent: hex.nullish(),
+  fontPair: z.enum(FONT_PAIRS),
+  theme: z.enum(['light', 'dark']),
+  linkUrl: httpUrl.nullish().or(z.literal('').transform(() => null)),
+  about: optionalText(240),
+  leadMode: z.enum(['FORM', 'LINK']),
+  leadUrl: httpUrl.nullish().or(z.literal('').transform(() => null)),
+  customDomain: z.string().trim().toLowerCase().regex(/^(?=.{4,253}$)([a-z0-9-]{1,63}\.)+[a-z]{2,}$/).nullish().or(z.literal('').transform(() => null)),
+})
+
+export const albumCreate = z.object({ nameA: text(40), nameB: optionalText(40), eventDate: day, locale: locale.optional() })
+export const albumUpdate = z.object({
+  nameA: text(40), nameB: optionalText(40), eventDate: day,
+  guestUploads: z.boolean(), premoderate: z.boolean(), comments: z.boolean(),
+  download: z.enum(['OFF', 'WEB', 'ORIGINAL']), downloadScope: z.enum(['ALL', 'GUESTS']),
+  watermark: z.boolean(), keepGps: z.boolean(),
+  selectionLimit: z.number().int().min(1).max(1000),
+  guestAlbumGb: z.number().int().min(1).max(1000),
+  videoSeconds: z.number().int().min(10).max(600),
+  expiresAt: day.nullable(), coverId: z.uuid().nullable(),
+}).partial()
+export const pinInput = z.object({ pin: z.string().regex(/^\d{4,8}$/).nullable() })
+export const facesEnable = z.object({ enabled: z.boolean(), coupleAgreed: z.boolean().optional(), guestsNotified: z.boolean().optional() })
+export const inviteInput = z.object({ email: email.nullish() })
+export const announceInput = z.object({ stage: z.enum(['PEEK', 'FULL']) })
+
+export const fileInput = z.object({
+  id: z.uuid(), name: text(255), size: z.number().int().positive(), mime: z.string().max(100),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/), takenAt: z.iso.datetime().nullish(),
+})
+export type FileInput = z.infer<typeof fileInput>
+export const uploadInit = z.object({ files: z.array(fileInput).min(1).max(50) })
+export const partsInput = z.object({ parts: z.array(z.number().int().min(1).max(10000)).min(1).max(50) })
+export const uploadStatusInput = z.object({ ids: z.array(z.uuid()).min(1).max(200) })
+/** What the client must do next with one file. */
+export type UploadPlan =
+  | { id: string; photoId: string; action: 'put'; url: string; headers: Record<string, string> }
+  | { id: string; photoId: string; action: 'multipart'; partSize: number; partCount: number; done: number[] }
+  | { id: string; photoId: string; action: 'done'; duplicate: boolean }
+  | { id: string; action: 'rejected'; reason: string }
+
+export const guestName = z.object({ name: optionalText(40), under16: z.boolean().optional() })
+export const guestStart = guestName.extend({ turnstile: z.string().max(4000).nullish() })
+export const pinTry = z.object({ pin: z.string().regex(/^\d{4,8}$/) })
+export const commentInput = z.object({ body: text(500), parentId: z.uuid().nullish() })
+export const reactionInput = z.object({ kind: z.enum(REACTIONS).nullable() })
+export const reportInput = z.object({ target: z.enum(['PHOTO', 'COMMENT']), targetId: z.uuid(), reason: z.enum(['ME', 'OFFENSIVE', 'ILLEGAL', 'OTHER']), note: optionalText(500) })
+export const subscribeInput = z.object({ email, consent: z.literal(true) })
+export const leadInput = z.object({ name: text(80), contact: text(120), eventType: optionalText(60), eventDate: day.nullish().or(z.literal('').transform(() => null)), message: optionalText(1000), consent: z.literal(true) })
+  .refine((v) => z.email().safeParse(v.contact).success || /^\+?[\d\s()-]{7,20}$/.test(v.contact), { path: ['contact'], message: 'contact' })
+export const leadStatus = z.object({ status: z.enum(['NEW', 'IN_PROGRESS', 'CLOSED']) })
+export const moderateInput = z.object({ target: z.enum(['PHOTO', 'COMMENT']), ids: z.array(z.uuid()).min(1).max(500), action: z.enum(['APPROVE', 'HIDE', 'DELETE']), reason: optionalText(500) })
+export const selectInput = z.object({ selected: z.boolean(), note: optionalText(500) })
+export const exportInput = z.object({ scope: z.enum(['ALL', 'PHOTOGRAPHER', 'GUESTS', 'SELECTED', 'MINE']), ids: z.array(z.uuid()).max(1000).optional(), email: email.nullish() })
+export const noticeInput = z.object({ url: httpUrl, reason: text(3000), name: optionalText(120), email, goodFaith: z.literal(true) })
+export const checkoutInput = z.object({ planId: text(40), interval: z.enum(['month', 'year']).default('month') })
+
+/** One gallery entry, sent for the whole section at once so the layout is known up front. Kept terse on purpose. */
+export interface GalleryItem {
+  id: string
+  /** width / height, already rotated */
+  r: number
+  /** base64 thumbhash */
+  h: string
+  /** public path prefix on the media domain */
+  k: string
+  /** capture time, epoch ms, or null */
+  t: number | null
+  /** video duration in seconds */
+  v?: number
+  /** has HLS */
+  s?: 1
+}
+export interface AlbumPublic {
+  token: string; nameA: string; nameB: string | null; eventDate: string; locale: Locale
+  stage: 'BEFORE' | 'PEEK' | 'FULL'; cover: { k: string; r: number; h: string } | null
+  studio: { name: string; about: string | null; logo: string | null; link: string | null; accent: string | null; fontPair: (typeof FONT_PAIRS)[number]; theme: 'light' | 'dark'; leadMode: 'FORM' | 'LINK'; leadUrl: string | null }
+  guestUploads: boolean; comments: boolean; download: 'OFF' | 'WEB' | 'ORIGINAL'; downloadScope: 'ALL' | 'GUESTS'
+  faces: boolean; premoderate: boolean; readOnly: boolean; videoSeconds: number
+  counts: { photographer: number; guests: number }; version: string; pinRequired: boolean
+  viewer: { role: 'GUEST' | 'COUPLE' | null; name: string | null; started: boolean; under16: boolean }
+  selection: { limit: number; count: number; sentAt: string | null } | null
+}
+export interface PhotoDetail {
+  id: string; section: 'photographer' | 'guests'; author: string | null; takenAt: string | null; mine: boolean; canDownload: boolean
+  reactions: Record<string, number>; myReaction: string | null; comments: CommentView[]; selected: boolean; note: string | null
+}
+export interface CommentView { id: string; parentId: string | null; author: string | null; role: 'GUEST' | 'COUPLE' | 'PHOTOGRAPHER'; body: string; at: string; mine: boolean }

@@ -1,0 +1,167 @@
+import { Body, Controller, Delete, Get, Header, HttpCode, Post, Put, Query, Res, UseGuards } from '@nestjs/common'
+import type { Album, Photographer, Prisma } from '@prisma/client'
+import type { Response } from 'express'
+import * as argon2 from 'argon2'
+import QRCode from 'qrcode'
+import { albumCreate, albumUpdate, announceInput, facesEnable, inviteInput, pinInput, type Locale } from '@app/shared'
+import { GB, limits } from '@app/config'
+import { randomToken } from '../core/crypto'
+import { Db } from '../core/db'
+import { env } from '../core/env'
+import { AppError, badRequest, parse } from '../core/errors'
+import { AlbumParam, Me, StudioGuard } from '../core/http'
+import { Queues } from '../core/queues'
+import { Quota } from '../core/quota'
+import { Notifier } from '../notify/notifier'
+import { phrases } from '../notify/copy'
+import { FacesService } from '../faces/faces.service'
+import { albumTitle, AlbumService, mediaPath } from './album.service'
+import { isEu } from './eu'
+import { qrCard } from './qr-card'
+
+const VISIBLE = { status: 'READY', visibility: 'VISIBLE', faceHidden: false } as const
+
+@Controller('api/studio/albums')
+@UseGuards(StudioGuard)
+export class AlbumsController {
+  constructor(private readonly db: Db, private readonly albums: AlbumService, private readonly quota: Quota, private readonly queues: Queues, private readonly notifier: Notifier, private readonly faces: FacesService) {}
+
+  @Get()
+  async list(@Me() me: Photographer) {
+    const albums = await this.db.album.findMany({ where: { photographerId: me.id, deletedAt: null }, orderBy: { eventDate: 'desc' } })
+    const ids = albums.map((a) => a.id)
+    const [counts, views, covers] = await Promise.all([
+      this.db.photo.groupBy({ by: ['albumId', 'source'], where: { albumId: { in: ids }, status: 'READY' }, _count: true }),
+      this.db.dailyStat.groupBy({ by: ['albumId'], where: { albumId: { in: ids } }, _sum: { views: true } }),
+      this.covers(albums),
+    ])
+    const n = (id: string, s: string) => counts.find((c) => c.albumId === id && c.source === s)?._count ?? 0
+    return albums.map((a) => ({ id: a.id, token: a.token, nameA: a.nameA, nameB: a.nameB, eventDate: a.eventDate, stage: a.stage, usedBytes: a.usedBytes, cover: covers.get(a.id) ?? null, photographer: n(a.id, 'PHOTOGRAPHER'), guests: n(a.id, 'GUEST'), views: views.find((v) => v.albumId === a.id)?._sum.views ?? 0 }))
+  }
+  private async covers(albums: Album[]) {
+    const chosen = await this.db.photo.findMany({ where: { id: { in: albums.flatMap((a) => (a.coverId ? [a.coverId] : [])) }, status: 'READY' } })
+    const rest = albums.filter((a) => !chosen.some((p) => p.id === a.coverId)).map((a) => a.id)
+    const first = rest.length ? await this.db.photo.findMany({ where: { albumId: { in: rest }, kind: 'PHOTO', ...VISIBLE }, orderBy: [{ albumId: 'asc' }, { source: 'asc' }, { sortAt: 'asc' }], distinct: ['albumId'] }) : []
+    return new Map([...chosen, ...first].map((p) => [p.albumId, { k: mediaPath(albums.find((a) => a.id === p.albumId)!, p), r: p.width! / p.height!, h: p.thumbhash }]))
+  }
+
+  @Post()
+  async create(@Me() me: Photographer, @Body() body: unknown) {
+    const v = parse(albumCreate, body)
+    const q = await this.quota.assertWritable(me.id)
+    const album = await this.db.$transaction(async (tx) => {
+      // Serialises creations per account, so two tabs cannot exceed the plan.
+      await tx.$executeRaw`SELECT 1 FROM "Photographer" WHERE id = ${me.id}::uuid FOR UPDATE`
+      const count = await tx.album.count({ where: { photographerId: me.id, deletedAt: null } })
+      if (q.plan.albums !== null && count >= q.plan.albums) throw new AppError(409, 'album_limit', { limit: q.plan.albums })
+      return tx.album.create({ data: { ...this.albums.newTokens(), photographerId: me.id, nameA: v.nameA, nameB: v.nameB, eventDate: new Date(v.eventDate), locale: v.locale ?? me.locale, guestAlbumBytes: BigInt(limits.guestAlbumBytes), videoSeconds: limits.videoSeconds } })
+    })
+    return { id: album.id }
+  }
+
+  @Get(':albumId')
+  async one(@Me() me: Photographer, @AlbumParam() a: Album) {
+    const [groups, pending, reports, selected, guests, stats, leads, comments, couple, processing, link, cover] = await Promise.all([
+      this.db.photo.groupBy({ by: ['source'], where: { albumId: a.id, status: 'READY', visibility: { not: 'QUARANTINED' } }, _count: true }),
+      this.db.photo.count({ where: { albumId: a.id, visibility: 'PENDING', status: 'READY' } }),
+      this.db.report.count({ where: { albumId: a.id, resolvedAt: null } }),
+      this.db.selection.count({ where: { albumId: a.id } }),
+      this.db.guest.count({ where: { albumId: a.id, role: 'GUEST' } }),
+      this.db.dailyStat.aggregate({ where: { albumId: a.id }, _sum: { views: true, visitors: true, searches: true } }),
+      this.db.lead.count({ where: { albumId: a.id } }),
+      this.db.comment.count({ where: { photo: { albumId: a.id } } }),
+      this.db.guest.count({ where: { albumId: a.id, role: 'COUPLE' } }),
+      this.db.photo.count({ where: { albumId: a.id, status: 'PROCESSING' } }),
+      this.albums.link(a), this.covers([a]),
+    ])
+    const n = (s: string) => groups.find((g) => g.source === s)?._count ?? 0
+    const { pinHash, mediaKey: _m, faceConsentAt, ...rest } = a
+    return {
+      ...rest, title: albumTitle(a, a.locale), hasPin: !!pinHash, link, invite: `${env.APP_URL}/a/${a.token}/join?i=${a.inviteToken}`, live: `${env.APP_URL}/live/${a.liveToken}`,
+      facesAvailable: env.FACES_EU_ENABLED || !isEu(me.country), faceConsentAt, cover: cover.get(a.id) ?? null, guestAlbumGb: Math.round(Number(a.guestAlbumBytes) / GB),
+      counts: { photographer: n('PHOTOGRAPHER'), guests: n('GUEST'), pending, reports, selected, comments, processing, couple },
+      stats: { views: stats._sum.views ?? 0, visitors: stats._sum.visitors ?? 0, guests, uploads: n('GUEST'), searches: stats._sum.searches ?? 0, leads },
+      checklist: { peek: n('PHOTOGRAPHER') > 0, couple: couple > 0, faces: a.faceSearchMode !== 'off' },
+    }
+  }
+
+  @Put(':albumId')
+  async update(@AlbumParam() a: Album, @Body() body: unknown) {
+    const { guestAlbumGb, eventDate, expiresAt, coverId, ...v } = parse(albumUpdate, body)
+    const data: Prisma.AlbumUncheckedUpdateInput = { ...v, version: { increment: 1 } }
+    if (guestAlbumGb) data.guestAlbumBytes = BigInt(guestAlbumGb) * BigInt(GB)
+    if (eventDate) data.eventDate = new Date(eventDate)
+    if (expiresAt !== undefined) data.expiresAt = expiresAt ? new Date(expiresAt) : null
+    if (coverId !== undefined) {
+      if (coverId && !(await this.db.photo.count({ where: { id: coverId, albumId: a.id, kind: 'PHOTO' } }))) throw badRequest('invalid_input')
+      data.coverId = coverId
+    }
+    await this.db.album.update({ where: { id: a.id }, data })
+    if (v.premoderate === false && a.premoderate) await this.db.photo.updateMany({ where: { albumId: a.id, visibility: 'PENDING' }, data: { visibility: 'VISIBLE' } })
+    if (v.watermark !== undefined && v.watermark !== a.watermark) {
+      const ids = await this.db.photo.findMany({ where: { albumId: a.id, source: 'PHOTOGRAPHER', kind: 'PHOTO', status: 'READY', archivedAt: null }, select: { id: true } })
+      await this.queues.images('rerender', ids.map((p) => p.id))
+    }
+  }
+  @Put(':albumId/pin')
+  async pin(@AlbumParam() a: Album, @Body() body: unknown) {
+    const { pin } = parse(pinInput, body)
+    await this.db.album.update({ where: { id: a.id }, data: { pinHash: pin ? await argon2.hash(pin) : null } })
+  }
+  @Put(':albumId/faces')
+  async facesMode(@Me() me: Photographer, @AlbumParam() a: Album, @Body() body: unknown) {
+    const v = parse(facesEnable, body)
+    if (!v.enabled) { await this.faces.disable(a); return }
+    if (!env.FACES_EU_ENABLED && isEu(me.country)) throw new AppError(403, 'faces_region')
+    if (!v.coupleAgreed || !v.guestsNotified) throw badRequest('faces_consent')
+    await this.faces.enable(a)
+  }
+  @Delete(':albumId')
+  async remove(@AlbumParam() a: Album) { await this.albums.markDeleted(a) }
+
+  @Get(':albumId/qr.svg') @Header('Content-Type', 'image/svg+xml')
+  async qr(@AlbumParam() a: Album) { return Buffer.from(await QRCode.toString(await this.albums.link(a), { type: 'svg', margin: 0, errorCorrectionLevel: 'M' })) }
+  @Get(':albumId/card.pdf')
+  async card(@AlbumParam() a: Album, @Query('size') size: string, @Res() res: Response) {
+    const brand = await this.db.brand.findUniqueOrThrow({ where: { photographerId: a.photographerId } })
+    res.setHeader('Content-Type', 'application/pdf')
+    res.setHeader('Content-Disposition', `attachment; filename="qr-${a.eventDate.toISOString().slice(0, 10)}-${size === 'A5' ? 'A5' : 'A6'}.pdf"`)
+    res.end(await qrCard({ album: a, studio: brand.studioName, link: await this.albums.link(a), size: size === 'A5' ? 'A5' : 'A6' }))
+  }
+
+  @Post(':albumId/invite') @HttpCode(200)
+  async invite(@Me() me: Photographer, @AlbumParam() a: Album, @Body() body: unknown) {
+    const { email } = parse(inviteInput, body)
+    const url = `${env.APP_URL}/a/${a.token}/join?i=${a.inviteToken}`
+    if (email) {
+      const brand = await this.db.brand.findUniqueOrThrow({ where: { photographerId: me.id } })
+      await this.db.subscriber.upsert({ where: { albumId_email: { albumId: a.id, email } }, create: { albumId: a.id, email, role: 'COUPLE', locale: a.locale, unsubToken: randomToken() }, update: { role: 'COUPLE', unsubscribed: false } })
+      await this.notifier.send({ kind: 'coupleInvite', to: email, locale: a.locale as Locale, photographerId: me.id, replyTo: me.email, data: { album: albumTitle(a, a.locale), studio: brand.studioName, url } }, `invite-${a.id}-${email}-${Math.floor(Date.now() / 60_000)}`)
+    }
+    return { url }
+  }
+  /** Makes every previously shared invite and couple session useless. */
+  @Post(':albumId/invite/reset') @HttpCode(200)
+  async resetInvite(@AlbumParam() a: Album) {
+    await this.db.$transaction([this.db.album.update({ where: { id: a.id }, data: { inviteToken: randomToken(24) } }), this.db.guest.updateMany({ where: { albumId: a.id, role: 'COUPLE' }, data: { role: 'GUEST' } })])
+  }
+
+  /** Tells the couple and subscribed guests. Repeating the same stage never sends a second letter. */
+  @Post(':albumId/announce') @HttpCode(200)
+  async announce(@Me() me: Photographer, @AlbumParam() a: Album, @Body() body: unknown) {
+    const { stage } = parse(announceInput, body)
+    if (!(await this.db.photo.count({ where: { albumId: a.id, source: 'PHOTOGRAPHER', ...VISIBLE } }))) throw badRequest('nothing_to_announce')
+    await this.db.album.update({ where: { id: a.id }, data: { stage, version: { increment: 1 } } })
+    const field = stage === 'PEEK' ? 'notifiedPeek' : 'notifiedFull'
+    const brand = await this.db.brand.findUniqueOrThrow({ where: { photographerId: me.id } })
+    const link = await this.albums.link(a)
+    const subs = await this.db.subscriber.findMany({ where: { albumId: a.id, unsubscribed: false, [field]: null } })
+    for (const s of subs) {
+      const locale = s.locale as Locale
+      const what = stage === 'PEEK' ? phrases[locale].peek : phrases[locale].full
+      await this.notifier.send({ kind: s.role === 'COUPLE' ? 'albumReady' : 'guestReady', to: s.email, locale, photographerId: me.id, albumId: a.id, unsubToken: s.unsubToken, data: { album: albumTitle(a, locale), studio: brand.studioName, what, url: link + (s.role === 'COUPLE' || a.faceSearchMode === 'off' ? '' : '?tab=mine') } }, `${stage}-${s.id}`)
+      await this.db.subscriber.update({ where: { id: s.id }, data: { [field]: new Date() } })
+    }
+    return { sent: subs.length }
+  }
+}

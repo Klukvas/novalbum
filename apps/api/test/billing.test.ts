@@ -1,0 +1,96 @@
+import { createHmac, randomUUID } from 'node:crypto'
+import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
+import { entitlement } from '../src/core/quota'
+import { BillingService } from '../src/billing/billing.service'
+import { FakeProvider } from '../src/billing/fake'
+import { PaymentProvider } from '../src/billing/provider'
+import { album, Client, describeFile, guest, jpeg, start, studio } from './world'
+
+let w: Awaited<ReturnType<typeof start>>
+beforeAll(async () => { w = await start({ workers: false }) })
+afterAll(() => w.stop())
+
+const send = (body: object, secret = 'whsec_local') => { const raw = JSON.stringify(body); return fetch('http://127.0.0.1:4100/api/webhooks/billing', { method: 'POST', headers: { 'content-type': 'application/json', 'creem-signature': createHmac('sha256', secret).update(raw).digest('hex') }, body: raw }) }
+// Shape follows the event reference at docs.creem.io.
+const event = (photographerId: string, sub: string, eventType: string, status: string, o: { plan?: string; at?: number; id?: string; interval?: string } = {}) => ({
+  id: o.id ?? `evt_${randomUUID()}`, eventType, created_at: o.at ?? Date.now(),
+  object: { id: sub, object: 'subscription', product: { id: `prod_${o.plan ?? 'pro'}_${o.interval ?? 'month'}`, name: 'Pro' }, customer: { id: 'cust_1', email: 'x@example.com' }, status, current_period_end_date: '2027-01-15T12:00:00.000Z', updated_at: new Date(o.at ?? Date.now()).toISOString(), metadata: { photographer_id: photographerId }, mode: 'test' },
+})
+let s: Awaited<ReturnType<typeof studio>>, sub: string
+beforeEach(async () => { s = await studio(); sub = `sub_${randomUUID()}` })
+const plan = async (c: Client = s) => (await c.get('/auth/me')).body.plan
+
+test('bad signature changes nothing', async () => {
+  expect((await send(event(s.id, sub, 'subscription.active', 'active'), 'wrong')).status).toBe(401)
+  expect((await plan()).id).toBe('trial')
+})
+test('activation, duplicate delivery, late older event', async () => {
+  const now = Date.now(), e = event(s.id, sub, 'subscription.active', 'active', { at: now })
+  expect(await (await send(e)).json()).toEqual({ outcome: 'applied' })
+  expect(await (await send(e)).json()).toEqual({ outcome: 'duplicate' })
+  expect(await plan()).toMatchObject({ id: 'pro', status: 'ACTIVE', bytes: 1_000_000_000_000 })
+  expect(await (await send(event(s.id, sub, 'subscription.past_due', 'past_due', { at: now - 60_000 }))).json()).toEqual({ outcome: 'stale' })
+  expect((await plan()).status).toBe('ACTIVE')
+})
+test('the same event delivered ten times in parallel is applied once', async () => {
+  const e = event(s.id, sub, 'subscription.paid', 'active')
+  const out = await Promise.all(Array.from({ length: 10 }, async () => ((await (await send(e)).json()) as { outcome: string }).outcome))
+  expect(out.filter((o) => o === 'applied')).toHaveLength(1)
+  expect(out.filter((o) => o === 'duplicate')).toHaveLength(9)
+})
+test('failed payment: grace keeps everything working, then view only, payment restores', async () => {
+  await send(event(s.id, sub, 'subscription.active', 'active'))
+  const a = await album(s), g = await guest(a.token)
+  await send(event(s.id, sub, 'subscription.past_due', 'past_due'))
+  const first = await plan()
+  expect(first).toMatchObject({ status: 'PAST_DUE', readOnly: false })
+  await send(event(s.id, sub, 'subscription.past_due', 'past_due'))
+  expect((await plan()).graceUntil).toBe(first.graceUntil) // repeated failures do not extend grace
+  await w.db.subscription.update({ where: { photographerId: s.id }, data: { graceUntil: new Date(Date.now() - 1000) } })
+  expect((await plan()).readOnly).toBe(true)
+  const files = [describeFile(await jpeg())]
+  expect((await s.post(`/studio/albums/${a.id}/uploads`, { files })).body.error).toBe('read_only')
+  expect((await g.post(`/g/${a.token}/uploads`, { files })).body.error).toBe('read_only')
+  expect((await g.get(`/g/${a.token}`)).body).toMatchObject({ readOnly: true, guestUploads: false })
+  expect((await g.get(`/g/${a.token}/items?section=guests`)).status).toBe(200)
+  await send(event(s.id, sub, 'subscription.paid', 'active'))
+  expect(await plan()).toMatchObject({ readOnly: false, graceUntil: null })
+})
+test('plan change, scheduled cancel, end', async () => {
+  await send(event(s.id, sub, 'subscription.active', 'active', { plan: 'start' }))
+  await send(event(s.id, sub, 'subscription.update', 'active', { plan: 'studio' }))
+  expect(await plan()).toMatchObject({ id: 'studio', customDomain: true })
+  await send(event(s.id, sub, 'subscription.scheduled_cancel', 'scheduled_cancel', { plan: 'studio' }))
+  expect(await plan()).toMatchObject({ id: 'studio', readOnly: false, cancelAt: '2027-01-15T12:00:00.000Z' })
+  await send(event(s.id, sub, 'subscription.canceled', 'canceled', { plan: 'studio' }))
+  expect(await plan()).toMatchObject({ id: 'trial', readOnly: false })
+  await w.db.photographer.update({ where: { id: s.id }, data: { usedBytes: 20_000_000_000n } })
+  expect((await plan()).readOnly).toBe(true) // more data than the free plan holds
+})
+test('a second live subscription never replaces the first', async () => {
+  await send(event(s.id, sub, 'subscription.active', 'active'))
+  expect(await (await send(event(s.id, `sub_${randomUUID()}`, 'subscription.active', 'active', { plan: 'start' }))).json()).toEqual({ outcome: 'conflict' })
+  expect((await plan()).id).toBe('pro')
+})
+test('downgrade below used space is refused before any charge', async () => {
+  await send(event(s.id, sub, 'subscription.active', 'active'))
+  await w.db.photographer.update({ where: { id: s.id }, data: { usedBytes: 300_000_000_000n } })
+  expect((await s.post('/studio/billing/checkout', { planId: 'start', interval: 'month' })).body.error).toBe('plan_too_small')
+})
+test('checkout through the local provider ends with a signed webhook; reconcile repairs a lost one', async () => {
+  const { body } = await s.post('/studio/billing/checkout', { planId: 'start', interval: 'month' })
+  expect((await plan()).id).toBe('trial') // redirects never grant anything
+  await new Client().post('/fake-billing/pay', { id: new URL(body.url).searchParams.get('id') })
+  expect((await plan()).id).toBe('start')
+  await w.db.subscription.update({ where: { photographerId: s.id }, data: { planId: 'pro' } })
+  expect(w.app.get(PaymentProvider)).toBeInstanceOf(FakeProvider)
+  await w.app.get(BillingService).reconcile()
+  expect((await plan()).id).toBe('start')
+})
+test('entitlement is time based', () => {
+  const p = (id: string, bytes: bigint, albums: number | null) => ({ id, bytes, albums }) as never
+  const base = { status: 'PAST_DUE', cancelAt: null, plan: p('pro', 100n, null) }, trial = p('trial', 10n, 1), now = new Date('2026-06-15')
+  expect(entitlement({ ...base, graceUntil: new Date('2026-06-16') } as never, trial, { bytes: 5n, albums: 3 }, now).readOnly).toBe(false)
+  expect(entitlement({ ...base, graceUntil: new Date('2026-06-14') } as never, trial, { bytes: 5n, albums: 3 }, now).readOnly).toBe(true)
+  expect(entitlement({ ...base, status: 'ACTIVE', cancelAt: new Date('2026-06-14') } as never, trial, { bytes: 5n, albums: 1 }, now)).toMatchObject({ readOnly: false, plan: { id: 'trial' } })
+})

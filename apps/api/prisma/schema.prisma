@@ -1,0 +1,459 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  extensions = [vector]
+}
+
+enum SubStatus {
+  TRIAL
+  ACTIVE
+  PAST_DUE
+  READ_ONLY
+  CANCELED
+}
+enum AlbumStage {
+  BEFORE
+  PEEK
+  FULL
+}
+/// B is reserved: embeddings are computed on demand and never stored.
+enum FaceSearchMode {
+  off
+  A
+  B
+}
+enum DownloadMode {
+  OFF
+  WEB
+  ORIGINAL
+}
+enum DownloadScope {
+  ALL
+  GUESTS
+}
+enum Source {
+  PHOTOGRAPHER
+  GUEST
+}
+enum MediaKind {
+  PHOTO
+  VIDEO
+}
+enum MediaStatus {
+  UPLOADING
+  PROCESSING
+  READY
+  FAILED
+}
+enum Visibility {
+  VISIBLE
+  PENDING
+  HIDDEN
+  QUARANTINED
+}
+enum Role {
+  GUEST
+  COUPLE
+  PHOTOGRAPHER
+}
+enum LeadStatus {
+  NEW
+  IN_PROGRESS
+  CLOSED
+}
+enum ExportStatus {
+  QUEUED
+  RUNNING
+  READY
+  FAILED
+  EXPIRED
+}
+
+model Photographer {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  email           String    @unique
+  passwordHash    String
+  locale          String    @default("uk")
+  country         String    @default("UA")
+  notify          Json
+  emailVerifiedAt DateTime? @db.Timestamptz
+  /// Sum of original bytes, reserved at upload start and released on delete.
+  usedBytes       BigInt    @default(0)
+  quotaWarned     Int       @default(0)
+  deleteAfter     DateTime? @db.Timestamptz
+  createdAt       DateTime  @default(now()) @db.Timestamptz
+  brand           Brand?
+  subscription    Subscription?
+  albums          Album[]
+  sessions        Session[]
+  authTokens      AuthToken[]
+  leads           Lead[]
+}
+
+model Session {
+  id             String       @id
+  photographerId String       @db.Uuid
+  photographer   Photographer @relation(fields: [photographerId], references: [id], onDelete: Cascade)
+  expiresAt      DateTime     @db.Timestamptz
+  createdAt      DateTime     @default(now()) @db.Timestamptz
+  @@index([photographerId])
+}
+
+model AuthToken {
+  id             String       @id
+  photographerId String       @db.Uuid
+  photographer   Photographer @relation(fields: [photographerId], references: [id], onDelete: Cascade)
+  kind           String
+  expiresAt      DateTime     @db.Timestamptz
+  usedAt         DateTime?    @db.Timestamptz
+}
+
+model Brand {
+  photographerId String       @id @db.Uuid
+  photographer   Photographer @relation(fields: [photographerId], references: [id], onDelete: Cascade)
+  studioName     String
+  logoKey        String?
+  accent         String?
+  fontPair       String       @default("journal")
+  theme          String       @default("light")
+  linkUrl        String?
+  about          String?
+  leadMode       String       @default("FORM")
+  leadUrl        String?
+  customDomain   String?      @unique
+}
+
+model Plan {
+  id           String         @id
+  name         String
+  priceMonth   Int
+  priceYear    Int
+  currency     String
+  bytes        BigInt
+  albums       Int?
+  customDomain Boolean
+  fullBranding Boolean
+  sort         Int
+  active       Boolean        @default(true)
+  subs         Subscription[]
+}
+
+model Subscription {
+  photographerId    String       @id @db.Uuid
+  photographer      Photographer @relation(fields: [photographerId], references: [id], onDelete: Cascade)
+  planId            String
+  plan              Plan         @relation(fields: [planId], references: [id])
+  status            SubStatus    @default(TRIAL)
+  interval          String       @default("month")
+  provider          String?
+  externalId        String?      @unique
+  customerId        String?
+  periodEnd         DateTime?    @db.Timestamptz
+  graceUntil        DateTime?    @db.Timestamptz
+  cancelAt          DateTime?    @db.Timestamptz
+  /// Provider's own timestamp of the applied state. Older events never overwrite newer ones.
+  providerUpdatedAt DateTime?    @db.Timestamptz
+  updatedAt         DateTime     @updatedAt @db.Timestamptz
+}
+
+model BillingEvent {
+  id         String   @id
+  type       String
+  outcome    String
+  payload    Json
+  receivedAt DateTime @default(now()) @db.Timestamptz
+}
+
+model Album {
+  id               String         @id @default(uuid(7)) @db.Uuid
+  photographerId   String         @db.Uuid
+  photographer     Photographer   @relation(fields: [photographerId], references: [id], onDelete: Cascade)
+  token            String         @unique
+  liveToken        String         @unique
+  inviteToken      String         @unique
+  /// Unguessable prefix of every public preview of this album.
+  mediaKey         String         @unique
+  nameA            String
+  nameB            String?
+  eventDate        DateTime       @db.Date
+  locale           String         @default("uk")
+  stage            AlbumStage     @default(BEFORE)
+  coverId          String?        @db.Uuid
+  guestUploads     Boolean        @default(true)
+  premoderate      Boolean        @default(false)
+  comments         Boolean        @default(true)
+  download         DownloadMode   @default(WEB)
+  downloadScope    DownloadScope  @default(ALL)
+  watermark        Boolean        @default(false)
+  keepGps          Boolean        @default(false)
+  selectionLimit   Int            @default(50)
+  selectionSentAt  DateTime?      @db.Timestamptz
+  guestAlbumBytes  BigInt         @default(20000000000)
+  videoSeconds     Int            @default(60)
+  pinHash          String?
+  faceSearchMode   FaceSearchMode @default(off)
+  faceConsentAt    DateTime?      @db.Timestamptz
+  usedBytes        BigInt         @default(0)
+  guestUsedBytes   BigInt         @default(0)
+  /// Bumped on every visible change, lets clients poll cheaply.
+  version          Int            @default(0)
+  expiresAt        DateTime?      @db.Date
+  archiveNoticeAt  DateTime?      @db.Timestamptz
+  deletedAt        DateTime?      @db.Timestamptz
+  createdAt        DateTime       @default(now()) @db.Timestamptz
+  photos           Photo[]
+  guests           Guest[]
+  subscribers      Subscriber[]
+  exports          Export[]
+  reports          Report[]
+  decisions        Decision[]
+  selections       Selection[]
+  faces            Face[]
+  stops            FaceStop[]
+  leads            Lead[]
+  stats            DailyStat[]
+  @@index([photographerId, createdAt])
+}
+
+model Guest {
+  id         String     @id @default(uuid(7)) @db.Uuid
+  albumId    String     @db.Uuid
+  album      Album      @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  role       Role       @default(GUEST)
+  name       String?
+  tokenHash  String     @unique
+  bytes      BigInt     @default(0)
+  files      Int        @default(0)
+  under16    Boolean    @default(false)
+  createdAt  DateTime   @default(now()) @db.Timestamptz
+  photos     Photo[]
+  comments   Comment[]
+  reactions  Reaction[]
+  matches    FaceMatch[]
+  @@index([albumId])
+}
+
+model Photo {
+  id          String      @id @db.Uuid
+  albumId     String      @db.Uuid
+  album       Album       @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  source      Source
+  guestId     String?     @db.Uuid
+  guest       Guest?      @relation(fields: [guestId], references: [id], onDelete: SetNull)
+  kind        MediaKind
+  status      MediaStatus @default(UPLOADING)
+  visibility  Visibility  @default(VISIBLE)
+  /// Set by the "hide me" stop list, independent of moderation.
+  faceHidden  Boolean     @default(false)
+  filename    String
+  mime        String
+  bytes       BigInt
+  sha256      String
+  width       Int?
+  height      Int?
+  thumbhash   String?
+  durationMs  Int?
+  hls         Boolean     @default(false)
+  takenAt     DateTime?   @db.Timestamptz
+  sortAt      DateTime    @db.Timestamptz
+  /// Unguessable part of the public preview path.
+  secret      String
+  uploadId    String?
+  hasLarge    Boolean     @default(false)
+  facesDone   Boolean     @default(false)
+  archivedAt  DateTime?   @db.Timestamptz
+  error       String?
+  quarantinedAt DateTime? @db.Timestamptz
+  createdAt   DateTime    @default(now()) @db.Timestamptz
+  readyAt     DateTime?   @db.Timestamptz
+  comments    Comment[]
+  reactions   Reaction[]
+  selections  Selection[]
+  faces       Face[]
+  matches     FaceMatch[]
+  @@unique([albumId, sha256])
+  @@index([albumId, source, status, visibility, sortAt, id])
+  @@index([status, createdAt])
+}
+
+model Reaction {
+  photoId   String   @db.Uuid
+  photo     Photo    @relation(fields: [photoId], references: [id], onDelete: Cascade)
+  guestId   String   @db.Uuid
+  guest     Guest    @relation(fields: [guestId], references: [id], onDelete: Cascade)
+  kind      String
+  createdAt DateTime @default(now()) @db.Timestamptz
+  @@id([photoId, guestId])
+}
+
+model Comment {
+  id         String     @id @default(uuid(7)) @db.Uuid
+  photoId    String     @db.Uuid
+  photo      Photo      @relation(fields: [photoId], references: [id], onDelete: Cascade)
+  guestId    String?    @db.Uuid
+  guest      Guest?     @relation(fields: [guestId], references: [id], onDelete: Cascade)
+  parentId   String?    @db.Uuid
+  parent     Comment?   @relation("Replies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies    Comment[]  @relation("Replies")
+  role       Role       @default(GUEST)
+  body       String
+  visibility Visibility @default(VISIBLE)
+  createdAt  DateTime   @default(now()) @db.Timestamptz
+  @@index([photoId, createdAt])
+}
+
+/// The couple's shared shortlist.
+model Selection {
+  albumId   String   @db.Uuid
+  album     Album    @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  photoId   String   @db.Uuid
+  photo     Photo    @relation(fields: [photoId], references: [id], onDelete: Cascade)
+  note      String?
+  createdAt DateTime @default(now()) @db.Timestamptz
+  @@id([albumId, photoId])
+}
+
+model Report {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  albumId    String    @db.Uuid
+  album      Album     @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  target     String
+  targetId   String    @db.Uuid
+  guestId    String    @db.Uuid
+  reason     String
+  note       String?
+  resolvedAt DateTime? @db.Timestamptz
+  createdAt  DateTime  @default(now()) @db.Timestamptz
+  @@unique([target, targetId, guestId])
+  @@index([albumId, resolvedAt])
+}
+
+/// Moderation log with reasons (DSA statement of reasons).
+model Decision {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  albumId   String   @db.Uuid
+  album     Album    @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  target    String
+  targetId  String   @db.Uuid
+  action    String
+  actor     String
+  reason    String?
+  createdAt DateTime @default(now()) @db.Timestamptz
+  @@index([albumId, createdAt])
+}
+
+/// Notice and action form. Survives album deletion.
+model LegalNotice {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  url       String
+  reason    String
+  name      String?
+  email     String
+  albumId   String?  @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz
+}
+
+model Subscriber {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  albumId      String    @db.Uuid
+  album        Album     @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  email        String
+  role         Role      @default(GUEST)
+  locale       String
+  unsubToken   String    @unique
+  consentAt    DateTime  @default(now()) @db.Timestamptz
+  unsubscribed Boolean   @default(false)
+  notifiedPeek DateTime? @db.Timestamptz
+  notifiedFull DateTime? @db.Timestamptz
+  @@unique([albumId, email])
+}
+
+model Lead {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  photographerId String       @db.Uuid
+  photographer   Photographer @relation(fields: [photographerId], references: [id], onDelete: Cascade)
+  albumId        String?      @db.Uuid
+  album          Album?       @relation(fields: [albumId], references: [id], onDelete: SetNull)
+  name           String
+  contact        String
+  eventType      String?
+  eventDate      DateTime?    @db.Date
+  message        String?
+  status         LeadStatus   @default(NEW)
+  createdAt      DateTime     @default(now()) @db.Timestamptz
+  @@index([photographerId, createdAt])
+}
+
+model Export {
+  id        String       @id @default(uuid(7)) @db.Uuid
+  token     String       @unique
+  albumId   String       @db.Uuid
+  album     Album        @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  status    ExportStatus @default(QUEUED)
+  photoIds  String[]     @db.Uuid
+  original  Boolean      @default(false)
+  email     String?
+  locale    String       @default("uk")
+  done      Int          @default(0)
+  parts     Json         @default("[]")
+  expiresAt DateTime     @db.Timestamptz
+  createdAt DateTime     @default(now()) @db.Timestamptz
+}
+
+/// Crop only. Mode B needs these without stored embeddings, hence two tables.
+model Face {
+  id        String         @id @default(uuid(7)) @db.Uuid
+  albumId   String         @db.Uuid
+  album     Album          @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  photoId   String         @db.Uuid
+  photo     Photo          @relation(fields: [photoId], references: [id], onDelete: Cascade)
+  cropKey   String
+  score     Float
+  size      Int
+  embedding FaceEmbedding?
+  @@index([photoId])
+  @@index([albumId])
+}
+
+model FaceEmbedding {
+  faceId    String                     @id @db.Uuid
+  face      Face                       @relation(fields: [faceId], references: [id], onDelete: Cascade)
+  albumId   String                     @db.Uuid
+  photoId   String                     @db.Uuid
+  model     String
+  embedding Unsupported("vector(128)")
+  @@index([albumId])
+}
+
+/// "Hide me" list. Used for nothing except hiding photos of this album.
+model FaceStop {
+  id        String                     @id @default(uuid(7)) @db.Uuid
+  albumId   String                     @db.Uuid
+  album     Album                      @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  embedding Unsupported("vector(128)")
+  createdAt DateTime                   @default(now()) @db.Timestamptz
+  @@index([albumId])
+}
+
+/// Search result: photo ids only, no biometric data.
+model FaceMatch {
+  guestId String @db.Uuid
+  guest   Guest  @relation(fields: [guestId], references: [id], onDelete: Cascade)
+  photoId String @db.Uuid
+  photo   Photo  @relation(fields: [photoId], references: [id], onDelete: Cascade)
+  @@id([guestId, photoId])
+}
+
+model DailyStat {
+  albumId  String   @db.Uuid
+  album    Album    @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  day      DateTime @db.Date
+  views    Int      @default(0)
+  visitors Int      @default(0)
+  searches Int      @default(0)
+  @@id([albumId, day])
+}

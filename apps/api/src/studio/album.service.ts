@@ -1,0 +1,60 @@
+import { Injectable } from '@nestjs/common'
+import type { Album, Photo } from '@prisma/client'
+import { hash, randomToken } from '../core/crypto'
+import { Db, Tx } from '../core/db'
+import { env } from '../core/env'
+import { Queues } from '../core/queues'
+import { Quota } from '../core/quota'
+import { originalKey, purgeCdn, Storage } from '../core/storage'
+
+export const mediaPath = (album: { mediaKey: string }, photo: { secret: string }) => `${album.mediaKey}/${photo.secret}`
+export const albumTitle = (a: { nameA: string; nameB: string | null }, locale = 'uk') => (a.nameB ? `${a.nameA} ${{ uk: 'і', pl: 'i', en: '&' }[locale] ?? '&'} ${a.nameB}` : a.nameA)
+
+@Injectable()
+export class AlbumService {
+  constructor(private readonly db: Db, private readonly storage: Storage, private readonly quota: Quota, private readonly queues: Queues) {}
+
+  async link(album: Album) {
+    const brand = await this.db.brand.findUnique({ where: { photographerId: album.photographerId } })
+    const base = brand?.customDomain ? `https://${brand.customDomain}` : env.APP_URL
+    return `${base}/a/${album.token}`
+  }
+  newTokens() { return { token: randomToken(12), liveToken: randomToken(18), inviteToken: randomToken(24), mediaKey: randomToken(12) } }
+  bump(albumId: string, tx: Tx = this.db) { return tx.album.update({ where: { id: albumId }, data: { version: { increment: 1 } } }) }
+
+  /** Rows go first, so a crash leaves orphaned files for cleanup and never broken entries in the gallery. */
+  async deletePhotos(album: Album, photos: Photo[]) {
+    if (!photos.length) return
+    await this.db.$transaction(async (tx) => {
+      for (const p of photos) if ((await tx.photo.deleteMany({ where: { id: p.id } })).count) await this.quota.release(tx, p)
+      await tx.album.updateMany({ where: { id: album.id, coverId: { in: photos.map((p) => p.id) } }, data: { coverId: null } })
+      await tx.album.update({ where: { id: album.id }, data: { version: { increment: 1 } } })
+    }, { timeout: 60_000 })
+    const items = photos.map((p) => ({ key: originalKey(album.id, p.id), media: mediaPath(album, p) + '/', uploadId: p.uploadId, crops: `a/${album.id}/f/${p.id}/` }))
+    await this.queues.cleanup('photos', { items }, `photos-${hash(items.map((i) => i.key).join()).slice(0, 24)}`)
+  }
+  async wipePhotoFiles(items: { key: string; media: string; uploadId: string | null; crops: string }[]) {
+    for (const i of items) {
+      if (i.uploadId) await this.storage.abortMultipart(i.key, i.uploadId)
+      const gone = await this.storage.removePrefix('media', i.media)
+      await this.storage.removePrefix('originals', i.crops)
+      await this.storage.remove('originals', [i.key])
+      await this.storage.remove('archive', [i.key])
+      await purgeCdn(gone)
+    }
+  }
+  /** Removes public previews but keeps the original and the row: used for quarantine. */
+  async hideFiles(album: Album, photo: Photo) { await purgeCdn(await this.storage.removePrefix('media', mediaPath(album, photo) + '/')) }
+
+  /** Runs after every media job: whatever was deleted or quarantined meanwhile must not leave files behind. */
+  async sweepAfterJob(before: Photo & { album: Album }) {
+    const now = await this.db.photo.findUnique({ where: { id: before.id }, include: { album: { select: { deletedAt: true } } } })
+    if (now && !now.album.deletedAt) { if (now.visibility === 'QUARANTINED') await this.hideFiles(before.album, now); return }
+    await this.wipePhotoFiles([{ key: originalKey(before.albumId, before.id), media: mediaPath(before.album, now ?? before) + '/', uploadId: null, crops: `a/${before.albumId}/f/${before.id}/` }])
+  }
+
+  async markDeleted(album: Album) {
+    await this.db.album.update({ where: { id: album.id }, data: { deletedAt: new Date() } })
+    await this.queues.cleanup('album', { albumId: album.id }, `album-${album.id}`)
+  }
+}

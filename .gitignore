@@ -1,0 +1,17 @@
+node_modules
+dist
+.next
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+*.log
+.plans/
+coverage
+test-results
+playwright-report
+services/faces/.venv
+__pycache__
+*.pyc
+qa/out
+next-env.d.ts
