@@ -1,0 +1,8 @@
+{
+  "compilerOptions": {
+    "target": "ES2022", "lib": ["dom", "dom.iterable", "ES2023", "webworker"], "module": "esnext", "moduleResolution": "bundler", "strict": true, "noUncheckedIndexedAccess": true, "noEmit": true,
+    "esModuleInterop": true, "skipLibCheck": true, "resolveJsonModule": true, "isolatedModules": true, "allowJs": false, "jsx": "react-jsx", "incremental": true, "allowImportingTsExtensions": true,
+    "plugins": [{ "name": "next" }], "paths": { "@/*": ["./src/*"] }
+  },
+  "include": ["next-env.d.ts", "src", "messages", ".next/types/**/*.ts", ".next/dev/types/**/*.ts", "next.config.ts"], "exclude": ["node_modules"]
+}

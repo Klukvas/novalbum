@@ -1,2 +1,2 @@
-packages: [config, packages/*, apps/*]
+packages: [config, packages/*, apps/*, scripts]
 onlyBuiltDependencies: ["@prisma/engines", prisma, "@prisma/client", argon2, sharp, "@nestjs/core", msgpackr-extract, "@swc/core", esbuild]

@@ -1,0 +1,557 @@
+# Shared
+common.close	Закрити	Zamknij	Close
+common.back	Назад	Wstecz	Back
+common.next	Далі	Dalej	Next
+common.save	Зберегти	Zapisz	Save
+common.saved	Збережено	Zapisano	Saved
+common.cancel	Скасувати	Anuluj	Cancel
+common.delete	Видалити	Usuń	Delete
+common.sure	Точно видалити?	Na pewno usunąć?	Delete for good?
+common.hide	Приховати	Ukryj	Hide
+common.show	Показати	Pokaż	Show
+common.approve	Опублікувати	Opublikuj	Publish
+common.copy	Копіювати	Kopiuj	Copy
+common.copied	Посилання скопійовано	Link skopiowany	Link copied
+common.retry	Спробувати ще раз	Spróbuj ponownie	Try again
+common.done	Готово	Gotowe	Done
+common.email	E-mail	E-mail	Email
+common.name	Ім’я	Imię	Name
+common.language	Мова	Język	Language
+common.dark	Темна тема	Ciemny motyw	Dark theme
+common.download	Завантажити	Pobierz	Download
+common.guest	Гість	Gość	Guest
+common.skip	До вмісту	Do treści	Skip to content
+common.photos	{n, plural, one {# фото} few {# фото} many {# фото} other {# фото}}	{n, plural, one {# zdjęcie} few {# zdjęcia} many {# zdjęć} other {# zdjęcia}}	{n, plural, one {# photo} other {# photos}}
+common.notFoundTitle	Тут нічого немає	Tu nic nie ma	Nothing here
+common.notFoundText	Можливо, посилання скопійоване не повністю або альбом уже закрито. Скануйте QR ще раз чи напишіть фотографу.	Link mógł się skopiować niecały albo album jest już zamknięty. Zeskanuj QR jeszcze raz lub napisz do fotografa.	The link may be incomplete, or the album is closed. Scan the QR code again or ask the photographer.
+common.errorTitle	Сторінка не відкрилась	Strona się nie otworzyła	The page did not open
+common.errorText	Це збій на нашому боці, фото на місці. Оновіть сторінку за хвилину.	To błąd po naszej stronie, zdjęcia są bezpieczne. Odśwież stronę za minutę.	This is a fault on our side, the photos are safe. Refresh in a minute.
+# Errors: always say what to do
+errors.offline	Немає зв’язку. Перевірте інтернет і спробуйте ще раз.	Brak połączenia. Sprawdź internet i spróbuj ponownie.	You are offline. Check the connection and try again.
+errors.server_error	Не вдалося. Спробуйте ще раз за хвилину.	Nie udało się. Spróbuj ponownie za minutę.	That did not work. Try again in a minute.
+errors.bad_request	Не вдалося. Оновіть сторінку й спробуйте ще раз.	Nie udało się. Odśwież stronę i spróbuj ponownie.	That did not work. Refresh the page and try again.
+errors.invalid_input	Перевірте, чи все заповнено правильно.	Sprawdź, czy wszystko jest poprawnie wypełnione.	Check that everything is filled in correctly.
+errors.not_found	Цього вже немає. Оновіть сторінку.	Tego już nie ma. Odśwież stronę.	This is gone. Refresh the page.
+errors.rate_limited	Забагато спроб поспіль. Зачекайте кілька хвилин.	Za dużo prób naraz. Poczekaj kilka minut.	Too many tries in a row. Wait a few minutes.
+errors.guest_required	Оновіть сторінку й спробуйте ще раз.	Odśwież stronę i spróbuj ponownie.	Refresh the page and try again.
+errors.signed_out	Увійдіть ще раз, щоб продовжити.	Zaloguj się ponownie, aby kontynuować.	Sign in again to continue.
+errors.robot	Не вдалося перевірити браузер. Оновіть сторінку.	Nie udało się sprawdzić przeglądarki. Odśwież stronę.	We could not check your browser. Refresh the page.
+errors.rude	Перефразуйте, будь ласка: тут є слово, якого краще уникнути.	Napisz to inaczej: jest tu słowo, którego lepiej unikać.	Please rephrase, one of the words is better left out.
+errors.unsupported_type	Цей формат не підійде. Додайте JPEG, PNG, HEIC, WebP, MP4 або MOV.	Ten format się nie nada. Dodaj JPEG, PNG, HEIC, WebP, MP4 lub MOV.	This format will not work. Add JPEG, PNG, HEIC, WebP, MP4 or MOV.
+errors.unsupported_file	Не вдалося відкрити зображення. Виберіть JPEG або PNG.	Nie udało się otworzyć obrazu. Wybierz JPEG lub PNG.	The image did not open. Choose a JPEG or PNG.
+errors.photo_too_large	Фото понад 100 МБ. Збережіть його меншим і додайте знову.	Zdjęcie ma ponad 100 MB. Zapisz je w mniejszym rozmiarze i dodaj ponownie.	The photo is over 100 MB. Save a smaller copy and add it again.
+errors.video_too_large	Відео понад 300 МБ. Обріжте його й додайте знову.	Film ma ponad 300 MB. Przytnij go i dodaj ponownie.	The video is over 300 MB. Trim it and add it again.
+errors.video_too_long	Відео задовге. Обріжте його до хвилини й додайте знову.	Film jest za długi. Przytnij go do minuty i dodaj ponownie.	The video is too long. Trim it to a minute and add it again.
+errors.broken_file	Файл пошкоджений. Збережіть його ще раз і додайте знову.	Plik jest uszkodzony. Zapisz go ponownie i dodaj jeszcze raz.	The file is damaged. Save it again and add it once more.
+errors.processing_failed	Не вдалося обробити файл. Додайте його ще раз.	Nie udało się przetworzyć pliku. Dodaj go jeszcze raz.	We could not process the file. Add it once more.
+errors.unreadable	Телефон не віддав файл. Відкрийте його в галереї й додайте знову.	Telefon nie udostępnił pliku. Otwórz go w galerii i dodaj ponownie.	The phone did not hand over the file. Open it in your gallery and add it again.
+errors.interrupted	Зв’язок обірвався. Натисніть «Спробувати ще раз».	Połączenie zostało przerwane. Naciśnij „Spróbuj ponownie”.	The connection dropped. Press “Try again”.
+errors.upload_restart	Завантаження застаріло. Додайте файл ще раз.	Przesyłanie wygasło. Dodaj plik jeszcze raz.	The upload expired. Add the file once more.
+errors.size_mismatch	Файл дійшов не повністю. Спробуйте ще раз.	Plik dotarł niekompletny. Spróbuj ponownie.	The file arrived incomplete. Try again.
+errors.uploading_elsewhere	Цей файл зараз додає хтось інший. Він скоро з’явиться в альбомі.	Ktoś inny właśnie dodaje ten plik. Zaraz pojawi się w albumie.	Someone else is adding this file right now. It will show up shortly.
+errors.blocked	Цей файл прибрали з альбому, додати його знову не можна.	Ten plik usunięto z albumu i nie można go dodać ponownie.	This file was removed from the album and cannot be added again.
+errors.quota_exceeded	Місце закінчилось. Видаліть зайве або змініть тариф.	Skończyło się miejsce. Usuń zbędne pliki lub zmień plan.	Storage is full. Remove what you do not need or change the plan.
+errors.album_full	В альбомі закінчилось місце. Напишіть фотографу.	W albumie skończyło się miejsce. Napisz do fotografa.	The album is full. Let the photographer know.
+errors.album_guest_limit	Місце для фото гостей закінчилось. Напишіть фотографу.	Skończyło się miejsce na zdjęcia gości. Napisz do fotografa.	There is no room left for guest photos. Let the photographer know.
+errors.guest_limit	Ви додали максимум для одного гостя. Видаліть частину своїх фото, щоб додати інші.	To maksimum dla jednego gościa. Usuń część swoich zdjęć, aby dodać inne.	You reached the limit for one guest. Delete some of your photos to add others.
+errors.uploads_off	Фотограф вимкнув додавання фото. Дивитися альбом можна й далі.	Fotograf wyłączył dodawanie zdjęć. Album nadal można oglądać.	The photographer turned uploads off. You can still view the album.
+errors.read_only	Альбом зараз лише для перегляду.	Album jest teraz tylko do oglądania.	The album is view only right now.
+errors.comments_off	Коментарі в цьому альбомі вимкнено.	Komentarze w tym albumie są wyłączone.	Comments are off in this album.
+errors.download_off	Фотограф вимкнув завантаження. Напишіть йому, якщо потрібне це фото.	Fotograf wyłączył pobieranie. Napisz do niego, jeśli potrzebujesz tego zdjęcia.	The photographer turned downloads off. Write to them if you need this photo.
+errors.nothing_to_download	Тут поки немає фото для завантаження.	Nie ma tu jeszcze zdjęć do pobrania.	There are no photos to download here yet.
+errors.wrong_pin	Код не підійшов. Перевірте запрошення й спробуйте ще раз.	Kod się nie zgadza. Sprawdź zaproszenie i spróbuj ponownie.	That code did not match. Check the invitation and try again.
+errors.pin_locked	П’ять спроб використано. Зачекайте 15 хвилин.	Wykorzystano pięć prób. Poczekaj 15 minut.	That was five tries. Wait 15 minutes.
+errors.link_expired	Посилання вже не діє. Попросіть нове.	Link już nie działa. Poproś o nowy.	The link no longer works. Ask for a new one.
+errors.no_face	На фото не видно обличчя. Зробіть селфі при світлі, дивлячись у камеру.	Nie widać twarzy. Zrób selfie przy świetle, patrząc w obiektyw.	We cannot see a face. Take the selfie in good light, looking at the camera.
+errors.many_faces	У кадрі кілька облич. Зробіть селфі, де ви самі.	W kadrze jest kilka twarzy. Zrób selfie w pojedynkę.	There are several faces. Take a selfie with just you.
+errors.faces_busy	Пошук зараз зайнятий. Спробуйте за хвилину.	Wyszukiwanie jest teraz zajęte. Spróbuj za minutę.	Search is busy. Try again in a minute.
+errors.faces_off	Пошук за обличчям у цьому альбомі вимкнено.	Wyszukiwanie po twarzy jest w tym albumie wyłączone.	Face search is off in this album.
+errors.faces_consent	Поставте позначку про згоду, щоб продовжити.	Zaznacz zgodę, aby kontynuować.	Tick the consent box to continue.
+errors.faces_region	Для акаунтів із ЄС пошук за обличчям поки недоступний.	Dla kont z UE wyszukiwanie po twarzy nie jest jeszcze dostępne.	Face search is not yet available for EU accounts.
+errors.face_hidden	Ви просили не обробляти ваше обличчя, тому пошук нічого не покаже. Щоб змінити це, напишіть фотографу.	Prosisz o nieprzetwarzanie twarzy, więc wyszukiwanie nic nie pokaże. Aby to zmienić, napisz do fotografa.	You asked us not to process your face, so search shows nothing. To change that, write to the photographer.
+errors.selection_full	Ліміт вибраних фото заповнено. Приберіть одне, щоб додати інше.	Limit wybranych zdjęć jest pełny. Usuń jedno, aby dodać inne.	Your selection is full. Remove one photo to add another.
+errors.selection_sent	Вибір уже надіслано. Попросіть фотографа відкрити його знову.	Wybór został już wysłany. Poproś fotografa o ponowne otwarcie.	The selection was already sent. Ask the photographer to reopen it.
+errors.selection_empty	Спочатку виберіть хоча б одне фото.	Najpierw wybierz choć jedno zdjęcie.	Pick at least one photo first.
+errors.wrong_credentials	E-mail або пароль не підійшли. Перевірте розкладку або задайте новий пароль.	E-mail lub hasło się nie zgadza. Sprawdź klawiaturę albo ustaw nowe hasło.	The email or password did not match. Check the keyboard layout or set a new password.
+errors.email_taken	Такий акаунт уже є. Увійдіть або задайте новий пароль.	Takie konto już istnieje. Zaloguj się lub ustaw nowe hasło.	This account already exists. Sign in or set a new password.
+errors.album_limit	У вашому тарифі більше альбомів немає. Змініть тариф, щоб створити ще один.	Twój plan nie pozwala na więcej albumów. Zmień plan, aby dodać kolejny.	Your plan has no more albums. Change the plan to create another.
+errors.plan_required	Власний домен доступний у тарифі Studio.	Własna domena jest dostępna w planie Studio.	A custom domain is part of the Studio plan.
+errors.plan_too_small	Ваші фото не помістяться в цей тариф. Спочатку звільніть місце.	Twoje zdjęcia nie zmieszczą się w tym planie. Najpierw zwolnij miejsce.	Your photos do not fit this plan. Free up space first.
+errors.same_plan	Цей тариф уже активний.	Ten plan jest już aktywny.	This plan is already active.
+errors.no_subscription	Активної підписки немає.	Nie ma aktywnej subskrypcji.	There is no active subscription.
+errors.billing_unavailable	Оплата тимчасово недоступна. Спробуйте пізніше.	Płatności są chwilowo niedostępne. Spróbuj później.	Payments are unavailable for now. Try later.
+errors.domain_taken	Цей домен уже використовує інша студія.	Tej domeny używa już inne studio.	Another studio already uses this domain.
+errors.nothing_to_announce	Спочатку завантажте хоча б одне фото.	Najpierw prześlij choć jedno zdjęcie.	Upload at least one photo first.
+errors.contact	Напишіть повний номер телефону або e-mail.	Wpisz pełny numer telefonu lub e-mail.	Enter a full phone number or email.
+errors.email	Допишіть адресу повністю, наприклад lesia@example.com	Wpisz pełny adres, na przykład lesia@example.com	Enter the full address, for example lesia@example.com
+errors.required	Заповніть це поле.	Wypełnij to pole.	Fill in this field.
+errors.password	Потрібно щонайменше 10 символів.	Potrzeba co najmniej 10 znaków.	Use at least 10 characters.
+# Guest album
+guest.tabPhotographer	Фотограф	Fotograf	Photographer
+guest.tabGuests	Гості	Goście	Guests
+guest.tabMine	Мої фото	Moje zdjęcia	My photos
+guest.tabFavourites	Обране	Ulubione	Favourites
+guest.tabSelection	Вибір	Wybór	Selection
+guest.tabPending	На перевірці	Do sprawdzenia	To review
+guest.counts	{p} фото від фотографа, {g} від гостей	{p} od fotografa, {g} od gości	{p} from the photographer, {g} from guests
+guest.menu	Меню альбому	Menu albumu	Album menu
+guest.add	Додати фото	Dodaj zdjęcia	Add photos
+guest.newPhotos	{n, plural, one {# нове фото} few {# нових фото} many {# нових фото} other {# нових фото}}	{n, plural, one {# nowe zdjęcie} few {# nowe zdjęcia} many {# nowych zdjęć} other {# nowego zdjęcia}}	{n, plural, one {# new photo} other {# new photos}}
+guest.altPhotographer	Фото від фотографа	Zdjęcie od fotografa	Photo by the photographer
+guest.altGuest	Фото від гостя	Zdjęcie od gościa	Photo by a guest
+guest.altVideo	Відео	Film	Video
+guest.altCover	Обкладинка альбому	Okładka albumu	Album cover
+guest.emptyPhotographer	Фото від фотографа з’являться тут	Tu pojawią się zdjęcia od fotografa	The photographer’s photos will appear here
+guest.emptyPhotographerText	А поки додайте свої.	Na razie dodaj swoje.	Until then, add your own.
+guest.emptyPhotographerReadOnly	Загляньте трохи пізніше.	Zajrzyj trochę później.	Come back a little later.
+guest.emptyGuests	Станьте першим	Zacznij jako pierwsza osoba	Be the first
+guest.emptyGuestsText	Тут будуть фото й відео гостей. Додайте кілька своїх із телефона.	Tu będą zdjęcia i filmy gości. Dodaj kilka swoich z telefonu.	Guest photos and videos go here. Add a few from your phone.
+guest.emptyFav	Тут буде обране	Tu będą ulubione	Your favourites go here
+guest.emptyFavText	Торкніться серця під фото, і воно збережеться в цьому розділі на вашому телефоні.	Dotknij serca pod zdjęciem, a zostanie w tej sekcji na Twoim telefonie.	Tap the heart under a photo to keep it here, on this phone.
+guest.toPhotos	До фото	Do zdjęć	To the photos
+guest.emptySelection	Виберіть улюблені кадри	Wybierz ulubione kadry	Pick your favourite photos
+guest.emptySelectionText	Відкрийте фото й натисніть «У вибір». Можна вибрати до {limit}.	Otwórz zdjęcie i naciśnij „Do wyboru”. Możesz wybrać do {limit}.	Open a photo and press “Select”. You can pick up to {limit}.
+guest.emptyPending	Усе перевірено	Wszystko sprawdzone	All reviewed
+guest.emptyPendingText	Нові фото гостей чекатимуть тут на вашу згоду.	Nowe zdjęcia gości będą tu czekać na Waszą zgodę.	New guest photos will wait here for your approval.
+guest.findTitle	Знайдіть себе	Znajdź siebie	Find yourself
+guest.findText	Зробіть селфі, і ми покажемо фото, на яких ви є.	Zrób selfie, a pokażemy zdjęcia, na których jesteś.	Take a selfie and we will show the photos with you in them.
+guest.findButton	Знайти себе	Znajdź mnie	Find me
+guest.findAgain	Спробувати інше селфі	Spróbuj z innym selfie	Try another selfie
+guest.findNone	Вас поки не знайшли	Jeszcze Cię nie znaleźliśmy	We have not found you yet
+guest.findNoneText	Залиште e-mail, і ми напишемо, коли фотограф завантажить зйомку.	Zostaw e-mail, a napiszemy, gdy fotograf prześle zdjęcia.	Leave your email and we will write when the photographer uploads the photos.
+guest.foundOf	фото, на яких ви є.	{n, plural, one {zdjęcie, na którym jesteś.} few {zdjęcia, na których jesteś.} many {zdjęć, na których jesteś.} other {zdjęcia, na których jesteś.}}	{n, plural, one {photo with you in it.} other {photos with you in them.}}
+guest.selfieGone	Селфі вже видалено.	Selfie już usunięte.	Your selfie is already deleted.
+guest.downloadMine	Завантажити всі {n}	Pobierz wszystkie: {n}	Download all {n}
+guest.hideMe	Не обробляти моє обличчя	Nie przetwarzaj mojej twarzy	Do not process my face
+guest.myUploads	Ви додали	Dodane przez Ciebie	You added
+guest.mineEmpty	Тут будуть ваші фото	Tu będą Twoje zdjęcia	Your photos go here
+guest.mineEmptyText	Усе, що ви додасте до альбому, зберемо в цьому розділі.	Wszystko, co dodasz do albumu, zbierzemy w tej sekcji.	Everything you add to the album is gathered here.
+guest.consentTitle	Пошук за обличчям	Wyszukiwanie po twarzy	Face search
+guest.consentText	Ми порівняємо ваше селфі з обличчями в цьому альбомі. Селфі видаляємо одразу після пошуку, нікому не передаємо й більше ніде не використовуємо.	Porównamy Twoje selfie z twarzami w tym albumie. Selfie usuwamy zaraz po wyszukaniu, nikomu go nie przekazujemy i nigdzie indziej nie używamy.	We compare your selfie with the faces in this album. The selfie is deleted right after the search, is not shared and is not used for anything else.
+guest.consentCheck	Погоджуюсь на обробку мого обличчя для пошуку в цьому альбомі	Zgadzam się na przetwarzanie mojej twarzy w celu wyszukania zdjęć w tym albumie	I agree to my face being processed to search this album
+guest.under16	Мені немає 16	Nie mam 16 lat	I am under 16
+guest.under16Text	Тоді пошук за обличчям не працюватиме. Решта альбому відкрита для вас.	W takim razie wyszukiwanie po twarzy nie będzie działać. Reszta albumu jest dla Ciebie otwarta.	Then face search stays off. The rest of the album is open to you.
+guest.takeSelfie	Зробити селфі	Zrób selfie	Take a selfie
+guest.fromGallery	Вибрати фото	Wybierz zdjęcie	Choose a photo
+guest.searching	Шукаємо вас у {n, plural, other {# фото}}	Szukamy Cię na {n, plural, one {# zdjęciu} other {# zdjęciach}}	Looking for you in {n, plural, one {# photo} other {# photos}}
+guest.searchingShort	Шукаємо ваші фото	Szukamy Twoich zdjęć	Looking for your photos
+guest.hideTitle	Не обробляти моє обличчя	Nie przetwarzaj mojej twarzy	Do not process my face
+guest.hideText	Зробіть селфі, щоб ми зрозуміли, кого приховати. Фото, на яких ви є, зникнуть з альбому для всіх. Зліпок обличчя залишиться лише для цього й зникне разом з альбомом.	Zrób selfie, żebyśmy wiedzieli, kogo ukryć. Zdjęcia, na których jesteś, znikną z albumu dla wszystkich. Wzór twarzy zostanie tylko w tym celu i zniknie razem z albumem.	Take a selfie so we know who to hide. Photos with you disappear from the album for everyone. The face print is kept for this only and goes away with the album.
+guest.hideCheck	Погоджуюсь: моє обличчя обробляють лише для того, щоб приховати ці фото	Zgadzam się na przetwarzanie mojej twarzy wyłącznie w celu ukrycia zdjęć	I agree to my face being processed only to hide these photos
+guest.hideDone	{n, plural, =0 {Фото з вами поки немає. Нові теж не покажемо.} other {Приховано фото: #. Нові теж не покажемо.}}	{n, plural, =0 {Nie ma jeszcze zdjęć z Tobą. Nowych też nie pokażemy.} other {Ukryte zdjęcia: #. Nowych też nie pokażemy.}}	{n, plural, =0 {There are no photos of you yet. New ones will stay hidden too.} one {# photo is hidden. New ones will stay hidden too.} other {# photos are hidden. New ones will stay hidden too.}}
+guest.facesNotice	У цьому альбомі працює пошук за обличчям. Він запускається лише за вашою згодою.	W tym albumie działa wyszukiwanie po twarzy. Uruchamia się tylko za Twoją zgodą.	This album offers face search. It only runs if you agree.
+guest.facesNoticeMore	Не обробляти моє обличчя	Nie przetwarzaj mojej twarzy	Do not process my face
+guest.notifyTitle	Повідомити, коли будуть фото	Powiadom, gdy będą zdjęcia	Tell me when the photos are ready
+guest.notifyText	Один лист, коли фотограф додасть зйомку.	Jeden e-mail, gdy fotograf doda zdjęcia.	One email when the photographer adds the photos.
+guest.notifyButton	Залишити e-mail	Zostaw e-mail	Leave email
+guest.notifyConsent	Можна написати мені про фото з цього альбому. Відписатися можна одним натисканням.	Możecie napisać do mnie o zdjęciach z tego albumu. Wypisać się można jednym kliknięciem.	You may email me about photos in this album. One click unsubscribes.
+guest.notifySend	Повідомити мене	Powiadom mnie	Notify me
+guest.notifyDone	Напишемо, щойно фото з’являться	Napiszemy, gdy tylko pojawią się zdjęcia	We will write as soon as the photos arrive
+guest.nameTitle	Як вас підписати?	Jak Cię podpisać?	What should we call you?
+guest.nameText	Ім’я побачать усі, хто відкриє альбом.	Imię zobaczy każdy, kto otworzy album.	Everyone who opens the album will see the name.
+guest.stayGuest	Залишитись гостем	Zostań gościem	Stay a guest
+guest.rename	Змінити ім’я	Zmień imię	Change name
+guest.pickTitle	Додати фото	Dodaj zdjęcia	Add photos
+guest.camera	Камера	Aparat	Camera
+guest.gallery	Галерея	Galeria	Gallery
+guest.pickText	Фото й відео до хвилини. Місце зйомки ми приберемо.	Zdjęcia i filmy do minuty. Miejsce wykonania usuniemy.	Photos and videos up to a minute. We remove the location.
+guest.uploading	{done} <i>з</i> {total}	{done} <i>z</i> {total}	{done} <i>of</i> {total}
+guest.uploadingText	Додаємо ваші фото	Dodajemy Twoje zdjęcia	Adding your photos
+guest.minutes	{n, plural, =0 {, ще кілька секунд} one {, ще близько хвилини} few {, ще близько # хвилин} many {, ще близько # хвилин} other {, ще близько # хвилини}}	{n, plural, =0 {, jeszcze kilka sekund} one {, jeszcze około minuty} few {, jeszcze około # minut} many {, jeszcze około # minut} other {, jeszcze około # minuty}}	{n, plural, =0 {, a few seconds left} one {, about a minute left} other {, about # minutes left}}
+guest.uploadOffline	Немає зв’язку. Продовжимо, щойно він з’явиться.	Brak połączenia. Wznowimy, gdy tylko wróci.	You are offline. We will continue once you are back.
+guest.keepOpen	Не закривайте сторінку. Якщо зв’язок зникне, продовжимо з того самого місця.	Nie zamykaj strony. Jeśli połączenie zniknie, wznowimy od tego samego miejsca.	Keep this page open. If the connection drops, we continue from the same place.
+guest.uploadedTitle	Готово	Gotowe	Done
+guest.uploadedText	{n, plural, one {# фото додано} few {# фото додано} many {# фото додано} other {# фото додано}}	{n, plural, one {Dodano # zdjęcie} few {Dodano # zdjęcia} many {Dodano # zdjęć} other {Dodano # zdjęcia}}	{n, plural, one {# photo added} other {# photos added}}
+guest.uploadedPending	Вони з’являться в альбомі, щойно їх перевірять.	Pojawią się w albumie po sprawdzeniu.	They appear in the album once they are reviewed.
+guest.uploadedDup	{n, plural, one {# вже було в альбомі.} few {# вже були в альбомі.} many {# вже були в альбомі.} other {# вже були в альбомі.}}	{n, plural, one {# było już w albumie.} few {# były już w albumie.} many {# było już w albumie.} other {# było już w albumie.}}	{n, plural, one {# was already in the album.} other {# were already in the album.}}
+guest.uploadNone	Жодного файлу не додано	Nie dodano żadnego pliku	Nothing was added
+guest.addMore	Додати ще	Dodaj więcej	Add more
+guest.toAlbum	До альбому	Do albumu	To the album
+guest.resumed	Продовжуємо додавати ваші фото	Wznawiamy dodawanie Twoich zdjęć	Continuing with your photos
+guest.position	{i} з {n}	{i} z {n}	{i} of {n}
+guest.prev	Попереднє фото	Poprzednie zdjęcie	Previous photo
+guest.nextPhoto	Наступне фото	Następne zdjęcie	Next photo
+guest.fav	В обране	Do ulubionych	Add to favourites
+guest.unfav	Прибрати з обраного	Usuń z ulubionych	Remove from favourites
+guest.share	Поділитися	Udostępnij	Share
+guest.react	Реакція	Reakcja	Reaction
+guest.r_heart	Серце	Serce	Heart
+guest.r_laugh	Сміх	Śmiech	Laugh
+guest.r_wow	Захват	Zachwyt	Wow
+guest.r_tears	Зворушливо	Wzruszenie	Moved
+guest.r_clap	Оплески	Brawa	Applause
+guest.commentPlaceholder	Написати коментар	Napisz komentarz	Write a comment
+guest.send	Надіслати	Wyślij	Send
+guest.reply	Відповісти	Odpowiedz	Reply
+guest.replyTo	Відповідь для {name}	Odpowiedź dla: {name}	Reply to {name}
+guest.noComments	Коментарів ще немає	Nie ma jeszcze komentarzy	No comments yet
+guest.comments	Коментарі	Komentarze	Comments
+guest.studioRole	Фотограф	Fotograf	Photographer
+guest.coupleRole	Пара	Para	Couple
+guest.report	Поскаржитися	Zgłoś	Report
+guest.reportTitle	Що не так?	Co jest nie tak?	What is wrong?
+guest.reportME	Тут я, і я проти публікації	To ja i nie zgadzam się na publikację	This is me and I do not agree to it being here
+guest.reportOFFENSIVE	Образливо або непристойно	Obraźliwe lub nieprzyzwoite	Offensive or indecent
+guest.reportILLEGAL	Порушує закон	Narusza prawo	Against the law
+guest.reportOTHER	Інше	Inne	Something else
+guest.reportNote	Подробиці	Szczegóły	Details
+guest.reportSend	Надіслати скаргу	Wyślij zgłoszenie	Send report
+guest.reportDone	Дякуємо, фотограф це перегляне	Dziękujemy, fotograf to sprawdzi	Thank you, the photographer will review it
+guest.more	Ще	Więcej	More
+guest.deleted	Видалено	Usunięto	Deleted
+guest.hidden	Приховано	Ukryto	Hidden
+guest.published	Опубліковано	Opublikowano	Published
+guest.waiting	Чекає на перевірку	Czeka na sprawdzenie	Waiting for review
+guest.select	Вибрати кілька	Wybierz kilka	Select several
+guest.selected	Вибрано: {n}	Wybrano: {n}	Selected: {n}
+guest.downloadTitle	Завантажити	Pobierz	Download
+guest.dlAll	Весь альбом	Cały album	Whole album
+guest.dlPhotographer	Фото від фотографа	Zdjęcia od fotografa	Photographer’s photos
+guest.dlGuests	Фото гостей	Zdjęcia gości	Guest photos
+guest.dlMine	Фото, де є я	Zdjęcia ze mną	Photos with me
+guest.dlText	Зберемо архів і покажемо посилання. Залиште e-mail, якщо не хочете чекати.	Przygotujemy archiwum i pokażemy link. Zostaw e-mail, jeśli nie chcesz czekać.	We will pack an archive and show the link. Leave your email if you would rather not wait.
+guest.dlStart	Зібрати архів	Przygotuj archiwum	Prepare archive
+guest.pickAdd	У вибір	Do wyboru	Select
+guest.pickRemove	У виборі	W wyborze	Selected
+guest.pickNote	Побажання до кадру	Uwagi do kadru	Note for this photo
+guest.pickCount	{n} <i>з</i> {limit}	{n} <i>z</i> {limit}	{n} <i>of</i> {limit}
+guest.pickSend	Надіслати фотографу	Wyślij fotografowi	Send to the photographer
+guest.pickSendAsk	Надіслати? Змінити вибір потім не можна	Wysłać? Potem nie zmienicie wyboru	Send? You cannot change it afterwards
+guest.pickSent	Вибір надіслано фотографу	Wybór wysłany do fotografa	Selection sent to the photographer
+guest.leadBy	Знімає {studio}	Fotografuje {studio}	Photographed by {studio}
+guest.leadButton	Замовити зйомку	Zamów sesję	Book a shoot
+guest.leadContact	Телефон або e-mail	Telefon lub e-mail	Phone or email
+guest.leadType	Подія	Wydarzenie	Event
+guest.leadTypes	Весілля, Вінчання, Сімейна зйомка, День народження, Інше	Ślub, Chrzest, Sesja rodzinna, Urodziny, Inne	Wedding, Church ceremony, Family shoot, Birthday, Other
+guest.leadDate	Дата	Data	Date
+guest.leadMessage	Повідомлення	Wiadomość	Message
+guest.leadPlaceholder	Місто, скільки гостей, що важливо	Miasto, liczba gości, co jest ważne	City, number of guests, what matters
+guest.leadConsent	Погоджуюсь передати ці контакти фотографу {studio}	Zgadzam się przekazać te dane fotografowi {studio}	I agree to share these contact details with {studio}
+guest.leadSend	Надіслати заявку	Wyślij zapytanie	Send enquiry
+guest.leadDone	Заявку надіслано. {studio} напише вам.	Zapytanie wysłane. {studio} odezwie się do Ciebie.	Enquiry sent. {studio} will get back to you.
+guest.pinTitle	Код альбому	Kod albumu	Album code
+guest.pinText	Він є в запрошенні або в того, хто дав вам посилання.	Znajdziesz go w zaproszeniu lub u osoby, od której masz link.	It is on the invitation, or ask whoever gave you the link.
+guest.pinOpen	Відкрити альбом	Otwórz album	Open album
+guest.joining	Відкриваємо ваш альбом	Otwieramy Wasz album	Opening your album
+guest.joinTitle	Це ваш альбом	To Wasz album	This is your album
+guest.joinText	Ви зможете приховувати фото, перевіряти нові й вибирати кадри для фотографа.	Możecie ukrywać zdjęcia, sprawdzać nowe i wybierać kadry dla fotografa.	You can hide photos, review new ones and pick shots for the photographer.
+guest.legal	Повідомити про незаконний вміст	Zgłoś nielegalne treści	Report illegal content
+guest.viewOnly	Альбом зараз лише для перегляду	Album jest teraz tylko do oglądania	The album is view only right now
+guest.play	Відтворити відео	Odtwórz film	Play video
+# Sign in
+auth.signIn	Увійти	Zaloguj się	Sign in
+auth.signInTitle	З поверненням	Witaj ponownie	Welcome back
+auth.signUp	Створити акаунт	Załóż konto	Create account
+auth.signUpTitle	Почнімо з назви	Zacznijmy od nazwy	Let us start with a name
+auth.signUpText	Пробний тариф безкоштовний, картка не потрібна.	Plan próbny jest bezpłatny, karta nie jest potrzebna.	The trial is free, no card needed.
+auth.studio	Ваше ім’я або студія	Twoje imię i nazwisko lub studio	Your name or studio
+auth.studioHint	Гості побачать його в кожному альбомі.	Goście zobaczą to w każdym albumie.	Guests see it in every album.
+auth.password	Пароль	Hasło	Password
+auth.passwordHint	Щонайменше 10 символів	Co najmniej 10 znaków	At least 10 characters
+auth.country	Країна	Kraj	Country
+auth.haveAccount	Уже маю акаунт	Mam już konto	I have an account
+auth.noAccount	Створити новий акаунт	Załóż nowe konto	Create a new account
+auth.forgot	Забули пароль?	Nie pamiętasz hasła?	Forgot your password?
+auth.forgotTitle	Новий пароль	Nowe hasło	New password
+auth.forgotText	Надішлемо посилання на вашу пошту.	Wyślemy link na Twój e-mail.	We will email you a link.
+auth.forgotSend	Надіслати посилання	Wyślij link	Send link
+auth.forgotDone	Якщо такий акаунт є, лист уже в дорозі. Перевірте й папку «Спам».	Jeśli takie konto istnieje, wiadomość jest już w drodze. Sprawdź też spam.	If the account exists, the email is on its way. Check the spam folder too.
+auth.resetSave	Зберегти пароль	Zapisz hasło	Save password
+auth.verifyDone	E-mail підтверджено	E-mail potwierdzony	Email confirmed
+auth.toStudio	До альбомів	Do albumów	To your albums
+auth.checking	Перевіряємо посилання	Sprawdzamy link	Checking the link
+# Workspace
+studio.albums	Альбоми	Albumy	Albums
+studio.leads	Заявки	Zapytania	Enquiries
+studio.brand	Бренд	Marka	Brand
+studio.billing	Підписка	Subskrypcja	Plan
+studio.settings	Налаштування	Ustawienia	Settings
+studio.signOut	Вийти	Wyloguj się	Sign out
+studio.used	{used} з {total}	{used} z {total}	{used} of {total}
+studio.verify	Підтвердьте {email}, щоб отримувати заявки й сповіщення.	Potwierdź {email}, aby otrzymywać zapytania i powiadomienia.	Confirm {email} to get enquiries and updates.
+studio.verifySend	Надіслати лист ще раз	Wyślij ponownie	Send the email again
+studio.verifySent	Лист надіслано	Wiadomość wysłana	Email sent
+studio.grace	Оплата не пройшла. Оновіть картку до {date}, потім альбоми стануть лише для перегляду.	Płatność nie przeszła. Zaktualizuj kartę do {date}, potem albumy będzie można tylko oglądać.	The payment did not go through. Update your card by {date}, after that albums become view only.
+studio.readOnly	Альбоми зараз лише для перегляду. Оновіть підписку, щоб додавати фото.	Albumy są teraz tylko do oglądania. Zaktualizuj subskrypcję, aby dodawać zdjęcia.	Albums are view only. Update your plan to add photos.
+studio.deleting	Акаунт буде видалено {date}. До цього дня можна завантажити архіви або скасувати видалення.	Konto zostanie usunięte {date}. Do tego dnia możesz pobrać archiwa lub cofnąć usunięcie.	Your account will be deleted on {date}. Until then you can download archives or cancel.
+studio.newAlbum	Створити альбом	Utwórz album	Create album
+studio.find	Знайти альбом	Znajdź album	Find an album
+studio.noAlbums	Перший альбом займе п’ять хвилин	Pierwszy album zajmie pięć minut	Your first album takes five minutes
+studio.noAlbumsText	Імена, дата, обкладинка, і QR-код уже готовий до друку.	Imiona, data, okładka, a kod QR jest gotowy do druku.	Names, a date, a cover, and the QR code is ready to print.
+studio.nothingFound	Такого альбому немає. Перевірте ім’я або дату.	Nie ma takiego albumu. Sprawdź imię lub datę.	No such album. Check the name or date.
+studio.listMeta	{date}, {p} + {g} фото	{date}, {p} + {g} zdjęć	{date}, {p} + {g} photos
+studio.listNew	{date}, QR готовий	{date}, QR gotowy	{date}, QR ready
+studio.step	Крок {n} з 3	Krok {n} z 3	Step {n} of 3
+studio.w1Title	Чиє свято?	Czyje to święto?	Whose day is it?
+studio.nameA	Перше ім’я або назва події	Pierwsze imię lub nazwa wydarzenia	First name or event title
+studio.nameB	Друге ім’я	Drugie imię	Second name
+studio.nameBHint	Можна залишити порожнім	Może pozostać puste	Can stay empty
+studio.date	Дата	Data	Date
+studio.albumLang	Мова альбому	Język albumu	Album language
+studio.cover	Обкладинка	Okładka	Cover
+studio.coverDrop	Перетягніть фото сюди або виберіть файл	Przeciągnij zdjęcie lub wybierz plik	Drop a photo here or choose a file
+studio.coverLater	Можна додати пізніше	Możesz dodać później	You can add it later
+studio.w2Title	Як виглядає ваша студія?	Jak wygląda Twoje studio?	What does your studio look like?
+studio.w2Text	Це побачать гості в кожному альбомі. Змінити можна будь-коли.	To zobaczą goście w każdym albumie. Możesz to zmienić w każdej chwili.	Guests see this in every album. You can change it any time.
+studio.logo	Логотип	Logo	Logo
+studio.logoAdd	Додати логотип	Dodaj logo	Add logo
+studio.logoHint	PNG або SVG з прозорим тлом. Без логотипа покажемо назву.	PNG lub SVG z przezroczystym tłem. Bez logo pokażemy nazwę.	PNG or SVG with a transparent background. Without a logo we show the name.
+studio.logoRemove	Прибрати логотип	Usuń logo	Remove logo
+studio.accent	Акцентний колір	Kolor akcentu	Accent colour
+studio.accentInk	Чорнило	Atrament	Ink
+studio.accentOwn	Свій колір	Własny kolor	Custom colour
+studio.accentAdjusted	Трохи змінили відтінок, щоб текст на кнопках легко читався.	Lekko zmieniliśmy odcień, aby tekst na przyciskach był czytelny.	We shifted the shade slightly so button text stays readable.
+studio.link	Instagram або сайт	Instagram lub strona	Instagram or website
+studio.skip	Пропустити	Pomiń	Skip
+studio.w3Title	QR готовий	QR gotowy	Your QR is ready
+studio.w3Text	Один код на все життя альбому: до свята, під час і коли буде готова зйомка.	Jeden kod na całe życie albumu: przed uroczystością, w jej trakcie i gdy zdjęcia będą gotowe.	One code for the whole life of the album: before the day, during it, and when the photos are ready.
+studio.cardPdf	Завантажити картку PDF	Pobierz kartę PDF	Download PDF card
+studio.cardA6	Картка A6	Karta A6	A6 card
+studio.cardA5	Картка A5	Karta A5	A5 card
+studio.copyLink	Копіювати посилання	Kopiuj link	Copy link
+studio.inviteCouple	Запросити пару	Zaproś parę	Invite the couple
+studio.openAlbum	Відкрити альбом	Otwórz album	Open album
+studio.inviteTitle	Запросити пару	Zaproś parę	Invite the couple
+studio.inviteText	Пара зможе приховувати фото, перевіряти нові й вибирати кадри. Кожен, хто має це посилання, отримає той самий доступ.	Para będzie mogła ukrywać zdjęcia, sprawdzać nowe i wybierać kadry. Każdy, kto ma ten link, otrzyma ten sam dostęp.	The couple can hide photos, review new ones and pick shots. Anyone with this link gets the same access.
+studio.inviteEmail	E-mail пари	E-mail pary	Couple’s email
+studio.inviteSend	Надіслати запрошення	Wyślij zaproszenie	Send invitation
+studio.inviteSent	Запрошення надіслано	Zaproszenie wysłane	Invitation sent
+studio.inviteCopy	Копіювати посилання для пари	Kopiuj link dla pary	Copy the couple’s link
+studio.inviteReset	Скасувати старі посилання	Unieważnij stare linki	Revoke old links
+studio.inviteResetAsk	Доступ зникне в усіх. Скасувати?	Wszyscy stracą dostęp. Unieważnić?	Everyone loses access. Revoke?
+studio.inviteResetDone	Старі посилання більше не діють	Stare linki już nie działają	Old links no longer work
+studio.asGuest	Переглянути як гість	Zobacz jak gość	View as guest
+studio.upload	Завантажити фото	Prześlij zdjęcia	Upload photos
+studio.dropHere	Відпустіть, щоб завантажити	Upuść, aby przesłać	Drop to upload
+studio.tabPhotographer	Фотограф	Fotograf	Photographer
+studio.tabGuests	Гості	Goście	Guests
+studio.tabPending	На перевірці	Do sprawdzenia	To review
+studio.tabSelection	Вибір пари	Wybór pary	Couple’s picks
+studio.tabComments	Коментарі	Komentarze	Comments
+studio.tabReports	Скарги	Zgłoszenia	Reports
+studio.tabHidden	Приховані	Ukryte	Hidden
+studio.tabSettings	Налаштування	Ustawienia	Settings
+studio.emptyPhotos	Почніть із 20–30 кадрів	Zacznij od 20–30 kadrów	Start with 20 to 30 shots
+studio.emptyPhotosText	Перші фото наступного дня гості чекають найбільше. Перетягніть файли або папку сюди.	Na pierwsze zdjęcia następnego dnia goście czekają najbardziej. Przeciągnij tu pliki lub folder.	Guests wait most for the first photos the next day. Drop files or a folder here.
+studio.emptyGuests	Гості ще нічого не додали	Goście nic jeszcze nie dodali	Guests have not added anything yet
+studio.emptyGuestsText	Роздрукуйте картки з QR і поставте на столи.	Wydrukuj karty z QR i postaw na stołach.	Print the QR cards and put them on the tables.
+studio.emptyPending	Перевіряти нічого	Nie ma nic do sprawdzenia	Nothing to review
+studio.emptyHidden	Прихованих фото немає	Nie ma ukrytych zdjęć	No hidden photos
+studio.emptyComments	Коментарів ще немає	Nie ma jeszcze komentarzy	No comments yet
+studio.emptyReports	Скарг немає	Nie ma zgłoszeń	No reports
+studio.emptySelection	Пара ще не вибрала фото	Para nie wybrała jeszcze zdjęć	The couple has not picked photos yet
+studio.emptySelectionText	Запросіть пару, і вона зможе вибрати до {limit} кадрів.	Zaproś parę, a będzie mogła wybrać do {limit} kadrów.	Invite the couple and they can pick up to {limit} shots.
+studio.nextTitle	Що далі	Co dalej	What is next
+studio.nextPeek	Завантажити перші кадри	Prześlij pierwsze kadry	Upload the first shots
+studio.nextCouple	Запросити пару	Zaproś parę	Invite the couple
+studio.nextFaces	Увімкнути пошук за обличчям	Włącz wyszukiwanie po twarzy	Turn on face search
+studio.done	Зроблено	Zrobione	Done
+studio.allTime	За весь час	Od początku	All time
+studio.stViews	переглядів	wyświetleń	views
+studio.stVisitors	гостей	gości	guests
+studio.stUploads	фото від гостей	zdjęć od gości	guest photos
+studio.stSearches	пошуків за обличчям	wyszukiwań twarzy	face searches
+studio.stLeads	заявок	zapytań	enquiries
+studio.announcePeek	Повідомити про перші кадри	Powiadom o pierwszych kadrach	Announce the first shots
+studio.announceFull	Повідомити про повну зйомку	Powiadom o całym reportażu	Announce the full gallery
+studio.announceAsk	Надіслати лист парі й гостям?	Wysłać e-mail do pary i gości?	Email the couple and guests?
+studio.announced	{n, plural, =0 {Готово. Адрес для листа ще немає} one {Надіслано # лист} few {Надіслано # листи} many {Надіслано # листів} other {Надіслано # листа}}	{n, plural, =0 {Gotowe. Nie ma jeszcze adresów} one {Wysłano # wiadomość} few {Wysłano # wiadomości} many {Wysłano # wiadomości} other {Wysłano # wiadomości}}	{n, plural, =0 {Done. There are no addresses yet} one {# email sent} other {# emails sent}}
+studio.announceTitle	Коли фото готові	Gdy zdjęcia są gotowe	When the photos are ready
+studio.announceText	Один лист парі й гостям, які залишили e-mail.	Jeden e-mail do pary i gości, którzy zostawili adres.	One email to the couple and guests who left their address.
+studio.live	Слайдшоу для екрана	Pokaz slajdów na ekran	Slideshow for the screen
+studio.processing	{n, plural, other {Обробляємо # фото}}	{n, plural, one {Przetwarzamy # zdjęcie} few {Przetwarzamy # zdjęcia} many {Przetwarzamy # zdjęć} other {Przetwarzamy # zdjęcia}}	{n, plural, one {Processing # photo} other {Processing # photos}}
+studio.upProgress	{done} з {total} завантажено	Przesłano {done} z {total}	{done} of {total} uploaded
+studio.upFinished	{n, plural, one {Завантажено # файл} few {Завантажено # файли} many {Завантажено # файлів} other {Завантажено # файлу}}	{n, plural, one {Przesłano # plik} few {Przesłano # pliki} many {Przesłano # plików} other {Przesłano # pliku}}	{n, plural, one {# file uploaded} other {# files uploaded}}
+studio.upDuplicates	{n, plural, one {# вже був в альбомі} few {# вже були в альбомі} many {# вже були в альбомі} other {# вже були в альбомі}}	{n, plural, one {# był już w albumie} few {# były już w albumie} many {# było już w albumie} other {# było już w albumie}}	{n, plural, one {# was already in the album} other {# were already in the album}}
+studio.upFailed	{n, plural, one {# файл не завантажився} few {# файли не завантажились} many {# файлів не завантажились} other {# файлу не завантажилось}}	{n, plural, one {Nie przesłano # pliku} few {Nie przesłano # plików} many {Nie przesłano # plików} other {Nie przesłano # pliku}}	{n, plural, one {# file did not upload} other {# files did not upload}}
+studio.upKeep	Не закривайте вкладку. Якщо закриєте, виберіть ту саму папку ще раз: готові файли пропустимо.	Nie zamykaj karty. Jeśli ją zamkniesz, wybierz ten sam folder ponownie: gotowe pliki pominiemy.	Keep this tab open. If you close it, choose the same folder again and we skip what is done.
+studio.upRetry	Повторити невдалі	Ponów nieudane	Retry failed
+studio.selected	Вибрано: {n}	Wybrano: {n}	Selected: {n}
+studio.selectAll	Вибрати всі	Zaznacz wszystkie	Select all
+studio.clear	Зняти вибір	Odznacz	Clear
+studio.setCover	Зробити обкладинкою	Ustaw jako okładkę	Use as cover
+studio.coverSet	Обкладинку змінено	Okładka zmieniona	Cover changed
+studio.reason	Причина для журналу	Powód do dziennika	Reason for the log
+studio.reasonHint	Необов’язково. Збережемо в журналі рішень.	Opcjonalnie. Zapiszemy w dzienniku decyzji.	Optional. We keep it in the decision log.
+studio.failedPhoto	Не оброблено	Nieprzetworzone	Not processed
+studio.photoOf	Фото {name}	Zdjęcie {name}	Photo {name}
+studio.reports1	{n, plural, one {# скарга} few {# скарги} many {# скарг} other {# скарги}}	{n, plural, one {# zgłoszenie} few {# zgłoszenia} many {# zgłoszeń} other {# zgłoszenia}}	{n, plural, one {# report} other {# reports}}
+studio.autoHidden	Уже приховано автоматично	Ukryte automatycznie	Already hidden automatically
+studio.keep	Залишити в альбомі	Zostaw w albumie	Keep in the album
+studio.quarantine	Видалене за скаргою зберігаємо 30 днів, потім стираємо назавжди.	To, co usuniesz po zgłoszeniu, przechowujemy 30 dni, a potem trwale kasujemy.	What you delete after a report is kept for 30 days, then erased for good.
+studio.exportCsv	Таблиця CSV	Tabela CSV	CSV table
+studio.exportLr	Список для Lightroom	Lista do Lightrooma	Lightroom list
+studio.reopen	Дозволити змінити вибір	Pozwól zmienić wybór	Let them change it
+studio.selectionSent	Надіслано {date}	Wysłano {date}	Sent {date}
+studio.selectionDraft	Пара ще вибирає	Para jeszcze wybiera	The couple is still choosing
+studio.setBasics	Подія	Wydarzenie	Event
+studio.setGuests	Гості	Goście	Guests
+studio.setDownload	Завантаження	Pobieranie	Downloads
+studio.setPrivacy	Приватність	Prywatność	Privacy
+studio.setFaces	Пошук за обличчям	Wyszukiwanie po twarzy	Face search
+studio.setDanger	Архів і видалення	Archiwum i usuwanie	Archive and delete
+studio.guestUploads	Гості можуть додавати фото	Goście mogą dodawać zdjęcia	Guests can add photos
+studio.premoderate	Перевіряти фото перед публікацією	Sprawdzaj zdjęcia przed publikacją	Review photos before publishing
+studio.premoderateHint	Нові фото побачите ви й пара. Гості, коли хтось із вас погодить.	Nowe zdjęcia zobaczysz Ty i para, a goście po akceptacji.	You and the couple see new photos first. Guests see them after approval.
+studio.allowComments	Коментарі	Komentarze	Comments
+studio.guestAlbumGb	Місце для фото гостей, ГБ	Miejsce na zdjęcia gości, GB	Space for guest photos, GB
+studio.videoSeconds	Довжина відео гостя, с	Długość filmu gościa, s	Guest video length, s
+studio.selectionLimit	Скільки кадрів вибирає пара	Ile kadrów wybiera para	How many shots the couple picks
+studio.download	Що можна завантажити	Co można pobrać	What can be downloaded
+studio.dlOFF	Нічого	Nic	Nothing
+studio.dlWEB	Фото для екрана, 2400 px	Zdjęcia na ekran, 2400 px	Screen size, 2400 px
+studio.dlORIGINAL	Оригінали	Oryginały	Originals
+studio.scope	Чиї фото	Czyje zdjęcia	Whose photos
+studio.scopeALL	Усі	Wszystkie	All
+studio.scopeGUESTS	Лише фото гостей	Tylko zdjęcia gości	Guest photos only
+studio.watermark	Водяний знак із назвою студії	Znak wodny z nazwą studia	Watermark with your studio name
+studio.watermarkHint	Фото переробимо у фоні, це займе кілька хвилин. З водяним знаком гості завантажують лише фото для екрана.	Zdjęcia przerobimy w tle, to potrwa kilka minut. Ze znakiem wodnym goście pobierają tylko zdjęcia na ekran.	Photos are redone in the background within minutes. With a watermark guests only get the screen size.
+studio.keepGps	Зберігати місце зйомки	Zachowaj miejsce wykonania	Keep the location
+studio.keepGpsHint	Стосується лише ваших оригіналів. З фото гостей місце прибираємо завжди.	Dotyczy tylko Twoich oryginałów. Ze zdjęć gości miejsce usuwamy zawsze.	Applies to your originals only. Guest photos never keep it.
+studio.pin	Код для входу	Kod wejścia	Entry code
+studio.pinHint	Від 4 до 8 цифр. Порожнє поле вимикає код.	Od 4 do 8 cyfr. Puste pole wyłącza kod.	4 to 8 digits. An empty field turns it off.
+studio.pinOn	Код увімкнено. Введіть новий, щоб змінити.	Kod jest włączony. Wpisz nowy, aby go zmienić.	A code is set. Enter a new one to change it.
+studio.pinOff	Вимкнути код	Wyłącz kod	Turn the code off
+studio.expires	Альбом відкритий до	Album otwarty do	Album is open until
+studio.expiresHint	Порожнє поле: без обмеження	Puste pole: bez ograniczeń	Empty means no limit
+studio.facesIntro	Гості знаходять свої фото за селфі. Поки пошук вимкнено, обличчя ми не обробляємо.	Goście znajdują swoje zdjęcia po selfie. Dopóki funkcja jest wyłączona, nie przetwarzamy twarzy.	Guests find their photos with a selfie. While this is off, no faces are processed.
+studio.facesCouple	Пара погодилась на пошук за обличчям у цьому альбомі	Para zgodziła się na wyszukiwanie po twarzy w tym albumie	The couple agreed to face search in this album
+studio.facesGuests	Гостей попереджено: на QR-картці або іншим способом	Goście są poinformowani: na karcie QR lub w inny sposób	Guests have been told, on the QR card or another way
+studio.facesOn	Увімкнути пошук	Włącz wyszukiwanie	Turn on search
+studio.facesActive	Пошук увімкнено {date}	Wyszukiwanie włączone {date}	Search on since {date}
+studio.facesOff	Вимкнути й стерти дані облич	Wyłącz i usuń dane twarzy	Turn off and erase face data
+studio.facesOffAsk	Стерти всі дані облич?	Usunąć wszystkie dane twarzy?	Erase all face data?
+studio.facesRegion	Для акаунтів із ЄС пошук за обличчям поки недоступний.	Dla kont z UE wyszukiwanie po twarzy nie jest jeszcze dostępne.	Face search is not yet available for EU accounts.
+studio.zip	Завантажити оригінали архівом	Pobierz oryginały w archiwum	Download originals as an archive
+studio.deleteAlbum	Видалити альбом	Usuń album	Delete album
+studio.deleteAsk	Стерти всі фото назавжди?	Usunąć wszystkie zdjęcia na zawsze?	Erase all photos for good?
+studio.deleteText	Фото, коментарі й дані облич зникнуть назавжди. QR перестане працювати.	Zdjęcia, komentarze i dane twarzy znikną na zawsze. QR przestanie działać.	Photos, comments and face data are gone for good. The QR code stops working.
+studio.leadsEmpty	Заявки з’являться тут	Tu pojawią się zapytania	Enquiries will show up here
+studio.leadsEmptyText	Гості бачать ваше ім’я в кінці кожного альбому й можуть написати вам звідти.	Goście widzą Twoją nazwę na końcu każdego albumu i mogą stamtąd napisać.	Guests see your name at the end of every album and can write to you from there.
+studio.lsNEW	Нова	Nowe	New
+studio.lsIN_PROGRESS	В роботі	W toku	In progress
+studio.lsCLOSED	Закрита	Zamknięte	Closed
+studio.lsALL	Усі	Wszystkie	All
+studio.leadFrom	з альбому {album}	z albumu {album}	from {album}
+studio.leadStatus	Стан заявки	Status zapytania	Enquiry status
+studio.brandText	Так вас бачать гості. Усе інше ми вже підібрали.	Tak widzą Cię goście. Resztę już dobraliśmy.	This is how guests see you. The rest is taken care of.
+studio.fonts	Шрифти	Czcionki	Fonts
+studio.fjournal	Журнал	Magazyn	Journal
+studio.fclassic	Класика	Klasyka	Classic
+studio.fmodern	Модерн	Nowoczesny	Modern
+studio.fsoft	М’який	Miękki	Soft
+studio.theme	Тема альбому	Motyw albumu	Album theme
+studio.light	Світла	Jasny	Light
+studio.dark	Темна	Ciemny	Dark
+studio.about	Кілька слів про вас	Kilka słów o Tobie	A few words about you
+studio.aboutPlaceholder	Весілля, родинні свята й вінчання. Львів та вся Україна.	Śluby, chrzty i sesje rodzinne. Kraków i cała Polska.	Weddings, family days and ceremonies. Lviv and all of Ukraine.
+studio.leadMode	Кнопка «Замовити зйомку»	Przycisk „Zamów sesję”	“Book a shoot” button
+studio.leadFORM	Відкриває форму заявки	Otwiera formularz	Opens an enquiry form
+studio.leadLINK	Веде за вашим посиланням	Prowadzi do Twojego linku	Opens your link
+studio.leadUrl	Посилання на Instagram, WhatsApp або Telegram	Link do Instagrama, WhatsAppa lub Telegrama	Instagram, WhatsApp or Telegram link
+studio.domain	Власний домен	Własna domena	Custom domain
+studio.domainHint	Створіть запис CNAME на {host}. Сертифікат випустимо самі.	Utwórz rekord CNAME wskazujący na {host}. Certyfikat wystawimy sami.	Create a CNAME record pointing to {host}. We issue the certificate.
+studio.domainPlan	Доступно в тарифі Studio	Dostępne w planie Studio	Part of the Studio plan
+studio.preview	Так бачить гість	Tak widzi to gość	What a guest sees
+studio.plan	Тариф {name}	Plan {name}	{name} plan
+studio.perMonth	на місяць	miesięcznie	a month
+studio.perYear	на рік	rocznie	a year
+studio.monthly	Щомісяця	Co miesiąc	Monthly
+studio.yearly	Щороку	Co rok	Yearly
+studio.free	Безкоштовно	Bezpłatnie	Free
+studio.planBytes	{size} для фото	{size} na zdjęcia	{size} for photos
+studio.planAlbums	{n, plural, one {# альбом} few {# альбоми} many {# альбомів} other {# альбому}}	{n, plural, one {# album} few {# albumy} many {# albumów} other {# albumu}}	{n, plural, one {# album} other {# albums}}
+studio.planUnlimited	Альбоми без обмежень	Albumy bez limitu	Unlimited albums
+studio.planDomain	Власний домен	Własna domena	Custom domain
+studio.planCurrent	Ваш тариф	Twój plan	Your plan
+studio.planChoose	Вибрати {name}	Wybierz {name}	Choose {name}
+studio.planChanged	Тариф змінено	Plan zmieniony	Plan changed
+studio.planPaid	Оплату отримано, тариф активний	Płatność otrzymana, plan jest aktywny	Payment received, the plan is active
+studio.planWaiting	Чекаємо на підтвердження оплати	Czekamy na potwierdzenie płatności	Waiting for payment confirmation
+studio.renews	Наступна оплата {date}	Następna płatność {date}	Next payment {date}
+studio.ends	Діє до {date}, далі пробний тариф	Działa do {date}, potem plan próbny	Active until {date}, then the trial plan
+studio.portal	Картка й рахунки	Karta i rachunki	Card and invoices
+studio.cancelPlan	Скасувати підписку	Anuluj subskrypcję	Cancel plan
+studio.cancelAsk	Скасувати після оплаченого періоду?	Anulować po opłaconym okresie?	Cancel after the paid period?
+studio.cancelled	Підписку скасовано	Subskrypcja anulowana	Plan cancelled
+studio.quotaNote	Рахуємо лише оригінали. Прев’ю й перероблені відео місця не займають.	Liczymy tylko oryginały. Podglądy i przetworzone filmy nie zajmują miejsca.	Only originals count. Previews and converted videos do not.
+studio.fakeTitle	Перевірка подій оплати	Test zdarzeń płatności	Payment event test
+studio.fakeText	Локальний режим без справжніх грошей.	Tryb lokalny bez prawdziwych pieniędzy.	Local mode, no real money.
+studio.setAccount	Акаунт	Konto	Account
+studio.setNotify	Листи	E-maile	Emails
+studio.nFirst	Перше фото від гостя	Pierwsze zdjęcie gościa	First guest photo
+studio.nDigest	Підсумок дня під час події	Podsumowanie dnia w czasie wydarzenia	Daily summary around the event
+studio.nReports	Скарги	Zgłoszenia	Reports
+studio.nLeads	Нові заявки	Nowe zapytania	New enquiries
+studio.nQuota	Місце заповнено на 80% і 100%	Miejsce zapełnione w 80% i 100%	Storage at 80% and 100%
+studio.nAlways	Листи про оплату й доступ надсилаємо завжди.	Wiadomości o płatnościach i dostępie wysyłamy zawsze.	Emails about payments and access are always sent.
+studio.deleteAccount	Видалити акаунт	Usuń konto	Delete account
+studio.deleteAccountText	Усі альбоми зникнуть через 30 днів. До цього дня можна завантажити архіви й скасувати видалення.	Wszystkie albumy znikną za 30 dni. Do tego dnia możesz pobrać archiwa i cofnąć usunięcie.	All albums are erased in 30 days. Until then you can download archives and cancel.
+studio.deletePassword	Пароль для підтвердження	Hasło do potwierdzenia	Password to confirm
+studio.restore	Скасувати видалення	Cofnij usunięcie	Cancel deletion
+studio.restored	Видалення скасовано	Usunięcie cofnięte	Deletion cancelled
+studio.menu	Меню	Menu	Menu
+# Slideshow
+live.photographer	Фотограф	Fotograf	Photographer
+live.guests	Гості	Goście	Guests
+live.all	Усі	Wszystkie	All
+live.full	На весь екран	Pełny ekran	Full screen
+live.waiting	Скануйте й додавайте фото. Вони з’являться тут.	Zeskanuj i dodaj zdjęcia. Pojawią się tutaj.	Scan and add photos. They will show up here.
+live.scan	Додайте своє фото	Dodaj swoje zdjęcie	Add your photo
+# Archive page
+zip.working	Збираємо архів	Przygotowujemy archiwum	Preparing the archive
+zip.workingText	{done} з {total} файлів. Сторінку можна закрити й відкрити пізніше за цим посиланням.	{done} z {total} plików. Możesz zamknąć stronę i wrócić później pod tym linkiem.	{done} of {total} files. You can close this page and come back later with the same link.
+zip.ready	Архів готовий	Archiwum gotowe	The archive is ready
+zip.readyText	Посилання діє до {date}.	Link działa do {date}.	The link works until {date}.
+zip.part	Частина {i} з {n}	Część {i} z {n}	Part {i} of {n}
+zip.one	Завантажити архів	Pobierz archiwum	Download archive
+zip.expired	Архів уже прибрали	Archiwum zostało usunięte	The archive is gone
+zip.expiredText	Посилання діяло 7 днів. Відкрийте альбом і зберіть архів ще раз.	Link działał 7 dni. Otwórz album i przygotuj archiwum ponownie.	The link worked for 7 days. Open the album and prepare the archive again.
+zip.failed	Архів не зібрався	Nie udało się przygotować archiwum	The archive did not come together
+zip.failedText	Відкрийте альбом і спробуйте ще раз.	Otwórz album i spróbuj ponownie.	Open the album and try again.
+# Unsubscribe
+unsub.title	Відписатися від листів?	Wypisać się z wiadomości?	Unsubscribe from emails?
+unsub.text	Ми більше не писатимемо про цей альбом.	Nie będziemy już pisać o tym albumie.	We will not write about this album again.
+unsub.button	Відписатися	Wypisz się	Unsubscribe
+unsub.done	Готово, листів більше не буде	Gotowe, nie będzie więcej wiadomości	Done, no more emails
+# Notice of illegal content
+notice.title	Повідомити про незаконний вміст	Zgłoś nielegalne treści	Report illegal content
+notice.text	Заповніть форму, і ми перевіримо сторінку. Рішення надішлемо на ваш e-mail.	Wypełnij formularz, a sprawdzimy stronę. Decyzję wyślemy na Twój e-mail.	Fill in the form and we will check the page. We will email you the decision.
+notice.url	Посилання на сторінку або фото	Link do strony lub zdjęcia	Link to the page or photo
+notice.reason	Що саме порушує закон і чому	Co dokładnie narusza prawo i dlaczego	What breaks the law and why
+notice.name	Ваше ім’я	Imię i nazwisko	Your name
+notice.nameHint	Можна не вказувати, якщо йдеться про злочини проти дітей	Nie jest wymagane przy przestępstwach wobec dzieci	Not required for offences against children
+notice.faith	Підтверджую, що ці відомості точні й повні, наскільки мені відомо	Potwierdzam, że według mojej wiedzy informacje są dokładne i kompletne	I confirm that, to my knowledge, this information is accurate and complete
+notice.send	Надіслати	Wyślij	Send
+notice.done	Повідомлення отримано	Zgłoszenie przyjęte	Notice received
+notice.doneText	Номер {id}. Підтвердження вже у вашій пошті.	Numer {id}. Potwierdzenie jest już w Twojej skrzynce.	Reference {id}. The confirmation is in your inbox.
+notice.contact	Контактна точка для органів влади й користувачів: {email}	Punkt kontaktowy dla organów i użytkowników: {email}	Point of contact for authorities and users: {email}
+# Local payment page
+fake.title	Тестова оплата	Płatność testowa	Test payment
+fake.text	Це локальна заміна платіжної сторінки. Гроші не списуються.	To lokalny zamiennik strony płatności. Pieniądze nie są pobierane.	This stands in for the payment page locally. No money is charged.
+fake.pay	Оплатити	Zapłać	Pay
+# Landing
+landing.title	Альбом, який гості відкривають <i>просто за столом</i>	Album, który goście otwierają <i>prosto przy stole</i>	The album guests open <i>right at the table</i>
+landing.lead	Гості сканують QR, бачать ваші кадри й додають свої. Без застосунку й без реєстрації. На кожному екрані ваше ім’я.	Goście skanują QR, widzą Twoje kadry i dodają swoje. Bez aplikacji i bez rejestracji. Na każdym ekranie Twoje nazwisko.	Guests scan a QR code, see your photos and add their own. No app, no sign-up. Your name on every screen.
+landing.start	Створити альбом	Utwórz album	Create an album
+landing.demo	Відкрити демо	Otwórz demo	Open the demo
+landing.demoNav	Демо-альбом	Album demo	Demo album
+landing.prices	Ціни	Ceny	Pricing
+landing.description	Весільна галерея для фотографів: один QR для гостей, пари й повної зйомки.	Galeria ślubna dla fotografów: jeden QR dla gości, pary i całego reportażu.	A wedding gallery for photographers: one QR code for guests, the couple and the full set.
+landing.dayTitle	Один QR <i>від запрошення до останнього кадру</i>	Jeden QR <i>od zaproszenia do ostatniego kadru</i>	One QR <i>from the invitation to the last photo</i>
+landing.day1	До весілля	Przed ślubem	Before the wedding
+landing.day1Text	Імена, дата, обкладинка. За п’ять хвилин у вас є QR і картка на столи у вашому стилі.	Imiona, data, okładka. Po pięciu minutach masz QR i kartę na stoły w swoim stylu.	Names, a date, a cover. Five minutes later you have a QR code and a table card in your style.
+landing.day2	У день весілля	W dniu ślubu	On the day
+landing.day2Text	Гості додають фото й відео зі своїх телефонів. Зі слабким зв’язком теж: завантаження продовжиться саме.	Goście dodają zdjęcia i filmy ze swoich telefonów. Przy słabym zasięgu też: przesyłanie wznowi się samo.	Guests add photos and videos from their phones. A weak signal is fine, uploads pick up where they stopped.
+landing.day3	Наступного ранку	Następnego ranka	The next morning
+landing.day3Text	Ви викладаєте 20 кадрів, і всі вже дивляться. За тим самим кодом.	Wrzucasz 20 kadrów i wszyscy już oglądają. Pod tym samym kodem.	You post 20 shots and everyone is already looking. Same code.
+landing.day4	Через місяць	Po miesiącu	A month later
+landing.day4Text	Повна зйомка в тому самому альбомі. Пара вибирає кадри, гості знаходять себе, а вам пишуть нові клієнти.	Cały reportaż w tym samym albumie. Para wybiera kadry, goście odnajdują siebie, a do Ciebie piszą nowi klienci.	The full set in the same album. The couple picks shots, guests find themselves and new clients write to you.
+landing.demoTitle	Спробуйте <i>як гість</i>	Spróbuj <i>jako gość</i>	Try it <i>as a guest</i>
+landing.demoText	Це справжній альбом, не картинка. Гортайте, відкривайте фото, ставте серце. Людей на знімках не існує: вони згенеровані.	To prawdziwy album, nie obrazek. Przewijaj, otwieraj zdjęcia, zostaw serce. Osoby na zdjęciach nie istnieją: zostały wygenerowane.	This is a real album, not a picture of one. Scroll, open photos, leave a heart. The people in them do not exist, they are generated.
+landing.clientsTitle	Сто гостей. <i>Сто майбутніх клієнтів</i>	Stu gości. <i>Stu przyszłych klientów</i>	A hundred guests. <i>A hundred future clients</i>
+landing.clientsText	Ваш логотип, ваш колір, ваш шрифт. Наприкінці альбому кнопка «Замовити зйомку»: заявка одразу приходить вам на пошту.	Twoje logo, Twój kolor, Twoja czcionka. Na końcu albumu przycisk „Zamów sesję”: zapytanie trafia od razu na Twój e-mail.	Your logo, your colour, your typeface. At the end of the album there is a “Book a shoot” button, and the enquiry lands in your inbox.
+landing.pricesTitle	Ціни	Ceny	Pricing
+landing.pricesText	Платите лише за місце. Гості для вас безкоштовні.	Płacisz tylko za miejsce. Goście są dla Ciebie bezpłatni.	You pay for space only. Guests cost you nothing.
+landing.endTitle	Створіть альбом <i>для наступного весілля</i>	Utwórz album <i>na następny ślub</i>	Make an album <i>for your next wedding</i>
+landing.contact	Напишіть нам	Napisz do nas	Write to us

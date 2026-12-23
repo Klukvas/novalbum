@@ -1,0 +1,16 @@
+import { join } from 'node:path'
+import type { NextConfig } from 'next'
+import intl from 'next-intl/plugin'
+
+const config: NextConfig = {
+  output: 'standalone',
+  outputFileTracingRoot: join(import.meta.dirname, '../..'),
+  turbopack: { root: join(import.meta.dirname, '../..') },
+  poweredByHeader: false,
+  experimental: { globalNotFound: true },
+  images: { unoptimized: true },
+  // In production the edge proxy sends /api straight to the API; this keeps one origin locally too.
+  rewrites: async () => [{ source: '/api/:path*', destination: `${process.env.API_URL ?? 'http://127.0.0.1:4000'}/api/:path*` }],
+  headers: async () => [{ source: '/fonts/:f*', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] }],
+}
+export default intl('./src/i18n.ts')(config)

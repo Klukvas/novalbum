@@ -1,0 +1,80 @@
+'use client'
+import { Camera, Check, Images, Plus, X } from 'lucide-react'
+import { useLocale, useTranslations } from 'next-intl'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { api } from '@/lib/api'
+import { ACCEPT, Uploader, type Entry } from '@/lib/uploader'
+import { bytes } from '@/lib/format'
+import { Alert, useErrorText, useToast } from '@/ui/controls'
+import { Sheet } from '@/ui/sheet'
+import { useAlbum } from './context'
+
+/** One button, two sources, one progress screen. */
+export function useGuestUpload(onArrived: () => void) {
+  const { base, album, introduce } = useAlbum(), t = useTranslations('guest'), toast = useToast()
+  const [up] = useState(() => new Uploader(base, { parallel: 3, persist: true })), [pick, setPick] = useState(false), [open, setOpen] = useState(false)
+  const cam = useRef<HTMLInputElement>(null), gal = useRef<HTMLInputElement>(null)
+  const snap = useSyncExternalStore(up.subscribe, up.snapshot, up.snapshot)
+
+  useEffect(() => { if (album.viewer.started) void up.restore().then((n) => { if (n) { toast(t('resumed')); setOpen(true) } }) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!snap.active) return; const warn = (e: BeforeUnloadEvent) => e.preventDefault(); addEventListener('beforeunload', warn); return () => removeEventListener('beforeunload', warn) }, [snap.active])
+  // Files are checked after they arrive, so a damaged one is reported here and not silently lost.
+  useEffect(() => {
+    const ids = snap.entries.filter((e) => e.state === 'done').map((e) => e.photoId!).slice(-200)
+    if (!ids.length) return
+    let n = 0
+    const timer = setInterval(async () => {
+      const r = await api<{ id: string; status: string; error: string | null }[]>('POST', `${base}/uploads/status`, { ids }).catch(() => [])
+      for (const p of r) if (p.status === 'FAILED') up.markBroken(p.id, p.error ?? 'processing_failed')
+      onArrived()
+      if ((r.length && r.every((p) => p.status === 'READY' || p.status === 'FAILED')) || ++n > 30) clearInterval(timer)
+    }, 2500)
+    return () => clearInterval(timer)
+  }, [snap.done, base, up, onArrived]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const chosen = useCallback(async (list: FileList | null) => { const files = [...(list ?? [])]; setPick(false); if (!files.length || !(await introduce())) return; if (!up.snapshot().active) up.clear(); up.add(files); setOpen(true) }, [introduce, up])
+  const ui = (
+    <>
+      <input ref={cam} type="file" accept="image/*,video/*" capture="environment" hidden onChange={(e) => { void chosen(e.target.files); e.target.value = '' }} />
+      <input ref={gal} type="file" accept={ACCEPT} multiple hidden data-testid="gallery" onChange={(e) => { void chosen(e.target.files); e.target.value = '' }} />
+      <Sheet open={pick} onClose={() => setPick(false)} label={t('pickTitle')}>
+        <h2 className="d-m">{t('pickTitle')}</h2>
+        <div className="row" style={{ gap: 8, margin: '18px 0 14px' }}><button type="button" className="btn quiet grow" onClick={() => cam.current!.click()}><Camera size={20} strokeWidth={1.5} />{t('camera')}</button><button type="button" className="btn grow" onClick={() => gal.current!.click()}><Images size={20} strokeWidth={1.5} />{t('gallery')}</button></div>
+        <p className="mute t-s">{t('pickText')}</p>
+      </Sheet>
+      {open && snap.total > 0 && <Progress up={up} onClose={() => { setOpen(false); if (!snap.active) up.clear() }} onMore={() => setPick(true)} />}
+    </>
+  )
+  return { ask: () => setPick(true), show: () => setOpen(true), busy: snap.active, share: snap.bytes ? snap.sentBytes / snap.bytes : 0, ui }
+}
+
+function Progress({ up, onClose, onMore }: { up: Uploader; onClose: () => void; onMore: () => void }) {
+  const s = useSyncExternalStore(up.subscribe, up.snapshot, up.snapshot), t = useTranslations('guest'), tc = useTranslations('common'), { album } = useAlbum(), ref = useRef<HTMLDialogElement>(null), text = useErrorText()
+  useEffect(() => { const d = ref.current!; if (!d.open) d.showModal() }, [])
+  const ok = s.done + s.duplicate, share = s.bytes ? s.sentBytes / s.bytes : 0, minutes = s.speed > 0 ? Math.round((s.bytes - s.sentBytes) / s.speed / 60) : null, failed = s.entries.filter((e) => e.state === 'failed')
+  return (
+    <dialog ref={ref} className="up" aria-label={t('pickTitle')} onCancel={(e) => { e.preventDefault(); onClose() }}>
+      <button type="button" className="icon" style={{ marginLeft: -12 }} aria-label={tc('close')} onClick={onClose}><X strokeWidth={1.5} /></button>
+      <h1 className="d-l num" style={{ margin: '14px 0 10px' }} aria-live="polite">{s.active ? t.rich('uploading', { done: ok, total: s.total, i: (c) => <i>{c}</i> }) : ok ? t('uploadedTitle') : t('uploadNone')}</h1>
+      <p className="mute t-l" style={{ marginBottom: 22 }}>{s.active ? (s.offline ? t('uploadOffline') : `${t('uploadingText')}${minutes !== null ? t('minutes', { n: minutes }) : ''}`) : <>{s.done > 0 && `${t('uploadedText', { n: s.done })}. `}{s.duplicate > 0 && `${t('uploadedDup', { n: s.duplicate })} `}{s.done > 0 && album.premoderate && album.viewer.role !== 'COUPLE' && t('uploadedPending')}</>}</p>
+      {failed.length > 0 && <div className="stack-s" style={{ marginBottom: 20 }}>{failed.slice(0, 5).map((e) => <div key={e.id} className="row top between"><div className="grow"><p className="ell">{e.name}</p><Alert>{text(e.error!)}</Alert></div>{['interrupted', 'offline', 'server_error', 'upload_restart', 'size_mismatch', 'rate_limited'].includes(e.error!) && <button type="button" className="link" onClick={() => up.retry(e.id)}>{tc('retry')}</button>}<button type="button" className="icon" aria-label={tc('close')} onClick={() => up.dismiss(e.id)}><X size={18} strokeWidth={1.5} /></button></div>)}</div>}
+      <div className="up-grid">{s.entries.filter((e) => e.state !== 'failed').slice(0, 120).map((e) => <Cell key={e.id} e={e} state={e.state} sent={e.sent} />)}</div>
+      <div className="up-foot">
+        {s.active && <><div className="bar" role="progressbar" aria-valuenow={Math.round(share * 100)} aria-valuemin={0} aria-valuemax={100} aria-label={t('uploadingText')}><i style={{ transform: `scaleX(${share})` }} /></div><p className="mute">{t('keepOpen')}</p></>}
+        <div className="row" style={{ gap: 8 }}><button type="button" className="btn quiet grow" onClick={onMore}><Plus size={20} strokeWidth={1.5} />{t('addMore')}</button><button type="button" className="btn grow" onClick={onClose}>{t('toAlbum')}</button></div>
+      </div>
+    </dialog>
+  )
+}
+function Cell({ e, state, sent }: { e: Entry; state: Entry['state']; sent: number }) {
+  const url = useMemo(() => URL.createObjectURL(e.file), [e.file]), locale = useLocale(), [bad, setBad] = useState(false)
+  useEffect(() => () => URL.revokeObjectURL(url), [url])
+  return (
+    <div className={`up-cell${state === 'done' || state === 'duplicate' ? '' : ' wait'}`}>
+      {/* Only Safari can show HEIC, elsewhere the size stands in for the picture. */}
+      {bad ? <span className="mute t-xs" style={{ position: 'absolute', inset: 10, overflow: 'hidden' }}>{e.name}<br />{bytes(e.size, locale)}</span> : e.mime.startsWith('video/') ? <video src={`${url}#t=0.1`} muted playsInline preload="metadata" onError={() => setBad(true)} /> : <img src={url} alt="" decoding="async" onError={() => setBad(true)} />}
+      {(state === 'done' || state === 'duplicate') && <span className="ok"><Check size={15} strokeWidth={2} aria-hidden /></span>}
+      {state === 'sending' && <div className="bar"><i style={{ transform: `scaleX(${e.size ? sent / e.size : 0})` }} /></div>}
+    </div>
+  )
+}

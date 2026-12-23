@@ -1,10 +1,7 @@
 import { z } from 'zod'
+import { FONT_PAIRS, LOCALES, REACTIONS, type Locale } from './constants'
 
-export const LOCALES = ['uk', 'pl', 'en'] as const
-export type Locale = (typeof LOCALES)[number]
 export const locale = z.enum(LOCALES)
-export const REACTIONS = ['heart', 'laugh', 'wow', 'tears', 'clap'] as const
-export const FONT_PAIRS = ['journal', 'classic', 'modern', 'soft'] as const
 export const SECTIONS = ['photographer', 'guests', 'couple'] as const
 export type Section = (typeof SECTIONS)[number]
 

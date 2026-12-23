@@ -135,7 +135,7 @@ export class GuestController {
   }
 
   @Get('items') @UseGuards(AlbumGuard)
-  async items(@AlbumParam() a: Album, @Query('section') section: string, @Req() req: AppRequest): Promise<{ version: string; items: GalleryItem[] }> {
+  async items(@AlbumParam() a: Album, @Query('section') section: string, @Query('limit') limit: string | undefined, @Req() req: AppRequest): Promise<{ version: string; items: GalleryItem[] }> {
     const g = req.guest, couple = g?.role === 'COUPLE'
     const orderBy: Prisma.PhotoOrderByWithRelationInput[] = [{ sortAt: 'asc' }, { id: 'asc' }]
     let where: Prisma.PhotoWhereInput
@@ -146,7 +146,7 @@ export class GuestController {
     else if (section === 'mine' && g) where = { ...VISIBLE, matches: { some: { guestId: g.id } } }
     else if (section === 'uploads' && g) where = { guestId: g.id, status: 'READY', visibility: { in: ['VISIBLE', 'PENDING'] } }
     else throw notFound()
-    const rows = await this.db.photo.findMany({ where: { albumId: a.id, ...where }, orderBy, select: itemSelect })
+    const rows = await this.db.photo.findMany({ where: { albumId: a.id, ...where }, orderBy, select: itemSelect, ...(Number(limit) > 0 ? { take: Math.min(200, Math.floor(Number(limit))) } : {}) })
     return { version: String(a.version), items: rows.map((p) => toItem(a, p)) }
   }
   /** Favourites live on the device, so the page asks for the ids it remembers. */
