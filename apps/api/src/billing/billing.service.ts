@@ -3,6 +3,7 @@ import type { Prisma } from '@prisma/client'
 import { limits } from '@app/config'
 import type { Locale } from '@app/shared'
 import { Db, isUnique, Tx } from '../core/db'
+import { Quota } from '../core/quota'
 import { env } from '../core/env'
 import { log } from '../core/log'
 import { Notifier } from '../notify/notifier'
@@ -12,24 +13,37 @@ export type Outcome = 'applied' | 'duplicate' | 'stale' | 'ignored' | 'conflict'
 
 @Injectable()
 export class BillingService {
-  constructor(private readonly db: Db, private readonly notifier: Notifier, readonly provider: PaymentProvider) {}
+  constructor(private readonly db: Db, private readonly notifier: Notifier, private readonly quota: Quota, readonly provider: PaymentProvider) {}
 
   /** The event claim and the state change share one transaction: a crash can neither lose nor repeat an event. */
   async handle(e: ProviderEvent): Promise<Outcome> {
-    let notify: (() => Promise<unknown>) | undefined
+    let notify: (() => Promise<unknown>) | undefined, thanks: (() => Promise<unknown>) | undefined
     try {
       const outcome = await this.db.$transaction(async (tx) => {
         await tx.billingEvent.create({ data: { id: e.id, type: e.type, outcome: 'pending', payload: e.raw as Prisma.InputJsonValue } })
         const r = e.sub ? await this.apply(tx, e.sub) : { outcome: 'ignored' as Outcome }
         notify = r.notify
+        if (e.sub && e.type === 'subscription.paid' && (r.outcome === 'applied' || r.outcome === 'stale')) thanks = await this.rewardInviter(tx, e.sub.id)
         await tx.billingEvent.update({ where: { id: e.id }, data: { outcome: r.outcome } })
         return r.outcome
       })
       if (outcome === 'conflict') log.error({ event: e.id, sub: e.sub?.id }, 'billing: account already has another live subscription')
       if (/refund|dispute/.test(e.type)) log.warn({ event: e.id, type: e.type }, 'billing: needs a manual decision')
-      await notify?.()
+      await notify?.(); await thanks?.()
       return outcome
     } catch (err) { if (isUnique(err)) return 'duplicate'; throw err }
+  }
+
+  /** The first payment of an invited colleague gives the inviter a month. Once per colleague, however many payments follow. */
+  private async rewardInviter(tx: Tx, externalId: string) {
+    const sub = await tx.subscription.findUnique({ where: { externalId } })
+    if (!sub) return
+    const claimed = await tx.photographer.updateMany({ where: { id: sub.photographerId, invitedById: { not: null }, inviterRewardedAt: null }, data: { inviterRewardedAt: new Date() } })
+    if (!claimed.count) return
+    const { invitedBy: to, brand } = await tx.photographer.findUniqueOrThrow({ where: { id: sub.photographerId }, include: { invitedBy: true, brand: true } })
+    if (!to) return
+    const how = await this.quota.grantMonth(tx, to.id), locale = to.locale as Locale
+    return () => this.notifier.send({ kind: how === 'kept' ? 'referralKept' : 'referral', to: to.email, locale, data: { studio: brand!.studioName, url: `${env.APP_URL}/${locale}/studio/billing` } }, `referral-${sub.photographerId}`)
   }
 
   async apply(tx: Tx, s: ProviderSub): Promise<{ outcome: Outcome; notify?: () => Promise<unknown> }> {
@@ -44,6 +58,8 @@ export class BillingService {
     // Grace starts once per failure and is not extended by repeated past_due events.
     const graceUntil = s.status === 'PAST_DUE' ? (cur.status === 'PAST_DUE' && cur.graceUntil ? cur.graceUntil : new Date(Date.now() + limits.graceDays * 86_400_000)) : null
     await tx.subscription.update({ where: { photographerId: cur.photographerId }, data: { planId: s.planId, status: s.status, interval: s.interval, provider: this.provider.name, externalId: s.id, customerId: s.customerId ?? cur.customerId, periodEnd: s.periodEnd, cancelAt: s.cancelAt, graceUntil, providerUpdatedAt: s.updatedAt } })
+    if (s.status === 'CANCELED') await this.quota.startKept(tx, cur.photographerId, cur.cancelAt ?? new Date())
+    else if (cur.status === 'TRIAL' || cur.status === 'CANCELED') await this.quota.keepRest(tx, cur.photographerId)
     await tx.album.updateMany({ where: { photographerId: cur.photographerId }, data: { version: { increment: 1 } } })
     const p = cur.photographer, locale = p.locale as Locale, url = `${env.APP_URL}/${locale}/studio/billing`
     const kind = s.status === 'PAST_DUE' && cur.status !== 'PAST_DUE' ? 'paymentFailed' : s.status === 'READ_ONLY' && cur.status !== 'READ_ONLY' ? 'readOnly' : null

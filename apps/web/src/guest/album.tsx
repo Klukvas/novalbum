@@ -1,5 +1,5 @@
 'use client'
-import { Download, Menu, Plus, ScanFace, X } from 'lucide-react'
+import { Download, Menu, Plus, ScanFace, Send, Share, X } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 import dynamic from 'next/dynamic'
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
@@ -9,6 +9,7 @@ import { flag } from '@/lib/prefs'
 import { Confirm, useAction, useErrorText, useToast } from '@/ui/controls'
 import { AlbumProvider, useAlbum } from './context'
 import { Feed } from './feed'
+import { GuestShare, MAX_SEND, SendPhotos } from './share'
 import { DownloadSheet, FaceSheet, LeadSheet, MenuSheet, NotifySheet, subscribedKey, type Scope } from './sheets'
 import { useGuestUpload } from './upload'
 
@@ -30,7 +31,7 @@ function Inner({ first, hero, brand, tab: wanted, photo }: { first: { section: '
   const [data, setData] = useState<Partial<Record<Section, GalleryItem[]>>>({ [first.section]: first.items }), [held, setHeld] = useState<Partial<Record<Section, GalleryItem[]>>>({})
   const [open, setOpen] = useState<{ section: Section; id: string } | null>(null), pushed = useRef(false)
   const [picked, setPicked] = useState<Set<string> | null>(null)
-  const [sheet, setSheet] = useState<'menu' | 'lead' | 'notify' | null>(null), [face, setFace] = useState<'find' | 'hide' | null>(null), [zip, setZip] = useState<{ scope?: Scope; ids?: string[] } | null>(null)
+  const [sheet, setSheet] = useState<'menu' | 'lead' | 'notify' | 'share' | null>(null), [send, setSend] = useState<GalleryItem[] | null>(null), [face, setFace] = useState<'find' | 'hide' | null>(null), [zip, setZip] = useState<{ scope?: Scope; ids?: string[] } | null>(null)
   const [searched, setSearched] = useState(false), [subscribed, setSubscribed] = useState(false)
   const bar = useRef<HTMLDivElement>(null), dataRef = useRef(data); dataRef.current = data
   const full = useRef(new Set<Section>(first.full ? [first.section] : []))
@@ -92,6 +93,8 @@ function Inner({ first, hero, brand, tab: wanted, photo }: { first: { section: '
   const keys = (e: KeyboardEvent) => { const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (!d) return; e.preventDefault(); const n = tabs[(tabs.indexOf(tab) + d + tabs.length) % tabs.length]!; go(n); document.getElementById(`t-${n}`)?.focus() }
 
   const forget = () => void api('DELETE', `${base}/faces`).then(() => { flag.clear(`searched:${album.token}`); setSearched(false); setData((d) => ({ ...d, mine: [] })); toast(t('forgotten')) }, (e) => toast(text(e)))
+  // Leaves only this guest's results. The section moves on by itself when the photo was open.
+  const reject = (id: string) => void api('DELETE', `${base}/faces/matches/${id}`).then(() => { const l = dataRef.current.mine ?? [], i = l.findIndex((x) => x.id === id), next = l[i + 1] ?? l[i - 1]; setData((d) => ({ ...d, mine: l.filter((x) => x.id !== id) })); if (next) setOpen({ section: 'mine', id: next.id }); else close(); toast(t('notMeDone')) }, (e) => toast(text(e)))
   const removed = (ids: string[]) => setData((d) => Object.fromEntries(Object.entries(d).map(([k, v]) => [k, v?.filter((i) => !ids.includes(i.id))])))
   const up = useGuestUpload(useCallback(() => { void reload().catch(() => {}) }, [reload]))
   const bulk = async (action: 'APPROVE' | 'HIDE' | 'DELETE') => { const ids = [...picked!]; try { await api('POST', `${base}/moderate`, { target: 'PHOTO', ids, action }); toast(t(action === 'HIDE' ? 'hidden' : action === 'DELETE' ? 'deleted' : 'published')); if (action !== 'APPROVE' || tab === 'pending') removed(ids); if (action === 'APPROVE') void reload(); setPicked(null) } catch (e) { toast(text(e)) } }
@@ -100,6 +103,9 @@ function Inner({ first, hero, brand, tab: wanted, photo }: { first: { section: '
   const [resting, setResting] = useState(true)
   useEffect(() => { const on = () => setResting(scrollY < 160); on(); addEventListener('scroll', on, { passive: true }); return () => removeEventListener('scroll', on) }, [])
 
+  const [files, setFiles] = useState(false)
+  useEffect(() => setFiles(!!navigator.canShare?.({ files: [new File([''], 'a.jpg', { type: 'image/jpeg' })] })), [])
+  const mayCopy = album.download !== 'OFF' && album.downloadScope === 'ALL', chosen = picked && items0(data[tab], picked), canSend = files && !!chosen?.length && chosen.length <= MAX_SEND && chosen.every((i) => !i.v) && (mayCopy || (album.download !== 'OFF' && tab === 'guests'))
   const items = data[tab], canDownload = album.download !== 'OFF' && album.counts.guests + (album.downloadScope === 'ALL' ? album.counts.photographer : 0) > 0, n = held[tab] ? held[tab]!.length - (items?.length ?? 0) : 0
   const alt = t(tab === 'photographer' ? 'altPhotographer' : tab === 'guests' ? 'altGuest' : 'altPhotographer')
   const feed = (section: Section, plain = false) => <Feed items={data[section] ?? EMPTY} plain={plain} alt={section === 'uploads' ? t('altGuest') : alt} onOpen={show(section)} picked={section === tab ? picked : null} onPick={(id) => setPicked((s) => { const x = new Set(s); if (!x.delete(id)) x.add(id); return x })} />
@@ -111,7 +117,7 @@ function Inner({ first, hero, brand, tab: wanted, photo }: { first: { section: '
   return (
     <>
       <a className="skip" href="#feed">{tc('skip')}</a>
-      <header className="page top" style={{ alignItems: 'center' }}>{brand}<button type="button" className="icon" style={{ marginRight: -10 }} aria-label={t('menu')} onClick={() => setSheet('menu')}><Menu strokeWidth={1.5} /></button></header>
+      <header className="page top" style={{ alignItems: 'center' }}>{brand}<span className="row" style={{ gap: 0, marginRight: -10, flex: 'none' }}><button type="button" className="icon" aria-label={t('shareAlbum')} onClick={() => setSheet('share')}><Share strokeWidth={1.5} size={22} /></button><button type="button" className="icon" aria-label={t('menu')} onClick={() => setSheet('menu')}><Menu strokeWidth={1.5} /></button></span></header>
       <main>
         {hero}
         {album.faces && <div className="page faces">{tab !== 'mine' && album.counts.photographer + album.counts.guests > 0 && <button type="button" className="btn quiet" onClick={() => { go('mine'); if (!searched) setFace('find') }}><ScanFace size={20} strokeWidth={1.5} />{t(searched ? 'tabMine' : 'findButton')}</button>}<p className="t-s mute">{t('facesNotice')} <button type="button" className="link" style={{ minHeight: 24 }} onClick={() => setFace('hide')}>{t('facesNoticeMore')}</button></p></div>}
@@ -140,19 +146,23 @@ function Inner({ first, hero, brand, tab: wanted, photo }: { first: { section: '
           <button type="button" className="icon" aria-label={tc('cancel')} onClick={() => setPicked(null)}><X strokeWidth={1.5} /></button><span className="grow num" aria-live="polite">{t('selected', { n: picked.size })}</span>
           {couple && tab === 'pending' && <button type="button" className="btn" disabled={!picked.size} onClick={() => void bulk('APPROVE')}>{tc('approve')}</button>}
           {couple && <button type="button" className="btn quiet" disabled={!picked.size} onClick={() => void bulk('HIDE')}>{tc('hide')}</button>}
+          {canSend && tab !== 'pending' && <button type="button" className="btn quiet" onClick={() => setSend(chosen)}><Send size={20} strokeWidth={1.5} />{tc('send')}</button>}
           {canDownload && tab !== 'pending' && <button type="button" className="btn" disabled={!picked.size} onClick={() => setZip({ scope: 'SELECTED', ids: [...picked] })}><Download size={20} strokeWidth={1.5} />{tc('download')}</button>}
         </div>
       ) : album.guestUploads && tab !== 'pending' && tab !== 'selection' && (up.busy || !(items && !items.length && (tab === 'photographer' || tab === 'guests'))) && <button type="button" className={`fab num${resting && !up.busy && (tab === 'photographer' || tab === 'guests') ? ' wide' : ''}`} aria-label={up.busy ? `${t('add')}, ${Math.floor(up.share * 100)}%` : t('add')} onClick={up.busy ? up.show : up.ask}>{up.busy ? <><svg className="ring" viewBox="0 0 52 52" aria-hidden><circle cx="26" cy="26" r="23" /><circle cx="26" cy="26" r="23" pathLength={100} style={{ strokeDashoffset: 100 - up.share * 100 }} /></svg><small className="t-xs">{Math.floor(up.share * 100)}%</small></> : <><Plus strokeWidth={1.5} size={28} aria-hidden /><span aria-hidden><b>{t('add')}</b></span></>}</button>}
       {up.ui}
-      {open && at >= 0 && <Lightbox items={list} index={at} onIndex={(i) => { const id = list[i]!.id; history.replaceState(null, '', url(id)); setOpen({ section: open.section, id }) }} onClose={close} onLead={() => { close(); lead() }}
+      {open && at >= 0 && <Lightbox items={list} index={at} onIndex={(i) => { const id = list[i]!.id; history.replaceState(null, '', url(id)); setOpen({ section: open.section, id }) }} onClose={close} onLead={() => { close(); lead() }} onReject={open.section === 'mine' ? reject : undefined}
         onRemoved={(id) => { const next = list[at + 1] ?? list[at - 1]; removed([id]); if (next) setOpen({ section: open.section, id: next.id }); else close() }} />}
       <MenuSheet open={sheet === 'menu'} onClose={() => setSheet(null)} items={[
+        { label: t('shareAlbum'), act: () => setSheet('share') },
         ...(items?.length && (canDownload || couple) ? [{ label: t('select'), act: () => setPicked(new Set()) }] : []),
         ...(canDownload ? [{ label: t('downloadTitle'), act: () => setZip({}) }] : []),
         ...(album.stage !== 'FULL' && !subscribed ? [{ label: t('notifyTitle'), act: () => setSheet('notify') }] : []),
         ...(album.faces ? [{ label: t('hideMe'), act: () => setFace('hide') }] : []),
         { label: t('leadButton'), act: lead },
       ]} />
+      <GuestShare open={sheet === 'share'} onClose={() => setSheet(null)} story={mayCopy ? album.cover : null} />
+      <SendPhotos items={send} onClose={() => { setSend(null); setPicked(null) }} />
       <LeadSheet open={sheet === 'lead'} onClose={() => setSheet(null)} />
       <NotifySheet open={sheet === 'notify'} onClose={() => setSheet(null)} onDone={() => setSubscribed(true)} />
       <FaceSheet mode={face} onClose={() => setFace(null)} onDone={() => { if (face === 'find') { flag.set(`searched:${album.token}`); setSearched(true); void refresh('mine') } else void reload() }} />
@@ -167,7 +177,7 @@ function Inner({ first, hero, brand, tab: wanted, photo }: { first: { section: '
       <>
         {album.faces && (found ? <>
           <div className="page stack-s" style={{ paddingBlock: '20px 28px' }}><h2><span className="big num" style={{ display: 'block' }}>{new Intl.NumberFormat(locale).format(found)}</span><span className="t-l" style={{ display: 'block', marginTop: 16 }}>{t('foundOf', { n: found })}</span></h2><p className="mute">{t('selfieGone')}</p>
-            <div className="stack-s" style={{ marginTop: 12, justifyItems: 'start', paddingRight: 88 }}>{canDownload && <button type="button" className="btn" onClick={() => setZip({ scope: 'MINE' })}>{t('downloadMine', { n: found })}</button>}<button type="button" className="link" onClick={() => setFace('find')}>{t('findAgain')}</button><button type="button" className="link" onClick={forget}>{t('forget')}</button></div></div>
+            <div className="stack-s" style={{ marginTop: 12, justifyItems: 'start', paddingRight: 88 }}>{canDownload && <button type="button" className="btn" onClick={() => setZip({ scope: 'MINE' })}>{t('downloadMine', { n: found })}</button>}{files && mayCopy && <button type="button" className="btn quiet" onClick={() => { setPicked(new Set()); toast(t('sendHint', { n: MAX_SEND })) }}><Send size={20} strokeWidth={1.5} />{t('sendMine')}</button>}<button type="button" className="link" onClick={() => setFace('find')}>{t('findAgain')}</button><button type="button" className="link" onClick={forget}>{t('forget')}</button></div></div>
           {feed('mine')}
         </> : <div className="page"><div className="empty" style={{ paddingBottom: own ? 40 : undefined }}>{searched ? <><h2 className="d-l">{t('findNone')}</h2><p className="t-l mute">{t('findNoneText')}</p>{!subscribed && <button type="button" className="btn" onClick={() => setSheet('notify')}>{t('notifyButton')}</button>}<button type="button" className="link" onClick={() => setFace('find')}>{t('findAgain')}</button></> : <><h2 className="d-l">{t('findTitle')}</h2><p className="t-l mute">{t('findText')}</p><button type="button" className="btn" onClick={() => setFace('find')}>{t('findButton')}</button></>}</div></div>)}
         {own > 0 && <><h2 className="d-m page" style={{ padding: '40px var(--margin) 16px' }}>{t('myUploads')}</h2>{feed('uploads', true)}</>}
@@ -177,6 +187,7 @@ function Inner({ first, hero, brand, tab: wanted, photo }: { first: { section: '
     )
   }
 }
+const items0 = (l: GalleryItem[] | undefined, ids: Set<string>) => l?.filter((i) => ids.has(i.id)) ?? []
 const Skeleton = () => <div className="page" aria-hidden style={{ display: 'grid', gap: 6 }}><div className="sk" style={{ height: '52vw', maxHeight: 520 }} /><div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}><div className="sk" style={{ height: '40vw', maxHeight: 360 }} /><div className="sk" style={{ height: '40vw', maxHeight: 360 }} /></div></div>
 
 function SendSelection() {

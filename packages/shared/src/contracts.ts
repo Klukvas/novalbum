@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { FONT_PAIRS, LOCALES, REACTIONS, type Locale } from './constants'
+import { FONT_PAIRS, LEAD_CURRENCIES, LOCALES, REACTIONS, type Locale } from './constants'
 
 export const locale = z.enum(LOCALES)
 export const SECTIONS = ['photographer', 'guests', 'couple'] as const
@@ -12,7 +12,7 @@ const httpUrl = z.string().trim().max(500).pipe(z.url({ protocol: /^https?$/ }))
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/)
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((v) => !Number.isNaN(Date.parse(v)), 'date')
 
-export const registerInput = z.object({ email, password: z.string().min(10).max(200), studio: text(80), locale, country: z.string().length(2).toUpperCase().default('UA') })
+export const registerInput = z.object({ email, password: z.string().min(10).max(200), studio: text(80), locale, country: z.string().length(2).toUpperCase().default('UA'), ref: z.string().max(40).optional() })
 export const loginInput = z.object({ email, password: z.string().max(200) })
 export const forgotInput = z.object({ email })
 export const resetInput = z.object({ token: text(100), password: z.string().min(10).max(200) })
@@ -76,7 +76,8 @@ export const reportInput = z.object({ target: z.enum(['PHOTO', 'COMMENT']), targ
 export const subscribeInput = z.object({ email, consent: z.literal(true) })
 export const leadInput = z.object({ name: text(80), contact: text(120), eventType: optionalText(60), eventDate: day.nullish().or(z.literal('').transform(() => null)), message: optionalText(1000), consent: z.literal(true) })
   .refine((v) => z.email().safeParse(v.contact).success || /^\+?[\d\s()-]{7,20}$/.test(v.contact), { path: ['contact'], message: 'contact' })
-export const leadStatus = z.object({ status: z.enum(['NEW', 'IN_PROGRESS', 'CLOSED']) })
+export const leadStatus = z.object({ status: z.enum(['NEW', 'IN_PROGRESS', 'WON', 'CLOSED']), amount: z.number().int().min(0).max(100_000_000).nullish(), currency: z.enum(LEAD_CURRENCIES).nullish() })
+export const reportPeriod = z.object({ period: z.enum(['month', 'year', 'all']).default('year') })
 export const moderateInput = z.object({ target: z.enum(['PHOTO', 'COMMENT']), ids: z.array(z.uuid()).min(1).max(500), action: z.enum(['APPROVE', 'HIDE', 'DELETE']), reason: optionalText(500) })
 export const selectInput = z.object({ selected: z.boolean(), note: optionalText(500) })
 export const exportInput = z.object({ scope: z.enum(['ALL', 'PHOTOGRAPHER', 'GUESTS', 'SELECTED', 'MINE']), ids: z.array(z.uuid()).max(1000).optional(), email: email.nullish() })

@@ -1,7 +1,7 @@
-import { Body, Controller, Delete, Get, Param, Post, Put, Req, UseGuards } from '@nestjs/common'
+import { Body, Controller, Delete, Get, Param, Post, Put, Query, Req, UseGuards } from '@nestjs/common'
 import type { Photographer } from '@prisma/client'
 import sharp from 'sharp'
-import { brandInput, leadStatus } from '@app/shared'
+import { brandInput, leadStatus, reportPeriod } from '@app/shared'
 import { randomToken } from '../core/crypto'
 import { Db, isUnique } from '../core/db'
 import { env } from '../core/env'
@@ -55,6 +55,22 @@ export class BrandController {
   async setLead(@Me() me: Photographer, @Param('id') id: string, @Body() body: unknown) {
     const r = await this.db.lead.updateMany({ where: { id: uuid(id), photographerId: me.id }, data: parse(leadStatus, body) })
     if (!r.count) throw notFound()
+  }
+  /** What the albums brought: from guests to signed contracts. */
+  @Get('report')
+  async report(@Me() me: Photographer, @Query() query: unknown) {
+    const { period } = parse(reportPeriod, query), from = period === 'all' ? new Date(0) : new Date(Date.now() - (period === 'year' ? 365 : 30) * 86_400_000), mine = { photographerId: me.id, deletedAt: null }
+    const [albums, stats, uploads, leads] = await Promise.all([
+      this.db.album.findMany({ where: mine, select: { id: true, nameA: true, nameB: true, eventDate: true }, orderBy: { eventDate: 'desc' } }),
+      this.db.dailyStat.groupBy({ by: ['albumId'], where: { album: mine, day: { gte: from } }, _sum: { views: true, visitors: true } }),
+      this.db.photo.groupBy({ by: ['albumId'], where: { album: mine, source: 'GUEST', status: 'READY', readyAt: { gte: from } }, _count: true }),
+      this.db.lead.findMany({ where: { photographerId: me.id, createdAt: { gte: from } }, select: { albumId: true, status: true, amount: true, currency: true } }),
+    ])
+    const sums = (rows: typeof leads) => { const m = new Map<string, number>(); for (const r of rows) if (r.status === 'WON' && r.amount && r.currency) m.set(r.currency, (m.get(r.currency) ?? 0) + r.amount); return [...m].map(([currency, amount]) => ({ currency, amount })) }
+    const count = (rows: typeof leads) => ({ leads: rows.length, won: rows.filter((r) => r.status === 'WON').length, sums: sums(rows) })
+    const rows = albums.map((a) => { const s = stats.find((x) => x.albumId === a.id)?._sum; return { ...a, visitors: s?.visitors ?? 0, views: s?.views ?? 0, uploads: uploads.find((x) => x.albumId === a.id)?._count ?? 0, ...count(leads.filter((x) => x.albumId === a.id)) } })
+    const total = (k: 'visitors' | 'views' | 'uploads') => rows.reduce((n, r) => n + r[k], 0)
+    return { period, total: { visitors: total('visitors'), views: total('views'), uploads: total('uploads'), ...count(leads) }, albums: rows.filter((r) => r.visitors || r.views || r.uploads || r.leads) }
   }
   @Delete('leads/:id')
   async deleteLead(@Me() me: Photographer, @Param('id') id: string) { await this.db.lead.deleteMany({ where: { id: uuid(id), photographerId: me.id } }) }

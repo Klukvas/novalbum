@@ -11,12 +11,13 @@ import { Alert, Area, Check, Confirm, useAction, useErrorText, useToast } from '
 import { Sheet } from '@/ui/sheet'
 import { placeholder } from '@/ui/tile'
 import { useAlbum } from './context'
+import { GuestShare } from './share'
 
 const EMOJI: Record<string, string> = { laugh: '😂', wow: '😮', tears: '😢', clap: '👏' }
 const GAP = 24
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches
 
-export function Lightbox({ items, index, onIndex, onClose, onRemoved, onLead }: { items: GalleryItem[]; index: number; onIndex: (i: number) => void; onClose: () => void; onRemoved: (id: string) => void; onLead: () => void }) {
+export function Lightbox({ items, index, onIndex, onClose, onRemoved, onReject, onLead }: { items: GalleryItem[]; index: number; onIndex: (i: number) => void; onClose: () => void; onRemoved: (id: string) => void; onReject?: (id: string) => void; onLead: () => void }) {
   const t = useTranslations('guest'), tc = useTranslations('common'), dialog = useRef<HTMLDialogElement>(null), stage = useRef<HTMLDivElement>(null), track = useRef<HTMLDivElement>(null), bg = useRef<HTMLDivElement>(null)
   const item = items[index]!, [tall, setTall] = useState(false), [zoomed, setZoomed] = useState(false), seen = useRef(new Set<string>()), [lead, setLead] = useState(false)
   const z = useRef({ s: 1, x: 0, y: 0 }), closing = useRef(false)
@@ -131,7 +132,7 @@ export function Lightbox({ items, index, onIndex, onClose, onRemoved, onLead }: 
           {index > 0 && <button type="button" className="icon lb-arrow p" aria-label={t('prev')} onClick={() => go(-1)}><ArrowLeft strokeWidth={1.5} /></button>}
           {index < items.length - 1 && <button type="button" className="icon lb-arrow n" aria-label={t('nextPhoto')} onClick={() => go(1)}><ArrowRight strokeWidth={1.5} /></button>}
         </div>
-        <Panel key={item.id} item={item} index={index} total={items.length} tall={tall} setTall={setTall} lead={lead} onLead={onLead} onRemoved={onRemoved} />
+        <Panel key={item.id} item={item} index={index} total={items.length} tall={tall} setTall={setTall} lead={lead} onLead={onLead} onRemoved={onRemoved} onReject={onReject} />
       </div>
     </dialog>
   )
@@ -155,7 +156,7 @@ function Slide({ item, offset, zoomed, label }: { item: GalleryItem; offset: num
   )
 }
 
-function Panel({ item, index, total, tall, setTall, lead, onLead, onRemoved }: { item: GalleryItem; index: number; total: number; tall: boolean; setTall: (v: boolean) => void; lead: boolean; onLead: () => void; onRemoved: (id: string) => void }) {
+function Panel({ item, index, total, tall, setTall, lead, onLead, onRemoved, onReject }: { item: GalleryItem; index: number; total: number; tall: boolean; setTall: (v: boolean) => void; lead: boolean; onLead: () => void; onRemoved: (id: string) => void; onReject?: (id: string) => void }) {
   const { album, setAlbum, base, begin, introduce, favourites, toggleFavourite } = useAlbum(), t = useTranslations('guest'), tc = useTranslations('common'), locale = useLocale(), toast = useToast(), text = useErrorText()
   const [d, setD] = useState<PhotoDetail | null>(null), [smile, setSmile] = useState(false), [body, setBody] = useState(''), [reply, setReply] = useState<CommentView | null>(null), [menu, setMenu] = useState(false), [hit, setHit] = useState(false), [report, setReport] = useState<{ target: 'PHOTO' | 'COMMENT'; id: string } | null>(null)
   const say = useAction(), box = useRef<HTMLTextAreaElement>(null), couple = album.viewer.role === 'COUPLE', fav = favourites.has(item.id), path = `${base}/photos/${item.id}`
@@ -169,7 +170,7 @@ function Panel({ item, index, total, tall, setTall, lead, onLead, onRemoved }: {
     try { await begin(); await api('PUT', `${path}/reaction`, { kind }) } catch (e) { setD(before); toast(text(e)) }
   }
   const heart = () => { setHit(false); requestAnimationFrame(() => setHit(true)); navigator.vibrate?.(8); const on = toggleFavourite(item.id); if (on && d?.myReaction !== 'heart') void react('heart'); if (!on && d?.myReaction === 'heart') void react(null) }
-  const share = async () => { const url = `${location.origin}/a/${album.token}?p=${item.id}`; try { if (navigator.share && matchMedia('(pointer:coarse)').matches) await navigator.share({ url }); else { await navigator.clipboard.writeText(url); toast(tc('copied')) } } catch { /* share sheet closed */ } }
+  const [sharing, setSharing] = useState(false), canSave = d ? d.canDownload : album.download !== 'OFF' && album.downloadScope === 'ALL'
   const send = () => say.run(async () => { if (!body.trim() || !(await introduce())) return; await api('POST', `${path}/comments`, { body: body.trim(), parentId: reply?.id }); setBody(''); setReply(null); await load() })
   const remove = async (c: CommentView) => { try { await api('DELETE', `${base}/comments/${c.id}`); await load() } catch (e) { toast(text(e)) } }
   const pick = async (selected: boolean, note = d?.note ?? null) => {
@@ -194,8 +195,8 @@ function Panel({ item, index, total, tall, setTall, lead, onLead, onRemoved }: {
           <div>
             <button type="button" className={`icon num heart${hit && fav ? ' hit' : ''}`} aria-pressed={fav} aria-label={`${t(fav ? 'unfav' : 'fav')}${hearts > 0 ? `, ${hearts}` : ''}`} onClick={heart}><Heart strokeWidth={1.5} size={22} style={fav ? { fill: 'var(--accent)', stroke: 'var(--accent)' } : undefined} />{hearts > 0 && hearts}</button>
             <button type="button" className="icon" aria-expanded={smile} aria-label={t('react')} onClick={() => setSmile(!smile)}><SmilePlus strokeWidth={1.5} size={22} /></button>
-            <button type="button" className="icon" aria-label={t('share')} onClick={() => void share()}><Share strokeWidth={1.5} size={22} /></button>
-            {(d ? d.canDownload : album.download !== 'OFF' && album.downloadScope === 'ALL') && <a className="icon" href={`/api${path}/download`} aria-label={tc('download')}><Download strokeWidth={1.5} size={22} /></a>}
+            <button type="button" className="icon" aria-label={t('share')} onClick={() => setSharing(true)}><Share strokeWidth={1.5} size={22} /></button>
+            {canSave && <a className="icon" href={`/api${path}/download`} aria-label={tc('download')}><Download strokeWidth={1.5} size={22} /></a>}
             <button type="button" className="icon" aria-label={t('more')} onClick={() => setMenu(true)}><EllipsisVertical strokeWidth={1.5} size={22} /></button>
           </div>
         </div>
@@ -228,9 +229,11 @@ function Panel({ item, index, total, tall, setTall, lead, onLead, onRemoved }: {
           {couple && <button type="button" onClick={() => void moderate('HIDE')}>{tc('hide')}</button>}
           {couple && album.premoderate && <button type="button" onClick={() => void moderate('APPROVE')}>{tc('approve')}</button>}
           {couple ? <Confirm className="" ask={tc('sure')} onConfirm={() => void moderate('DELETE')}>{tc('delete')}</Confirm> : d?.mine && <Confirm className="" ask={tc('sure')} onConfirm={() => void removeOwn()}>{tc('delete')}</Confirm>}
+          {onReject && <Confirm className="" ask={t('notMeAsk')} onConfirm={() => { setMenu(false); onReject(item.id) }}>{t('notMe')}</Confirm>}
           <button type="button" onClick={() => { setMenu(false); setReport({ target: 'PHOTO', id: item.id }) }}>{t('report')}</button>
         </div>
       </Sheet>
+      <GuestShare open={sharing} onClose={() => setSharing(false)} item={item} story={canSave && !item.v ? item : null} />
       <ReportSheet what={report} onClose={() => setReport(null)} />
     </aside>
   )

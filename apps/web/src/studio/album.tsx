@@ -1,4 +1,5 @@
 'use client'
+import Link from 'next/link'
 import { Check, Circle, Upload } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
@@ -60,7 +61,7 @@ export function AlbumPage({ initial, tab: wanted }: { initial: AlbumFull; tab?: 
           <div className="stack-s"><div className="qrbox"><img src={`/api/studio/albums/${a.id}/qr.svg`} alt={a.link} /></div><QrActions album={a} onInvite={() => setInvite(true)} /><a className="link" href={a.live} target="_blank" rel="noopener">{t('live')}</a></div>
           {next.some(([d]) => !d) && <div><h2 className="t-b" style={{ marginBottom: 4 }}>{t('nextTitle')}</h2>{next.map(([d, k, act]) => d ? <p key={k} className="row mute" style={{ minHeight: 40, gap: 8 }}><Check size={18} strokeWidth={1.5} aria-label={t('done')} />{t(k)}</p> : <button type="button" key={k} className="link" style={{ textDecoration: 'none', minHeight: 40, gap: 8 }} onClick={act}><Circle size={18} strokeWidth={1.5} aria-hidden />{t(k)}</button>)}</div>}
           {a.counts.photographer > 0 && a.stage !== 'FULL' && <div className="stack-s"><h2 className="t-b">{t('announceTitle')}</h2><p className="mute t-s">{t('announceText')}</p>{a.stage === 'BEFORE' && <Confirm className="btn quiet full" ask={t('announceAsk')} onConfirm={() => announce('PEEK')}>{t('announcePeek')}</Confirm>}<Confirm className="btn quiet full" ask={t('announceAsk')} onConfirm={() => announce('FULL')}>{t('announceFull')}</Confirm></div>}
-          <div><h2 className="t-b" style={{ marginBottom: 8 }}>{t('allTime')}</h2>{([['stViews', a.stats.views], ['stVisitors', a.stats.visitors], ['stUploads', a.stats.uploads], ['stSearches', a.stats.searches], ['stLeads', a.stats.leads]] as const).map(([k, v]) => <p className="kv" key={k}><span className="mute">{t(k)}</span><span className="num">{num(v, l)}</span></p>)}</div>
+          <div><h2 className="t-b" style={{ marginBottom: 8 }}>{t('allTime')}</h2>{([['stViews', a.stats.views], ['stVisitors', a.stats.visitors], ['stUploads', a.stats.uploads], ['stSearches', a.stats.searches], ['stLeads', a.stats.leads], ['stWon', a.stats.won]] as const).map(([k, v]) => <p className="kv" key={k}><span className="mute">{t(k)}</span><span className="num">{num(v, l)}</span></p>)}<Link className="link" href={`/${l}/studio/report`}>{t('reportAll')}</Link></div>
         </aside></div>
       {over && <div className="drop"><p className="d-l">{t('dropHere')}</p></div>}
       <InviteSheet album={a} open={invite} onClose={() => setInvite(false)} onReset={() => { toast(t('inviteResetDone')); void reload() }} />

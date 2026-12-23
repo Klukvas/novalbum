@@ -99,6 +99,14 @@ describe('faces', () => {
     const mine: string[] = (await g.get(`/g/${a.token}/items?section=mine`)).body.items.map((i: { id: string }) => i.id)
     for (const id of same) expect(mine).toContain(id)
     expect(mine).not.toContain(others[2])
+    // "not me": gone for this guest, also after another search; still there for the rest; "forget me" clears the note
+    const section = async (c: Client, q: string) => (await c.get(`/g/${a.token}/items?section=${q}`)).body.items.map((i: { id: string }) => i.id) as string[]
+    expect((await g.del(`/g/${a.token}/faces/matches/${mine[0]}`)).status).toBe(200)
+    expect(await section(g, 'mine')).not.toContain(mine[0])
+    await search(g, a.token); expect(await section(g, 'mine')).toEqual(mine.slice(1))
+    expect(await section(g, 'photographer')).toContain(mine[0])
+    await g.del(`/g/${a.token}/faces/matches/${others[2]}`); expect(await w.db.faceReject.count({ where: { photoId: others[2] } })).toBe(0)
+    await g.del(`/g/${a.token}/faces`); expect(await w.db.faceReject.count({ where: { photoId: mine[0] } })).toBe(0)
     // "hide me" removes the photos for everyone and keeps working for photos added later
     const other = await guest(a.token)
     expect((await search(g, a.token, 'hide')).body.hidden).toBe(mine.length)

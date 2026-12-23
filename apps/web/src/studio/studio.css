@@ -41,3 +41,9 @@
 @supports (animation-timeline:view()){@media (prefers-reduced-motion:no-preference){.ld>main>section>h2,.day,.demo>*,.plan{animation:come linear both;animation-timeline:view();animation-range:entry 0% entry 70%}@keyframes come{from{opacity:.15;translate:0 44px}}}}
 /* Background, not <img>: phones never download it. */
 .auth-pic{display:none}@media (min-width:1000px){.auth{min-height:100svh;padding-right:50vw}.auth-pic{display:block;position:fixed;inset:0 0 0 50vw;background:var(--raised) url(/demo/table-1200.webp) center/cover}}
+
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px 32px;border-top:1px solid var(--line);padding-top:20px}.facts dd{font:var(--display-l);font-variant-numeric:lining-nums tabular-nums;margin-top:10px}
+.scroll{overflow-x:auto}.rep{width:100%;border-collapse:collapse;text-align:end}.rep th,.rep td{padding:14px 0 14px 24px;border-top:1px solid var(--line);font-weight:400;vertical-align:top}.rep thead th{color:var(--ink-2);font:var(--text-s);border:0;padding-block:0 10px;text-align:end}.rep th:first-child{text-align:start;padding-left:0}.rep tbody th a{display:block;text-decoration:none}.rep tbody th a:hover{text-decoration:underline}
+.sum{display:grid;align-items:end;grid-template-columns:minmax(0,1fr) 92px;gap:8px}
+.refer{border-top:1px solid var(--line);margin-top:48px;padding-top:32px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,380px);gap:24px 72px;align-items:start}
+@media (max-width:767px){.facts{grid-template-columns:1fr 1fr}.refer{grid-template-columns:minmax(0,1fr)}.rep,.rep tbody,.rep tr,.rep tbody th,.rep td{display:block}.rep thead{display:none}.rep tr{border-top:1px solid var(--line);padding:14px 0}.rep tbody th,.rep td{border:0;padding:0}.rep tbody th{margin-bottom:8px}.rep td{display:flex;justify-content:space-between;padding:4px 0}.rep td::before{content:attr(data-label);color:var(--ink-2)}}

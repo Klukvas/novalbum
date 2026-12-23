@@ -2,6 +2,7 @@ import { createHmac, randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { entitlement } from '../src/core/quota'
 import { BillingService } from '../src/billing/billing.service'
+import { AuthController } from '../src/studio/auth.controller'
 import { FakeProvider } from '../src/billing/fake'
 import { PaymentProvider } from '../src/billing/provider'
 import { album, Client, describeFile, guest, jpeg, start, studio } from './world'
@@ -107,4 +108,59 @@ test('entitlement is time based', () => {
   expect(entitlement({ ...base, graceUntil: new Date('2026-06-16') } as never, trial, { bytes: 5n, albums: 3 }, now).readOnly).toBe(false)
   expect(entitlement({ ...base, graceUntil: new Date('2026-06-14') } as never, trial, { bytes: 5n, albums: 3 }, now).readOnly).toBe(true)
   expect(entitlement({ ...base, status: 'ACTIVE', cancelAt: new Date('2026-06-14') } as never, trial, { bytes: 5n, albums: 1 }, now)).toMatchObject({ readOnly: false, plan: { id: 'trial' } })
+})
+
+const confirmMail = async (id: string) => { await w.db.photographer.update({ where: { id }, data: { emailVerifiedAt: null } }); return w.app.get(AuthController)['welcome'](id) }
+const codeOf = async (id: string) => (await w.db.photographer.findUniqueOrThrow({ where: { id } })).refCode
+test('invited colleague: a month after the address is confirmed, a month for the inviter after the first payment, both once', async () => {
+  const code = await codeOf(s.id), friend = await studio('UA', code)
+  expect((await new Client().get(`/auth/invite/${code}`)).body).toEqual({ studio: 'Test Studio' })
+  expect((await new Client().get('/auth/invite/nope')).status).toBe(404)
+  expect(await plan(friend)).toMatchObject({ id: 'trial', bonusUntil: null })
+  await Promise.all([confirmMail(friend.id), confirmMail(friend.id)])
+  const first = await plan(friend)
+  expect(first).toMatchObject({ id: 'start', readOnly: false })
+  expect(new Date(first.bonusUntil).getTime() - Date.now()).toBeLessThanOrEqual(30 * 86_400_000)
+  expect((await plan()).bonusUntil).toBeNull() // signing up alone gives the inviter nothing
+  await send(event(friend.id, sub, 'subscription.active', 'active'))
+  expect((await plan()).bonusUntil).toBeNull()
+  await Promise.all([send(event(friend.id, sub, 'subscription.paid', 'active')), send(event(friend.id, sub, 'subscription.paid', 'active'))])
+  await send(event(friend.id, sub, 'subscription.paid', 'active'))
+  const mine = await plan()
+  expect(mine.id).toBe('start')
+  expect(new Date(mine.bonusUntil).getTime() - Date.now()).toBeLessThanOrEqual(30 * 86_400_000)
+  expect((await s.get('/auth/me')).body.referral).toMatchObject({ invited: 1, paid: 1, kept: 0 })
+  expect((await friend.get('/auth/me')).body).toMatchObject({ plan: { id: 'pro', bonusUntil: null }, referral: { kept: 1 } }) // the unused month waits
+})
+test('a paying inviter keeps the month until the subscription ends, then it runs on the same plan', async () => {
+  await send(event(s.id, sub, 'subscription.active', 'active'))
+  const friend = await studio('UA', await codeOf(s.id))
+  await send(event(friend.id, `sub_${randomUUID()}`, 'subscription.paid', 'active'))
+  expect((await s.get('/auth/me')).body).toMatchObject({ plan: { id: 'pro', status: 'ACTIVE', bonusUntil: null }, referral: { kept: 1 } })
+  await send(event(s.id, sub, 'subscription.canceled', 'canceled', { at: Date.now() + 1000 }))
+  const after = (await s.get('/auth/me')).body
+  expect(after).toMatchObject({ plan: { id: 'pro', readOnly: false }, referral: { kept: 0 } })
+  expect(new Date(after.plan.bonusUntil).getTime()).toBeGreaterThan(Date.now() + 29 * 86_400_000)
+  await w.db.photographer.update({ where: { id: s.id }, data: { bonusUntil: new Date(Date.now() - 1000) } })
+  expect(await plan()).toMatchObject({ id: 'trial', bonusUntil: null })
+})
+test('an unknown invitation code does not get in the way of signing up', async () => { expect((await plan(await studio('UA', 'nobody'))).id).toBe('trial') })
+test('report: enquiries become contracts with sums, other studios stay out', async () => {
+  const a = await album(s), g = await guest(a.token), other = await studio()
+  await g.post(`/g/${a.token}/view`)
+  for (const name of ['Ірина', 'Олег', 'Марта']) expect((await g.post(`/g/${a.token}/leads`, { name, contact: '+380501112233', eventType: 'Весілля', consent: true })).status).toBeLessThan(300)
+  const rows = (await s.get('/studio/leads')).body
+  expect((await s.put(`/studio/leads/${rows[0].id}`, { status: 'WON', amount: 25_000, currency: 'UAH' })).status).toBe(200)
+  await s.put(`/studio/leads/${rows[1].id}`, { status: 'WON', amount: 900, currency: 'EUR' })
+  await s.put(`/studio/leads/${rows[2].id}`, { status: 'CLOSED', amount: 777, currency: 'UAH' })
+  expect((await s.put(`/studio/leads/${rows[0].id}`, { status: 'WON', amount: -5 })).status).toBe(400)
+  expect((await other.put(`/studio/leads/${rows[0].id}`, { status: 'NEW' })).status).toBe(404)
+  const r = (await s.get('/studio/report')).body
+  expect(r.total).toMatchObject({ visitors: 1, views: 1, leads: 3, won: 2 })
+  expect(r.total.sums).toEqual(expect.arrayContaining([{ currency: 'UAH', amount: 25_000 }, { currency: 'EUR', amount: 900 }])); expect(r.total.sums).toHaveLength(2)
+  expect(r.albums).toHaveLength(1)
+  await w.db.lead.updateMany({ where: { photographerId: s.id }, data: { createdAt: new Date(Date.now() - 60 * 86_400_000) } })
+  expect((await s.get('/studio/report?period=month')).body.total.leads).toBe(0)
+  expect((await s.get('/studio/report?period=week')).status).toBe(400)
+  expect((await other.get('/studio/report')).body.albums).toEqual([])
 })

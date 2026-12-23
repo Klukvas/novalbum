@@ -61,14 +61,14 @@ export class AlbumsController {
 
   @Get(':albumId')
   async one(@Me() me: Photographer, @AlbumParam() a: Album) {
-    const [groups, pending, reports, selected, guests, stats, leads, comments, couple, processing, link, cover] = await Promise.all([
+    const [groups, pending, reports, selected, guests, stats, leads, won, comments, couple, processing, link, cover] = await Promise.all([
       this.db.photo.groupBy({ by: ['source'], where: { albumId: a.id, status: 'READY', visibility: { not: 'QUARANTINED' } }, _count: true }),
       this.db.photo.count({ where: { albumId: a.id, visibility: 'PENDING', status: 'READY' } }),
       this.db.report.count({ where: { albumId: a.id, resolvedAt: null } }),
       this.db.selection.count({ where: { albumId: a.id } }),
       this.db.guest.count({ where: { albumId: a.id, role: 'GUEST' } }),
       this.db.dailyStat.aggregate({ where: { albumId: a.id }, _sum: { views: true, visitors: true, searches: true } }),
-      this.db.lead.count({ where: { albumId: a.id } }),
+      this.db.lead.count({ where: { albumId: a.id } }), this.db.lead.count({ where: { albumId: a.id, status: 'WON' } }),
       this.db.comment.count({ where: { photo: { albumId: a.id } } }),
       this.db.guest.count({ where: { albumId: a.id, role: 'COUPLE' } }),
       this.db.photo.count({ where: { albumId: a.id, status: 'PROCESSING' } }),
@@ -80,7 +80,7 @@ export class AlbumsController {
       ...rest, title: albumTitle(a, a.locale), hasPin: !!pinHash, link, invite: `${env.APP_URL}/a/${a.token}/join?i=${a.inviteToken}`, live: `${env.APP_URL}/live/${a.liveToken}`,
       facesAvailable: env.FACES_EU_ENABLED || !isEu(me.country), faceConsentAt, cover: cover.get(a.id) ?? null, guestAlbumGb: Math.round(Number(a.guestAlbumBytes) / GB),
       counts: { photographer: n('PHOTOGRAPHER'), guests: n('GUEST'), pending, reports, selected, comments, processing, couple },
-      stats: { views: stats._sum.views ?? 0, visitors: stats._sum.visitors ?? 0, guests, uploads: n('GUEST'), searches: stats._sum.searches ?? 0, leads },
+      stats: { views: stats._sum.views ?? 0, visitors: stats._sum.visitors ?? 0, guests, uploads: n('GUEST'), searches: stats._sum.searches ?? 0, leads, won },
       checklist: { peek: n('PHOTOGRAPHER') > 0, couple: couple > 0, faces: a.faceSearchMode !== 'off' },
     }
   }

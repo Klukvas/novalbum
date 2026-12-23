@@ -26,5 +26,7 @@ await me('PUT', base, { coverId: cover })
 const words = ['Яке світло!', 'Плачу від щастя', 'Тут ми всі такі гарні', 'Це мій улюблений кадр'], g = client(); await g('POST', `/g/${token}/session`, { name: 'Ірина' })
 const { items } = await g('GET', `/g/${token}/items?section=photographer&limit=12`)
 for (const [i, w] of words.entries()) { const { id: c } = await g('POST', `/g/${token}/photos/${items[i].id}/comments`, { body: w }); await g('PUT', `/g/${token}/photos/${items[i].id}/reaction`, { kind: 'heart' }); if (!i) await g('POST', `/g/${token}/photos/${items[i].id}/comments`, { body: 'І люди чудові', parentId: c }) }
+const enquiries = [['Марічка', '+380501112233', 'Весілля', '2027-05-22', 'Побачила ваші кадри в альбомі Лесі. Чи вільна дата?', { status: 'WON', amount: 42000, currency: 'UAH' }], ['Назар і Юля', 'nazar@example.com', 'Весілля', '2027-08-14', null, { status: 'WON', amount: 38000, currency: 'UAH' }], ['Христина', '+380671234567', 'Сімейна зйомка', null, 'Хочемо зйомку вчотирьох у горах.', null]]
+await pool(enquiries, 1, async ([who, contact, eventType, eventDate, message, then]) => { await g('POST', `/g/${token}/leads`, { name: who, contact, eventType, eventDate, message, consent: true }); if (then) { const [l] = await me('GET', '/studio/leads'); await me('PUT', `/studio/leads/${l.id}`, then) } })
 const info = { email, password, albumId: id, token, link: album.link, invite: album.invite, live: album.live, seconds: Math.round((Date.now() - t0) / 1000) }
 writeFileSync(`/tmp/qr-album-${name}.json`, JSON.stringify(info)); console.log(info)

@@ -1,5 +1,5 @@
 interface Copy { subject: string; title: string; body: string[]; button?: string }
-type Kinds = 'verify' | 'reset' | 'firstUpload' | 'digest' | 'report' | 'lead' | 'quota' | 'paymentFailed' | 'readOnly' | 'coupleInvite' | 'albumReady' | 'guestReady' | 'selection' | 'export' | 'archive' | 'deletion' | 'notice' | 'unsubscribe'
+type Kinds = 'verify' | 'reset' | 'firstUpload' | 'digest' | 'report' | 'lead' | 'quota' | 'paymentFailed' | 'readOnly' | 'coupleInvite' | 'albumReady' | 'guestReady' | 'selection' | 'export' | 'archive' | 'deletion' | 'notice' | 'referral' | 'referralKept' | 'unsubscribe'
 
 /** Owner-editable. Placeholders in {braces} are filled by code. */
 export const mailCopy: Record<'uk' | 'pl' | 'en', Record<Kinds, Copy>> = {
@@ -21,6 +21,8 @@ export const mailCopy: Record<'uk' | 'pl' | 'en', Record<Kinds, Copy>> = {
     archive: { subject: '{album}: збережіть оригінали', title: 'Збережіть оригінали', body: ['Альбому «{album}» понад {months} міс. {date} ми приберемо оригінали з галереї. Перегляд фото залишиться.', 'Завантажте архів, якщо оригінали вам потрібні.'], button: 'Завантажити архів' },
     deletion: { subject: 'Акаунт буде видалено {date}', title: 'Акаунт буде видалено {date}', body: ['До цього дня ви можете скасувати видалення й завантажити архіви альбомів. Після нього фото буде неможливо повернути.'], button: 'Скасувати видалення' },
     notice: { subject: 'Ми отримали ваше повідомлення', title: 'Ми отримали ваше повідомлення', body: ['Номер: {id}. Ми розглянемо його й напишемо про рішення.'] },
+    referral: { subject: 'Вам місяць у подарунок', title: 'Вам місяць у подарунок', body: ['{studio} тепер теж із нами. Дякуємо, що порадили. Безкоштовний місяць уже почався.'], button: 'Переглянути підписку' },
+    referralKept: { subject: 'Вам місяць у подарунок', title: 'Вам місяць у подарунок', body: ['{studio} тепер теж із нами. Дякуємо, що порадили. Безкоштовний місяць почнеться одразу після вашої оплаченої підписки.'], button: 'Переглянути підписку' },
     unsubscribe: { subject: '', title: '', body: [], button: 'Відписатися' },
   },
   pl: {
@@ -41,6 +43,8 @@ export const mailCopy: Record<'uk' | 'pl' | 'en', Record<Kinds, Copy>> = {
     archive: { subject: '{album}: zapisz oryginały', title: 'Zapisz oryginały', body: ['Album „{album}” ma ponad {months} mies. {date} usuniemy oryginały z galerii. Zdjęcia nadal będzie można oglądać.', 'Pobierz archiwum, jeśli oryginały są Ci potrzebne.'], button: 'Pobierz archiwum' },
     deletion: { subject: 'Konto zostanie usunięte {date}', title: 'Konto zostanie usunięte {date}', body: ['Do tego dnia możesz cofnąć usunięcie i pobrać archiwa albumów. Potem zdjęć nie da się odzyskać.'], button: 'Cofnij usunięcie' },
     notice: { subject: 'Mamy Twoje zgłoszenie', title: 'Mamy Twoje zgłoszenie', body: ['Numer: {id}. Sprawdzimy je i napiszemy o decyzji.'] },
+    referral: { subject: 'Miesiąc w prezencie', title: 'Miesiąc w prezencie', body: ['{studio} jest już z nami. Dziękujemy za polecenie. Darmowy miesiąc właśnie się zaczął.'], button: 'Zobacz subskrypcję' },
+    referralKept: { subject: 'Miesiąc w prezencie', title: 'Miesiąc w prezencie', body: ['{studio} jest już z nami. Dziękujemy za polecenie. Darmowy miesiąc zacznie się zaraz po Twojej opłaconej subskrypcji.'], button: 'Zobacz subskrypcję' },
     unsubscribe: { subject: '', title: '', body: [], button: 'Wypisz się' },
   },
   en: {
@@ -61,6 +65,8 @@ export const mailCopy: Record<'uk' | 'pl' | 'en', Record<Kinds, Copy>> = {
     archive: { subject: '{album}: save the originals', title: 'Save the originals', body: ['“{album}” is over {months} months old. On {date} we will remove the originals from the gallery. The photos stay viewable.', 'Download the archive if you need the originals.'], button: 'Download archive' },
     deletion: { subject: 'Your account will be deleted on {date}', title: 'Your account will be deleted on {date}', body: ['Until then you can cancel and download your albums. After that the photos cannot be recovered.'], button: 'Cancel deletion' },
     notice: { subject: 'We received your notice', title: 'We received your notice', body: ['Reference: {id}. We will review it and write to you with the decision.'] },
+    referral: { subject: 'A month on us', title: 'A month on us', body: ['{studio} has joined. Thank you for the recommendation. Your free month has started.'], button: 'View subscription' },
+    referralKept: { subject: 'A month on us', title: 'A month on us', body: ['{studio} has joined. Thank you for the recommendation. Your free month starts right after your paid subscription ends.'], button: 'View subscription' },
     unsubscribe: { subject: '', title: '', body: [], button: 'Unsubscribe' },
   },
 }

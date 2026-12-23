@@ -1,8 +1,8 @@
-import { Controller, Delete, HttpCode, Post, Req, UseGuards } from '@nestjs/common'
+import { Controller, Delete, HttpCode, Param, Post, Req, UseGuards } from '@nestjs/common'
 import type { Album, Guest, Photographer } from '@prisma/client'
 import { Db } from '../core/db'
 import { env } from '../core/env'
-import { AppError, badRequest } from '../core/errors'
+import { AppError, badRequest, uuid } from '../core/errors'
 import { AlbumParam, AppRequest, GuestGuard, GuestParam } from '../core/http'
 import { RedisService } from '../core/redis'
 import { isEu } from '../studio/eu'
@@ -24,6 +24,8 @@ export class FacesController {
   async search(@AlbumParam() a: Album, @GuestParam() g: Guest, @Req() req: AppRequest) { await this.check(a, g, req); return this.faces.search(a, g, req.body) }
   @Post('hide') @HttpCode(200)
   async hide(@AlbumParam() a: Album, @GuestParam() g: Guest, @Req() req: AppRequest) { await this.check(a, g, req); return this.faces.hideMe(a, g, req.body) }
+  @Delete('matches/:id')
+  reject(@GuestParam() g: Guest, @Param('id') id: string) { return this.faces.reject(g, uuid(id)) }
   @Delete()
   forget(@GuestParam() g: Guest) { return this.faces.forget(g) }
 }

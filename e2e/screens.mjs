@@ -14,11 +14,13 @@ const guest = [
   ['album', demo.link], ['album-guests', demo.link, tab('Гості')], ['lightbox', demo.link, async (p) => { await p.locator('.tile').first().click(); await p.locator('.lb').waitFor(); await p.waitForTimeout(700) }],
   ['face-consent', demo.link, async (p) => { await tab('Мої фото')(p); await p.getByRole('button', { name: 'Знайти себе' }).click() }],
   ['lead', demo.link, async (p) => { await p.getByRole('button', { name: 'Меню альбому' }).click(); await p.getByRole('dialog', { name: 'Меню альбому' }).getByRole('button', { name: 'Замовити зйомку' }).click() }],
+  ['share', demo.link, (p) => p.getByRole('button', { name: 'Поділитися альбомом' }).first().click()],
+  ['story', demo.link, async (p) => { await p.getByRole('button', { name: 'Поділитися альбомом' }).first().click(); await p.getByRole('button', { name: 'Картка для сторис' }).click(); await p.locator('.story img').waitFor() }],
   ['download', demo.link, async (p) => { await p.getByRole('button', { name: 'Меню альбому' }).click(); await p.getByRole('dialog', { name: 'Меню альбому' }).getByRole('button', { name: /Завантажити/ }).first().click() }],
   ['live', demo.live], ['landing', `${WEB}/uk`], ['landing-pl', `${WEB}/pl`], ['landing-en', `${WEB}/en`], ['not-found', `${WEB}/a/unknown-album-00`],
 ]
 const couple = [['empty-selection', ea.link, tab('Вибір')]]
-const mine = (base) => [['studio-albums', `${base}`], ['studio-new', `${base}/new`], ['studio-brand', `${base}/brand`], ['studio-billing', `${base}/billing`], ['studio-settings', `${base}/settings`]]
+const mine = (base) => [['studio-albums', `${base}`], ['studio-new', `${base}/new`], ['studio-brand', `${base}/brand`], ['studio-report', `${base}/report`], ['studio-leads', `${base}/leads`], ['studio-billing', `${base}/billing`], ['studio-settings', `${base}/settings`]]
 const shoot = async (w, list, before) => {
   const ctx = await browser.newContext({ viewport: { width: w, height: w === 1440 ? 900 : w === 768 ? 1024 : 780 }, deviceScaleFactor: w === 1440 ? 1 : 2, locale: 'uk-UA', hasTouch: w < 1000 }), p = await ctx.newPage(), bad = watch(p)
   await before?.(p)

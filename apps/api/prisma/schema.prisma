@@ -63,6 +63,7 @@ enum Role {
 enum LeadStatus {
   NEW
   IN_PROGRESS
+  WON
   CLOSED
 }
 enum ExportStatus {
@@ -92,6 +93,17 @@ model Photographer {
   sessions        Session[]
   authTokens      AuthToken[]
   leads           Lead[]
+  refCode           String    @unique @default(dbgenerated("substr(md5((gen_random_uuid())::text), 1, 10)"))
+  invitedById       String?   @db.Uuid
+  invitedBy         Photographer?  @relation("Invites", fields: [invitedById], references: [id], onDelete: SetNull)
+  invited           Photographer[] @relation("Invites")
+  inviteeRewardedAt DateTime? @db.Timestamptz
+  inviterRewardedAt DateTime? @db.Timestamptz
+  /// Free months waiting for the paid subscription to end.
+  bonusMonths       Int       @default(0)
+  /// Free access that is running now.
+  bonusUntil        DateTime? @db.Timestamptz
+  @@index([invitedById])
 }
 
 model Session {
@@ -236,6 +248,7 @@ model Guest {
   comments   Comment[]
   reactions  Reaction[]
   matches    FaceMatch[]
+  faceRejects FaceReject[]
   @@index([albumId])
 }
 
@@ -277,6 +290,7 @@ model Photo {
   selections  Selection[]
   faces       Face[]
   matches     FaceMatch[]
+  faceRejects FaceReject[]
   @@unique([albumId, sha256])
   @@index([albumId, source, status, visibility, sortAt, id])
   @@index([status, createdAt])
@@ -386,6 +400,9 @@ model Lead {
   eventDate      DateTime?    @db.Date
   message        String?
   status         LeadStatus   @default(NEW)
+  /// Whole units of `currency`, entered by the photographer for a signed contract.
+  amount         Int?
+  currency       String?
   createdAt      DateTime     @default(now()) @db.Timestamptz
   @@index([photographerId, createdAt])
 }
@@ -448,6 +465,16 @@ model FaceMatch {
   photoId String @db.Uuid
   photo   Photo  @relation(fields: [photoId], references: [id], onDelete: Cascade)
   @@id([guestId, photoId])
+}
+
+/// Photos a guest took out of their own results. Kept so the next search does not bring them back.
+model FaceReject {
+  guestId String @db.Uuid
+  guest   Guest  @relation(fields: [guestId], references: [id], onDelete: Cascade)
+  photoId String @db.Uuid
+  photo   Photo  @relation(fields: [photoId], references: [id], onDelete: Cascade)
+  @@id([guestId, photoId])
+  @@index([photoId])
 }
 
 model DailyStat {

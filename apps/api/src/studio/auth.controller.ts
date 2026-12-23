@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Post, Put, Req, Res, UseGuards } from '@nestjs/common'
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Req, Res, UseGuards } from '@nestjs/common'
 import type { Photographer } from '@prisma/client'
 import * as argon2 from 'argon2'
 import type { Response } from 'express'
@@ -7,7 +7,7 @@ import { accountInput, defaultNotify, deleteAccountInput, forgotInput, loginInpu
 import { hash, issueSigned, randomToken, verifySigned } from '../core/crypto'
 import { Db, isUnique } from '../core/db'
 import { env } from '../core/env'
-import { AppError, badRequest, parse } from '../core/errors'
+import { AppError, badRequest, notFound, parse } from '../core/errors'
 import { AppRequest, cookie, Me, SESSION, StudioGuard } from '../core/http'
 import { Quota } from '../core/quota'
 import { RedisService } from '../core/redis'
@@ -38,9 +38,10 @@ export class AuthController {
     const v = parse(registerInput, body)
     await this.redis.limit('register', [req.ip], 10, 3600)
     const passwordHash = await argon2.hash(v.password)
+    const invitedBy = v.ref ? await this.db.photographer.findUnique({ where: { refCode: v.ref }, select: { id: true } }) : null
     let p: Photographer
     try {
-      p = await this.db.photographer.create({ data: { email: v.email, passwordHash, locale: v.locale, country: v.country, notify: defaultNotify, brand: { create: { studioName: v.studio } }, subscription: { create: { planId: 'trial' } } } })
+      p = await this.db.photographer.create({ data: { email: v.email, passwordHash, locale: v.locale, country: v.country, notify: defaultNotify, invitedById: invitedBy?.id, brand: { create: { studioName: v.studio } }, subscription: { create: { planId: 'trial' } } } })
     } catch (e) { if (isUnique(e)) throw new AppError(409, 'email_taken'); throw e }
     await this.open(p.id, res)
     await this.mailToken(p, 'verify', 72)
@@ -72,6 +73,20 @@ export class AuthController {
     const p = await this.db.photographer.findUnique({ where: { email: v.email } })
     if (p) await this.mailToken(p, 'reset', 1)
   }
+  /** An invited colleague gets the free month once the address is real. */
+  private async welcome(id: string) {
+    await this.db.$transaction(async (tx) => {
+      const claimed = await tx.photographer.updateMany({ where: { id, invitedById: { not: null }, inviteeRewardedAt: null }, data: { inviteeRewardedAt: new Date() } })
+      if (claimed.count) await this.quota.grantMonth(tx, id)
+    })
+  }
+  /** Name of the inviter for the sign-up page. */
+  @Get('invite/:code')
+  async invite(@Param('code') code: string) {
+    const p = await this.db.photographer.findUnique({ where: { refCode: code }, include: { brand: true } })
+    if (!p) throw notFound()
+    return { studio: p.brand!.studioName }
+  }
   private async consume(token: string, kind: string) {
     const id = hash(token)
     const used = await this.db.authToken.updateMany({ where: { id, kind, usedAt: null, expiresAt: { gt: new Date() } }, data: { usedAt: new Date() } })
@@ -83,12 +98,14 @@ export class AuthController {
     const v = parse(resetInput, body)
     const id = await this.consume(v.token, 'reset')
     await this.db.$transaction([this.db.photographer.update({ where: { id }, data: { passwordHash: await argon2.hash(v.password), emailVerifiedAt: new Date() } }), this.db.session.deleteMany({ where: { photographerId: id } })])
+    await this.welcome(id)
     await this.open(id, res)
   }
   @Post('verify') @HttpCode(200)
   async verify(@Body() body: unknown) {
     const id = await this.consume(parse(tokenInput, body).token, 'verify')
     await this.db.photographer.update({ where: { id }, data: { emailVerifiedAt: new Date() } })
+    await this.welcome(id)
   }
   @Post('verify/resend') @UseGuards(StudioGuard) @HttpCode(200)
   async resend(@Me() me: Photographer) {
@@ -98,15 +115,17 @@ export class AuthController {
 
   @Get('me') @UseGuards(StudioGuard)
   async me(@Me() me: Photographer) {
-    const [brand, q, newLeads, plans] = await Promise.all([
+    const [brand, q, newLeads, plans, invited, paid] = await Promise.all([
       this.db.brand.findUniqueOrThrow({ where: { photographerId: me.id } }), this.quota.for(me.id),
       this.db.lead.count({ where: { photographerId: me.id, status: 'NEW' } }), this.db.plan.findMany({ where: { active: true }, orderBy: { sort: 'asc' } }),
+      this.db.photographer.count({ where: { invitedById: me.id } }), this.db.photographer.count({ where: { invitedById: me.id, inviterRewardedAt: { not: null } } }),
     ])
     return {
       id: me.id, email: me.email, verified: !!me.emailVerifiedAt, locale: me.locale, country: me.country, notify: { ...defaultNotify, ...(me.notify as object) }, deleteAfter: me.deleteAfter, newLeads,
       brand: { ...brand, logo: brand.logoKey ? `${env.MEDIA_URL}/${brand.logoKey}` : null },
       facesAvailable: env.FACES_EU_ENABLED || !isEu(me.country),
-      plan: { id: q.plan.id, name: q.plan.name, bytes: q.plan.bytes, albums: q.plan.albums, customDomain: q.plan.customDomain, status: q.sub.status, interval: q.sub.interval, readOnly: q.readOnly, graceUntil: q.graceUntil, periodEnd: q.sub.periodEnd, cancelAt: q.sub.cancelAt, hasCustomer: !!q.sub.customerId },
+      plan: { id: q.plan.id, name: q.plan.name, bytes: q.plan.bytes, albums: q.plan.albums, customDomain: q.plan.customDomain, status: q.sub.status, interval: q.sub.interval, readOnly: q.readOnly, graceUntil: q.graceUntil, bonusUntil: q.bonusUntil, periodEnd: q.sub.periodEnd, cancelAt: q.sub.cancelAt, hasCustomer: !!q.sub.customerId },
+      referral: { link: `${env.APP_URL}/${me.locale}/register?ref=${me.refCode}`, invited, paid, kept: me.bonusMonths },
       usedBytes: q.usedBytes, albums: q.albums, plans, yearly: process.env.YEARLY_BILLING === 'true', onboarded: q.albums > 0,
     }
   }

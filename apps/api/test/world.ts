@@ -44,10 +44,10 @@ export async function start(opts: { workers: boolean }) {
   const w = opts.workers ? await startWorkers() : null
   return { app, db, worker: w, stop: async () => { await w?.stop(); await app.close() } }
 }
-export async function studio(country = 'UA') {
+export async function studio(country = 'UA', ref?: string) {
   const c = new Client()
   const email = `s-${randomUUID()}@example.com`
-  const r = await c.post('/auth/register', { email, password: 'correct horse battery', studio: 'Test Studio', locale: 'uk', country })
+  const r = await c.post('/auth/register', { email, password: 'correct horse battery', studio: 'Test Studio', locale: 'uk', country, ref })
   if (r.status !== 201) throw new Error(`register ${r.status} ${JSON.stringify(r.body)}`)
   return Object.assign(c, { email, id: (await c.get('/auth/me')).body.id as string })
 }

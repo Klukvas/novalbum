@@ -27,6 +27,11 @@ common.notFoundTitle	Тут нічого немає	Tu nic nie ma	Nothing here
 common.notFoundText	Можливо, посилання скопійоване не повністю або альбом уже закрито. Скануйте QR ще раз чи напишіть фотографу.	Link mógł się skopiować niecały albo album jest już zamknięty. Zeskanuj QR jeszcze raz lub napisz do fotografa.	The link may be incomplete, or the album is closed. Scan the QR code again or ask the photographer.
 common.errorTitle	Сторінка не відкрилась	Strona się nie otworzyła	The page did not open
 common.errorText	Це збій на нашому боці, фото на місці. Оновіть сторінку за хвилину.	To błąd po naszej stronie, zdjęcia są bezpieczne. Odśwież stronę za minutę.	This is a fault on our side, the photos are safe. Refresh in a minute.
+common.copyLink	Копіювати посилання	Kopiuj link	Copy link
+common.shareMore	Інші застосунки	Inne aplikacje	Other apps
+common.send	Надіслати	Wyślij	Send
+common.preparing	Готуємо	Przygotowujemy	Getting ready
+common.filesFailed	Не вдалося підготувати фото. Перевірте інтернет і відкрийте вікно ще раз.	Nie udało się przygotować zdjęć. Sprawdź internet i otwórz okno ponownie.	The photos could not be prepared. Check the connection and open this window again.
 # Errors: always say what to do
 errors.offline	Немає зв’язку. Перевірте інтернет і спробуйте ще раз.	Brak połączenia. Sprawdź internet i spróbuj ponownie.	You are offline. Check the connection and try again.
 errors.server_error	Не вдалося. Спробуйте ще раз за хвилину.	Nie udało się. Spróbuj ponownie za minutę.	That did not work. Try again in a minute.
@@ -243,6 +248,18 @@ guest.joinText	Ви зможете приховувати фото, переві
 guest.legal	Повідомити про незаконний вміст	Zgłoś nielegalne treści	Report illegal content
 guest.viewOnly	Альбом зараз лише для перегляду	Album jest teraz tylko do oglądania	The album is view only right now
 guest.play	Відтворити відео	Odtwórz film	Play video
+guest.shareAlbum	Поділитися альбомом	Udostępnij album	Share the album
+guest.sharePhoto	Поділитися фото	Udostępnij zdjęcie	Share the photo
+guest.shareAlbumText	Альбом «{names}»: дивіться фото й додавайте свої	Album „{names}”: oglądaj zdjęcia i dodawaj swoje	Album “{names}”: see the photos and add yours
+guest.sharePhotoText	Фото з альбому «{names}»	Zdjęcie z albumu „{names}”	A photo from the album “{names}”
+guest.story	Картка для сторис	Karta do relacji	Story card
+guest.storyBy	Фотограф:	Fotograf:	Photographer:
+guest.sendMine	Надіслати фото	Wyślij zdjęcia	Send photos
+guest.sendHint	Виберіть до {n} фото	Wybierz do {n} zdjęć	Pick up to {n} photos
+guest.sendNote	Фото надійдуть у месенджер файлами, а не посиланням.	Zdjęcia trafią do komunikatora jako pliki, a nie link.	The photos arrive as files, not as a link.
+guest.notMe	Це не я	To nie ja	This is not me
+guest.notMeAsk	Прибрати з моїх фото?	Usunąć z moich zdjęć?	Remove from my photos?
+guest.notMeDone	Прибрано з ваших фото. В альбомі воно залишилося.	Usunięto z Twoich zdjęć. W albumie zostało.	Removed from your photos. It is still in the album.
 # Sign in
 auth.signIn	Увійти	Zaloguj się	Sign in
 auth.signInTitle	З поверненням	Witaj ponownie	Welcome back
@@ -265,6 +282,7 @@ auth.resetSave	Зберегти пароль	Zapisz hasło	Save password
 auth.verifyDone	E-mail підтверджено	E-mail potwierdzony	Email confirmed
 auth.toStudio	До альбомів	Do albumów	To your albums
 auth.checking	Перевіряємо посилання	Sprawdzamy link	Checking the link
+auth.invitedText	Вас запрошує {studio}. Підтвердьте e-mail, і перший місяць тарифу Start буде безкоштовним.	Zaprasza Cię {studio}. Potwierdź e-mail, a pierwszy miesiąc planu Start będzie bezpłatny.	{studio} invited you. Confirm your email and the first month of the Start plan is free.
 # Workspace
 studio.albums	Альбоми	Albumy	Albums
 studio.leads	Заявки	Zapytania	Enquiries
@@ -321,7 +339,6 @@ studio.inviteText	Пара зможе приховувати фото, пере�
 studio.inviteEmail	E-mail пари	E-mail pary	Couple’s email
 studio.inviteSend	Надіслати запрошення	Wyślij zaproszenie	Send invitation
 studio.inviteSent	Запрошення надіслано	Zaproszenie wysłane	Invitation sent
-studio.inviteCopy	Копіювати посилання для пари	Kopiuj link dla pary	Copy the couple’s link
 studio.inviteReset	Скасувати старі посилання	Unieważnij stare linki	Revoke old links
 studio.inviteResetAsk	Доступ зникне в усіх. Скасувати?	Wszyscy stracą dostęp. Unieważnić?	Everyone loses access. Revoke?
 studio.inviteResetDone	Старі посилання більше не діють	Stare linki już nie działają	Old links no longer work
@@ -499,6 +516,40 @@ studio.deletePassword	Пароль для підтвердження	Hasło do p
 studio.restore	Скасувати видалення	Cofnij usunięcie	Cancel deletion
 studio.restored	Видалення скасовано	Usunięcie cofnięte	Deletion cancelled
 studio.menu	Меню	Menu	Menu
+studio.sendLink	Надіслати гостям	Wyślij gościom	Send to guests
+studio.sendLinkText	Альбом «{names}»: дивіться фото й додавайте свої	Album „{names}”: oglądajcie zdjęcia i dodawajcie swoje	Album “{names}”: see the photos and add yours
+studio.inviteOr	Або надішліть посилання самі	Albo wyślij link samodzielnie	Or send the link yourself
+studio.inviteMessage	Ваш альбом «{names}». Це посилання лише для вас двох, не пересилайте його гостям.	Wasz album „{names}”. Ten link jest tylko dla Was dwojga, nie wysyłajcie go gościom.	Your album “{names}”. This link is only for the two of you, please do not pass it to guests.
+studio.stWon	договорів	umów	contracts
+studio.report	Звіт	Raport	Report
+studio.reportAll	Звіт за всіма альбомами	Raport ze wszystkich albumów	Report for all albums
+studio.reportTitle	Що дали альбоми	Co dały albumy	What the albums brought
+studio.reportPeriod	Період	Okres	Period
+studio.rp_month	30 днів	30 dni	30 days
+studio.rp_year	Рік	Rok	Year
+studio.rp_all	Весь час	Cały czas	All time
+studio.rpGuests	Гості	Goście	Guests
+studio.rpViews	Перегляди	Wyświetlenia	Views
+studio.rpUploads	Фото від гостей	Zdjęcia od gości	Guest photos
+studio.rpLeads	Заявки	Zapytania	Enquiries
+studio.rpWon	Договори	Umowy	Contracts
+studio.rpSum	Сума	Kwota	Amount
+studio.reportSum	Договорів на <b>{sum}</b>	Umowy na <b>{sum}</b>	Contracts worth <b>{sum}</b>
+studio.reportNoSum	Позначте заявку як «Договір» і впишіть суму, і тут з’явиться підсумок.	Oznacz zapytanie jako „Umowa” i wpisz kwotę, a tu pojawi się suma.	Mark an enquiry as “Contract” and enter the amount to see the total here.
+studio.reportByAlbum	За альбомами	Według albumów	By album
+studio.reportEmpty	Поки що порожньо	Na razie pusto	Nothing here yet
+studio.reportEmptyText	Коли гості відкриють альбом, тут буде видно перегляди, заявки й договори.	Gdy goście otworzą album, zobaczysz tu wyświetlenia, zapytania i umowy.	Once guests open an album, you will see views, enquiries and contracts here.
+studio.lsWON	Договір	Umowa	Contract
+studio.leadAmount	Сума	Kwota	Amount
+studio.leadAmountBad	Впишіть суму цілим числом	Wpisz kwotę jako liczbę całkowitą	Enter the amount as a whole number
+studio.currency	Валюта	Waluta	Currency
+studio.bonusUntil	Безкоштовний місяць триває до {date}	Bezpłatny miesiąc trwa do {date}	Your free month runs until {date}
+studio.endsBonus	Діє до {date}, далі подаровані місяці	Działa do {date}, potem podarowane miesiące	Active until {date}, then your free months
+studio.referTitle	Запросіть колегу	Zaproś znajomego fotografa	Invite a colleague
+studio.referText	Колега отримає перший місяць безкоштовно. Ви отримаєте свій, коли колега вперше оплатить підписку. Якщо ваша підписка оплачується, подарований місяць почнеться одразу після неї.	Znajomy dostanie pierwszy miesiąc bezpłatnie. Ty dostaniesz swój, gdy po raz pierwszy opłaci subskrypcję. Jeśli Twoja subskrypcja jest płatna, darmowy miesiąc zacznie się zaraz po niej.	Your colleague gets the first month free. You get yours when they pay for the first time. If you have a paid plan, the free month starts right after it ends.
+studio.referCount	Зареєструвалися: {n}. Оплатили: {paid}.	Zarejestrowani: {n}. Opłacili: {paid}.	Signed up: {n}. Paid: {paid}.
+studio.referKept	Місяців у запасі: {n}	Miesiące w zapasie: {n}	Months in reserve: {n}
+studio.referMessage	Віддаю весільні фото через QR-альбом: гості дивляться, додають свої й знаходять себе. За цим посиланням перший місяць безкоштовний.	Oddaję zdjęcia ślubne przez album z kodem QR: goście oglądają, dodają swoje i znajdują siebie. Z tym linkiem pierwszy miesiąc jest bezpłatny.	I deliver wedding photos through a QR album: guests look, add their own and find themselves. The first month is free with this link.
 # Slideshow
 live.photographer	Фотограф	Fotograf	Photographer
 live.guests	Гості	Goście	Guests

@@ -4,15 +4,24 @@ import { limits } from '@app/config'
 import { Db, Tx } from './db'
 import { AppError } from './errors'
 
-export interface Entitlement { plan: Plan; readOnly: boolean; graceUntil: Date | null }
+export interface Entitlement { plan: Plan; readOnly: boolean; graceUntil: Date | null; bonusUntil: Date | null }
+/** Free months from invitations. They never touch the payment provider: a paid subscription goes first, they follow it. */
+export interface Bonus { months: number; until: Date | null; plan: Plan }
+export const BONUS_DAYS = 30, MAX_BONUS_MONTHS = 12
+const later = (d: Date, months: number) => new Date(d.getTime() + months * BONUS_DAYS * 86_400_000)
 
 /** Pure: what a subscription allows right now. Time based so a missed cron never grants or removes access. */
-export function entitlement(sub: Subscription & { plan: Plan }, trial: Plan, used: { bytes: bigint; albums: number }, now = new Date()): Entitlement {
+export function entitlement(sub: Subscription & { plan: Plan }, trial: Plan, used: { bytes: bigint; albums: number }, now = new Date(), bonus?: Bonus): Entitlement {
   const ended = sub.status === 'CANCELED' || (sub.cancelAt !== null && sub.cancelAt < now)
-  if (ended) return { plan: trial, readOnly: used.bytes > trial.bytes || (trial.albums !== null && used.albums > trial.albums), graceUntil: null }
-  if (sub.status === 'READ_ONLY') return { plan: sub.plan, readOnly: true, graceUntil: null }
-  if (sub.status === 'PAST_DUE') return { plan: sub.plan, readOnly: !sub.graceUntil || sub.graceUntil < now, graceUntil: sub.graceUntil }
-  return { plan: sub.plan, readOnly: false, graceUntil: null }
+  if (ended || (sub.status === 'TRIAL' && bonus?.until)) {
+    // The provider's "canceled" may come later than the date itself, so waiting months count from the date.
+    const waiting = ended && bonus?.months && sub.cancelAt ? later(sub.cancelAt, bonus.months) : null, until = [bonus?.until, waiting].reduce<Date | null>((m, d) => (d && (!m || d > m) ? d : m), null)
+    if (until && until > now) return { plan: ended ? sub.plan : bonus!.plan, readOnly: false, graceUntil: null, bonusUntil: until }
+    return { plan: trial, readOnly: used.bytes > trial.bytes || (trial.albums !== null && used.albums > trial.albums), graceUntil: null, bonusUntil: null }
+  }
+  if (sub.status === 'READ_ONLY') return { plan: sub.plan, readOnly: true, graceUntil: null, bonusUntil: null }
+  if (sub.status === 'PAST_DUE') return { plan: sub.plan, readOnly: !sub.graceUntil || sub.graceUntil < now, graceUntil: sub.graceUntil, bonusUntil: null }
+  return { plan: sub.plan, readOnly: false, graceUntil: null, bonusUntil: null }
 }
 
 @Injectable()
@@ -20,15 +29,34 @@ export class Quota {
   constructor(private readonly db: Db) {}
 
   async for(photographerId: string): Promise<Entitlement & { usedBytes: bigint; albums: number; sub: Subscription }> {
-    const [p, trial, albums] = await Promise.all([
+    const [p, trial, start, albums] = await Promise.all([
       this.db.photographer.findUniqueOrThrow({ where: { id: photographerId }, include: { subscription: { include: { plan: true } } } }),
-      this.db.plan.findUniqueOrThrow({ where: { id: 'trial' } }),
+      this.db.plan.findUniqueOrThrow({ where: { id: 'trial' } }), this.db.plan.findUniqueOrThrow({ where: { id: 'start' } }),
       this.db.album.count({ where: { photographerId, deletedAt: null } }),
     ])
     const sub = p.subscription!
-    return { ...entitlement(sub, trial, { bytes: p.usedBytes, albums }), usedBytes: p.usedBytes, albums, sub }
+    return { ...entitlement(sub, trial, { bytes: p.usedBytes, albums }, new Date(), { months: p.bonusMonths, until: p.bonusUntil, plan: start }), usedBytes: p.usedBytes, albums, sub }
   }
   async assertWritable(photographerId: string) { const q = await this.for(photographerId); if (q.readOnly) throw new AppError(402, 'read_only'); return q }
+
+  /** Starts a free month now, or keeps it for later while a subscription is being paid. */
+  async grantMonth(tx: Tx, photographerId: string) {
+    const sub = await tx.subscription.findUniqueOrThrow({ where: { photographerId } }), p = await tx.photographer.findUniqueOrThrow({ where: { id: photographerId } }), now = new Date()
+    if (sub.status !== 'TRIAL' && sub.status !== 'CANCELED') { await tx.photographer.updateMany({ where: { id: photographerId, bonusMonths: { lt: MAX_BONUS_MONTHS } }, data: { bonusMonths: { increment: 1 } } }); return 'kept' as const }
+    await tx.photographer.update({ where: { id: photographerId }, data: { bonusUntil: later(p.bonusUntil && p.bonusUntil > now ? p.bonusUntil : now, 1) } })
+    await tx.album.updateMany({ where: { photographerId }, data: { version: { increment: 1 } } })
+    return 'started' as const
+  }
+  /** A subscription starts while a free month is running: the rest is kept and counted again after it, rounded up. */
+  async keepRest(tx: Tx, photographerId: string) {
+    const p = await tx.photographer.findUniqueOrThrow({ where: { id: photographerId } }), left = p.bonusUntil ? p.bonusUntil.getTime() - Date.now() : 0
+    if (left > 0) await tx.photographer.update({ where: { id: photographerId }, data: { bonusUntil: null, bonusMonths: Math.min(MAX_BONUS_MONTHS, p.bonusMonths + Math.ceil(left / (BONUS_DAYS * 86_400_000))) } })
+  }
+  /** The paid subscription is over: the kept months begin where it ended. */
+  async startKept(tx: Tx, photographerId: string, ended: Date) {
+    const p = await tx.photographer.findUniqueOrThrow({ where: { id: photographerId } })
+    if (p.bonusMonths) await tx.photographer.update({ where: { id: photographerId }, data: { bonusMonths: 0, bonusUntil: later(p.bonusUntil && p.bonusUntil > ended ? p.bonusUntil : ended, p.bonusMonths) } })
+  }
 
   /** Atomically reserves bytes. The conditional UPDATEs make overshoot impossible under concurrency. */
   async reserve(tx: Tx, album: Album, plan: Plan, size: bigint, guestId: string | null) {

@@ -27,7 +27,7 @@ export class FacesService {
   }
   async erase(albumId: string) {
     await this.db.$transaction([
-      this.db.face.deleteMany({ where: { albumId } }), this.db.faceStop.deleteMany({ where: { albumId } }), this.db.faceMatch.deleteMany({ where: { photo: { albumId } } }),
+      this.db.face.deleteMany({ where: { albumId } }), this.db.faceStop.deleteMany({ where: { albumId } }), this.db.faceMatch.deleteMany({ where: { photo: { albumId } } }), this.db.faceReject.deleteMany({ where: { photo: { albumId } } }),
       this.db.photo.updateMany({ where: { albumId }, data: { facesDone: false } }),
     ])
     await this.storage.removePrefix('originals', `a/${albumId}/f/`)
@@ -77,7 +77,7 @@ export class FacesService {
     if (stopped) throw new AppError(409, 'face_hidden')
     const rows = await this.db.$queryRaw<{ photoId: string }[]>`
       SELECT e."photoId" FROM "FaceEmbedding" e JOIN "Photo" p ON p.id = e."photoId"
-      WHERE e."albumId" = ${a.id}::uuid AND p.status = 'READY' AND p.visibility = 'VISIBLE' AND NOT p."faceHidden"
+      WHERE e."albumId" = ${a.id}::uuid AND p.status = 'READY' AND p.visibility = 'VISIBLE' AND NOT p."faceHidden" AND NOT EXISTS (SELECT 1 FROM "FaceReject" r WHERE r."guestId" = ${g.id}::uuid AND r."photoId" = e."photoId")
       GROUP BY e."photoId" HAVING max(1 - (e.embedding <=> ${v}::vector)) >= ${env.FACE_THRESHOLD}`
     await this.db.$transaction([
       this.db.faceMatch.deleteMany({ where: { guestId: g.id } }),
@@ -86,7 +86,13 @@ export class FacesService {
     ])
     return { found: rows.length }
   }
-  async forget(g: Guest) { await this.db.faceMatch.deleteMany({ where: { guestId: g.id } }) }
+  async forget(g: Guest) { await this.db.$transaction([this.db.faceMatch.deleteMany({ where: { guestId: g.id } }), this.db.faceReject.deleteMany({ where: { guestId: g.id } })]) }
+  /** "Not me": the photo leaves this guest's results and stays in the album. */
+  async reject(g: Guest, photoId: string) {
+    await this.db.$transaction(async (tx) => {
+      if ((await tx.faceMatch.deleteMany({ where: { guestId: g.id, photoId } })).count) await tx.faceReject.create({ data: { guestId: g.id, photoId } })
+    })
+  }
 
   async hideMe(a: Album, g: Guest, body: unknown) {
     const face = await this.selfie(body), v = vec(face.embedding)

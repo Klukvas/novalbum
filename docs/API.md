@@ -32,6 +32,7 @@
 | POST `/api/auth/forgot` | нет | `forgotInput` | всегда успех; 5/час на IP и на e-mail |
 | POST `/api/auth/reset` | нет | `resetInput` | 400 `link_expired` |
 | POST `/api/auth/verify` | нет | `tokenInput` | 400 `link_expired` |
+| GET `/api/auth/invite/:code` | нет | - | 404; название студии, которая пригласила |
 | POST `/api/auth/verify/resend` | Studio | - | 3/час |
 | GET `/api/auth/me` | Studio | - | |
 | PUT `/api/auth/me` | Studio | `accountInput` | |
@@ -83,7 +84,8 @@
 | POST `/api/studio/brand/logo` | байты картинки, до 8 МБ | 400 `unsupported_file` |
 | DELETE `/api/studio/brand/logo` | - | |
 | GET `/api/studio/leads` | - | до 1000 |
-| PUT `/api/studio/leads/:id` | `leadStatus` | 404 |
+| PUT `/api/studio/leads/:id` | `leadStatus`: `status`, необязательные `amount` (целое) и `currency` | 404 |
+| GET `/api/studio/report?period=month\|year\|all` | - | 400 `invalid_input`; итог и строки по альбомам |
 | DELETE `/api/studio/leads/:id` | - | |
 
 ## Загрузки (`media/uploads.controller.ts`)
@@ -139,6 +141,7 @@ Init отвечает 200 со списком планов (`UploadPlan`). От�
 | --- | --- |
 | POST `/api/g/:token/faces/search` | 403 `faces_off`, 400 `faces_consent`, `unsupported_file`, `no_face`, `many_faces`, 409 `face_hidden`, 503 `faces_busy`; 10/час на гостя, 300/час на IP и альбом |
 | POST `/api/g/:token/faces/hide` | то же без `face_hidden`; лимиты общие с search |
+| DELETE `/api/g/:token/faces/matches/:id` | «это не я»: фото уходит из результатов гостя и не вернётся при новом поиске |
 | DELETE `/api/g/:token/faces` | удаляет результаты поиска гостя |
 
 ## Архивы (`media/exports.ts`)

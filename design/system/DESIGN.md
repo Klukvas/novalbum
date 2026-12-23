@@ -33,6 +33,10 @@ Overviews of directions A and B are in `design/directions/` for reference only.
 - Capture time is shown under spreads only. If EXIF has no time, omit the caption.
 - Spreads request the large preview, dense rows the grid preview.
 
+## Sharing
+- One sheet for every link: Telegram, Viber, WhatsApp, copy, other apps. Plain links with icons from our set, no logos or colours of the messengers.
+- The story card is 1080×1920 and is drawn on the phone from the album's own fonts, theme and accent. Text stays between 250 and 1590 px, where apps do not cover it. Portraits lean on the right edge, landscapes run edge to edge.
+
 ## Behaviour (specified, not prototyped)
 - Grid to lightbox: shared element, 320 ms `--spring`. Swipe down closes; velocity decides, not distance alone.
 - Sheets: 320 ms. On phones they rise from the bottom and are draggable by the handle; from 640 px they are a window in the middle with a close button. In both, focus is trapped and returns to the trigger, Escape closes.
