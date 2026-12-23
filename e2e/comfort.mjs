@@ -3,9 +3,8 @@ import { join } from 'node:path'
 import { variant } from '../scripts/synthetic.mjs'
 import { chromium, devices, DIR, looker, ok, studio, watch, WEB } from './kit.mjs'
 
-// The whole browser: its cut-down headless build crashes when a page asks to read a folder.
-const browser = await chromium.launch({ channel: 'chromium' }), only = process.argv[2], { shot, seen } = looker('comfort')
-const login = async (s, o = { viewport: { width: 1440, height: 900 } }) => { const c = await browser.newContext({ locale: 'uk-UA', ...o }), p = await c.newPage(); await p.goto(`${WEB}/uk/login`); await p.getByLabel('E-mail').fill(s.email); await p.getByLabel('Пароль', { exact: true }).fill('e2e-password-1'); await p.getByRole('button', { name: 'Увійти' }).click(); await p.waitForURL(/studio/); return { c, p, bad: watch(p) } }
+const browser = await chromium.launch(), only = process.argv[2], { shot, seen } = looker('comfort')
+const login = async (s, o = { viewport: { width: 1440, height: 900 } }, open = (x) => browser.newContext(x)) => { const c = await open({ locale: 'uk-UA', ...o }), p = await c.newPage(); await p.goto(`${WEB}/uk/login`); await p.getByLabel('E-mail').fill(s.email); await p.getByLabel('Пароль', { exact: true }).fill('e2e-password-1'); await p.getByRole('button', { name: 'Увійти' }).click(); await p.waitForURL(/studio/); return { c, p, bad: watch(p) } }
 const phone = async () => { const c = await browser.newContext({ ...devices['Pixel 7'], locale: 'uk-UA' }), p = await c.newPage(); return { c, p, bad: watch(p) } }
 const steps = {
   async cards() {
@@ -29,7 +28,7 @@ const steps = {
     ok(!(await two.getByRole('tab', { name: 'Вибір' }).count()) && (await s.album()).invite !== a.invite && !bad.length, `one is out, the other stays, the link is new ${bad}`)
   },
   async resume() {
-    const s = await studio(), { c, p } = await login(s), url = `${WEB}/uk/studio/albums/${s.id}`, files = await Promise.all(Array.from({ length: 14 }, async (_, i) => ({ name: `IMG_${i}.jpg`, mimeType: 'image/jpeg', buffer: await variant(400 + i, { edge: 2200 }) })))
+    const s = await studio(), { c, p } = await login(s, undefined, chromium.profile), url = `${WEB}/uk/studio/albums/${s.id}`, files = await Promise.all(Array.from({ length: 14 }, async (_, i) => ({ name: `IMG_${i}.jpg`, mimeType: 'image/jpeg', buffer: await variant(400 + i, { edge: 2200 }) })))
     // Two files get through, then the tab is closed.
     let sent = 0; await p.route(/9000\/originals/, async (r) => { if (r.request().method() === 'PUT' && ++sent > 6) return new Promise(() => {}); return r.continue() })
     await p.goto(url); await p.getByTestId('files').setInputFiles(files); await p.getByText(/6 з 14/).waitFor({ timeout: 30_000 }); await p.waitForTimeout(2600)
@@ -43,7 +42,7 @@ const steps = {
       const root = await navigator.storage.getDirectory(), dir = await root.getDirectoryHandle('Зйомка', { create: true }), f = await dir.getFileHandle('NEW.jpg', { create: true }), w = await f.createWritable(); await w.write(new Uint8Array(extra)); await w.close()
       const db = await new Promise((ok) => { const r = window.indexedDB.open('studio-uploads', 1); r.onsuccess = () => ok(r.result) }), tx = db.transaction(['runs', 'roots'], 'readwrite'); tx.objectStore('runs').put({ album: id, total: 1, done: 0, at: Date.now() }); tx.objectStore('roots').put([dir], id); await new Promise((ok) => { tx.oncomplete = ok }); db.close()
     }, { id: s.id, extra })
-    await q.reload(); await q.getByRole('button', { name: 'Продовжити' }).click(); for (let i = 0; i < 30 && (await s.album()).counts.photographer < 15; i++) await q.waitForTimeout(700); ok((await s.album()).counts.photographer === 15, 'where the browser keeps the folder, one press continues')
+    await q.reload(); await q.getByRole('button', { name: 'Продовжити' }).click(); for (let i = 0; i < 30 && (await s.album()).counts.photographer < 15; i++) await q.waitForTimeout(700); ok((await s.album()).counts.photographer === 15, 'where the browser keeps the folder, one press continues'); await c.close()
   },
   async lightroom() {
     const s = await studio(), { c, p, bad } = await login(s); await c.grantPermissions(['clipboard-read', 'clipboard-write']); await p.goto(`${WEB}/uk/studio/settings#lightroom`)

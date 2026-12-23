@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -11,7 +11,9 @@ const SOURCES_FILES = sources()
 const pw = createRequire(import.meta.url)('playwright')
 export const devices = pw.devices
 /** INSECURE_TLS=1 is for the local rehearsal with a self-signed certificate only. */
-export const chromium = { launch: async (options) => { const b = await pw.chromium.launch(options), make = b.newContext.bind(b); if (process.env.INSECURE_TLS) b.newContext = (o) => make({ ...o, ignoreHTTPSErrors: true }); return b } }
+export const chromium = { launch: async () => { const b = await pw.chromium.launch(), make = b.newContext.bind(b); if (process.env.INSECURE_TLS) b.newContext = (o) => make({ ...o, ignoreHTTPSErrors: true }); return b },
+  // A usual window with a profile on disk. The others are private windows, where Chromium crashes on a remembered folder.
+  profile: (o) => pw.chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'qr-album-profile-')), { ...o, ignoreHTTPSErrors: !!process.env.INSECURE_TLS }) }
 export const WEB = process.env.APP_URL ?? 'http://localhost:3000'
 export const DIR = join(tmpdir(), 'qr-album-e2e'); mkdirSync(join(DIR, 'shots'), { recursive: true })
 export const ok = (cond, text) => { if (!cond) throw new Error(`FAILED: ${text}`); console.log(`  ok  ${text}`) }
