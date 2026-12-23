@@ -34,17 +34,13 @@
 
 1. Домен `novalbum.com` куплен 23.12.2026, оплачен до 23.12.2027, автопродление включено, зона в Cloudflare активна. Бакет для превью создавайте [в этом же аккаунте](https://developers.cloudflare.com/r2/buckets/public-buckets/).
 2. Ящики `support@novalbum.com` и `abuse@novalbum.com` созданы 23.12.2026 через Cloudflare Email Routing: письма пересылаются на почту владельца. Это только приём. Creem требует, чтобы адрес поддержки совпадал с указанным на сайте.
-3. R2 → Create bucket: имя `media`, **Specify jurisdiction → European Union**. Изменить это потом нельзя.
-4. Bucket → Settings → Custom Domains: `media.novalbum.com`.
-5. R2 → Manage API tokens: ключ Object Read & Write только для этого бакета. CORS задайте вручную (Settings → CORS policy), ключ с такими правами этого не умеет:
-
-   ```json
-   [{ "AllowedOrigins": ["*"], "AllowedMethods": ["GET", "HEAD"], "AllowedHeaders": ["*"], "MaxAgeSeconds": 86400 }]
-   ```
+3. Бакет `media` создан 23.12.2026 в юрисдикции ЕС, с CORS и удалением брошенных загрузок через 3 дня.
+4. Адрес `media.novalbum.com` подключён к бакету и проверен: файл открывается и попадает в кэш, после удаления и очистки по папке отвечает 404.
+5. R2 → Manage API tokens: ключ Object Read & Write только для этого бакета. Адрес S3 для ключа: `https://cfc83acb08e9aa21e14254075a014f9c.eu.r2.cloudflarestorage.com`.
 6. My Profile → API Tokens: ключ с одним правом Zone → Cache Purge для этой зоны.
 7. Turnstile → Add widget: `novalbum.com`, режим Invisible.
 8. Caching → Configuration → [CSAM Scanning Tool](https://developers.cloudflare.com/cache/reference/csam-scanning/): включите и укажите почту. Политика приватности обещает эту проверку.
-9. Caching → Cache Rules: для хоста `media.novalbum.com` → Eligible for cache, Edge TTL: Use cache-control header if present. Без правила Cloudflare не хранит на краю куски длинных видео (`.ts`, `.m3u8`).
+9. Правило кэша для `media.novalbum.com` и Tiered Cache включены 23.12.2026. Ошибки (4xx, 5xx) не кэшируются.
 
 **Готово, когда** домен в Cloudflare активен, а `media.novalbum.com` в R2 имеет статус Active.
 
