@@ -11,6 +11,9 @@ runs:
       with: { node-version: 22, cache: pnpm }
     - run: pnpm install --frozen-lockfile
       shell: bash
+    # The database client is generated code and is not in the repository.
+    - run: pnpm --filter @app/api exec prisma generate
+      shell: bash
     - if: inputs.services == 'true' || inputs.browser == 'true'
       shell: bash
       run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg libimage-exiftool-perl libheif-examples libheif-plugin-libde265 libheif-plugin-x265 fonts-dejavu-core lua5.1 unzip >/dev/null
@@ -20,7 +23,7 @@ runs:
     - if: inputs.services == 'true'
       shell: bash
       run: |
-        (cd services/faces && python -m venv .venv && .venv/bin/pip install -q -r requirements.txt)
+        (cd services/faces && python -m venv .venv && .venv/bin/pip install -q -r requirements.txt httpx==0.29.0 pytest==9.2.0)
         docker compose -f infra/docker-compose.dev.yml up -d --wait
         (cd services/faces && nohup .venv/bin/uvicorn main:app --port 8100 --workers 2 > /tmp/faces.log 2>&1 &)
         curl -fsS --retry 30 --retry-delay 1 --retry-all-errors -o /dev/null http://127.0.0.1:8100/health

@@ -29,7 +29,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
         with: { services: "true" }
-      - run: pnpm build:libs
+      - run: pnpm build:libs && pnpm --filter @app/api build
       - run: scripts/test.sh
         env: { TEST_JOBS: "2" }
 
