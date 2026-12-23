@@ -5,37 +5,15 @@ import { useRef, useState } from 'react'
 import { LOCALES } from '@app/shared/dist/constants'
 import { api, ApiError } from '@/lib/api'
 import { flag, setCookie, shrinkSelfie } from '@/lib/prefs'
-import { Alert, Area, Check, Field, Select, Switch, useAction, useToast } from '@/ui/controls'
+import { Alert, Check, Field, Select, Switch, useAction, useToast } from '@/ui/controls'
 import { Sheet } from '@/ui/sheet'
 import { useAlbum } from './context'
+import { LeadForm } from './lead'
 
 type P = { open: boolean; onClose: () => void }
 export const LANG: Record<string, string> = { uk: 'Українська', pl: 'Polski', en: 'English' }
 
-export function LeadSheet({ open, onClose }: P) {
-  const { album, base } = useAlbum(), t = useTranslations('guest'), tc = useTranslations('common'), te = useTranslations('errors'), a = useAction(), toast = useToast(), [bad, setBad] = useState(false), studio = album.studio.name
-  const send = (f: FormData) => a.run(async () => {
-    const v = Object.fromEntries(f) as Record<string, string>
-    if (!/^\S+@\S+\.\S+$/.test(v.contact!.trim()) && !/^\+?[\d\s()-]{7,20}$/.test(v.contact!.trim())) { setBad(true); return }
-    setBad(false)
-    await api('POST', `${base}/leads`, { ...v, consent: true })
-    toast(t('leadDone', { studio })); onClose()
-  })
-  return (
-    <Sheet open={open} onClose={onClose} label={t('leadButton')}>
-      <form className="stack" onSubmit={(e) => { e.preventDefault(); void send(new FormData(e.currentTarget)) }}>
-        <h2 className="d-m">{t('leadButton')}</h2>
-        <Field label={tc('name')} name="name" required maxLength={80} autoComplete="name" defaultValue={album.viewer.name ?? ''} />
-        <Field label={t('leadContact')} name="contact" required maxLength={120} autoComplete="tel" error={bad ? te('contact') : null} />
-        <div className="row top" style={{ gap: 8 }}><div className="grow"><Select label={t('leadType')} name="eventType">{t('leadTypes').split(', ').map((x) => <option key={x}>{x}</option>)}</Select></div><div className="grow"><Field label={t('leadDate')} name="eventDate" type="date" /></div></div>
-        <Area label={t('leadMessage')} name="message" maxLength={1000} placeholder={t('leadPlaceholder')} />
-        <Check required>{t('leadConsent', { studio })}</Check>
-        {a.error && <Alert>{a.error}</Alert>}
-        <button className="btn full" aria-busy={a.busy}>{t('leadSend')}</button>
-      </form>
-    </Sheet>
-  )
-}
+export function LeadSheet(p: P) { const { album, base } = useAlbum(); return <LeadForm {...p} studio={album.studio.name} path={`${base}/leads`} name={album.viewer.name ?? ''} /> }
 
 export const subscribedKey = (token: string) => `subscribed:${token}`
 export function NotifySheet({ open, onClose, onDone }: P & { onDone: () => void }) {

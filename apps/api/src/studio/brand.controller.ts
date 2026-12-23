@@ -25,6 +25,7 @@ export class BrandController {
     try { await this.db.brand.update({ where: { photographerId: me.id }, data: { ...v, accent: v.accent ?? null, linkUrl: v.linkUrl ?? null, leadUrl: v.leadUrl ?? null, customDomain: v.customDomain ?? null, ...(moved && { domainReadyAt: null }) } }) }
     catch (e) { if (isUnique(e)) throw new AppError(409, 'domain_taken'); throw e }
     await this.db.album.updateMany({ where: { photographerId: me.id }, data: { version: { increment: 1 } } })
+    await this.db.profile.updateMany({ where: { photographerId: me.id }, data: { updatedAt: new Date() } })
   }
   /** Body is the raw image. It is always re-encoded, so nothing uploaded is ever served as is. */
   @Post('brand/logo')

@@ -20,6 +20,7 @@ import { originalKey, purgeCdn, Storage } from '../core/storage'
 import { FacesService } from '../faces/faces.service'
 import { Notifier, wants } from '../notify/notifier'
 import { albumTitle, AlbumService, mediaPath } from '../studio/album.service'
+import { ProfileService } from '../studio/profile.service'
 
 const run = promisify(execFile)
 /** Widths by long edge. Keep in sync with `imageUrl` in the web app. */
@@ -51,7 +52,7 @@ const watermark = (text: string, w: number, h: number) => { const s = Math.round
 
 @Injectable()
 export class ImageProcessor {
-  constructor(private readonly db: Db, private readonly storage: Storage, private readonly queues: Queues, private readonly faces: FacesService, private readonly notifier: Notifier, private readonly albums: AlbumService) {}
+  constructor(private readonly db: Db, private readonly storage: Storage, private readonly queues: Queues, private readonly faces: FacesService, private readonly notifier: Notifier, private readonly albums: AlbumService, private readonly profiles: ProfileService) {}
 
   async run(kind: ImageJob, photoId: string) {
     const photo = await this.db.photo.findUnique({ where: { id: photoId }, include: { album: true } })
@@ -70,6 +71,7 @@ export class ImageProcessor {
         else await this.rerender(photo, photo.album, input)
       }
     } finally { await rm(dir, { recursive: true, force: true }); await this.albums.sweepAfterJob(photo) }
+    if (kind === 'large' || kind === 'rerender') await this.profiles.refresh(photo.id)
   }
   /** libvips cannot open HEVC images, libheif can. Rotation is applied during conversion. */
   private async decodable(file: string, dir: string): Promise<{ file: string; rotated: boolean }> {

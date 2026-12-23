@@ -113,7 +113,13 @@
   "wish_broken": "The recording did not work. Try again.",
   "mic_blocked": "The browser blocks the microphone. Allow it in the page settings or add a ready recording.",
   "too_large": "The file is too large. Make it shorter.",
-  "key_limit": "You can have up to 10 keys. Disconnect one you do not use."
+  "key_limit": "You can have up to 10 keys. Disconnect one you do not use.",
+  "slug_format": "Use Latin letters, digits and hyphens, 3 to 40 characters.",
+  "slug_reserved": "We keep this address for ourselves. Choose another one.",
+  "slug_taken": "This address is taken. Add your city or surname.",
+  "profile_few": "Choose at least 6 photos to open the page.",
+  "profile_consent": "Confirm that the people in the photos agreed to be shown.",
+  "profile_photos": "Some of the chosen photos are hidden or deleted by now. Refresh the page and choose others."
  },
  "guest": {
   "tabPhotographer": "Photographer",
@@ -309,7 +315,8 @@
   "pickNone": "You have added the most one guest can. Delete some of your photos to add new ones.",
   "pickCut": "Adding the first {n}. One guest cannot add more",
   "joinName": "Your name",
-  "joinNameHint": "So it is clear who has access. You can leave it empty."
+  "joinNameHint": "So it is clear who has access. You can leave it empty.",
+  "studioPage": "More work"
  },
  "auth": {
   "signIn": "Sign in",
@@ -690,7 +697,42 @@
   "lrUnused": "not used yet",
   "lrDrop": "Disconnect",
   "lrDropAsk": "Disconnect? The plug-in will stop publishing",
-  "lrFromSelection": "Open this selection in Lightroom"
+  "lrFromSelection": "Open this selection in Lightroom",
+  "profile": "Profile",
+  "leadProfile": "from the profile page",
+  "pfText": "One page with your work that people can find in search and you can send to a client.",
+  "pfOpen": "The page is open",
+  "pfAbout": "Address and city",
+  "pfSlug": "Page address",
+  "pfSlugNew": "The old link stops working once you save.",
+  "pfCity": "City",
+  "pfCityPlaceholder": "Lviv",
+  "pfBrand": "The name, logo, fonts, colour, words about you and the enquiry button come from “Brand”.",
+  "pfPhotos": "Photos",
+  "pfPhotosText": "From {min} to {max} of your photos. The first one becomes the cover. Couples’ names and albums are not shown.",
+  "pfPick": "Choose photos",
+  "pfMore": "Change the choice",
+  "pfCount": "{n} of {max}",
+  "pfCover": "Cover",
+  "pfBack": "Move back: {name}",
+  "pfForward": "Move forward: {name}",
+  "pfRemove": "Take off the profile: {name}",
+  "pfMoved": "Now {i} of {n}",
+  "pfShow": "Visibility",
+  "pfConsent": "The people in these photos agreed to be shown publicly. Parents agreed for their children.",
+  "pfConsented": "Consent of the people in the photos confirmed on {date}",
+  "pfOn": "Open the page to everyone",
+  "pfOnHint": "People will be able to find it in Google and Bing. You can close it at any time.",
+  "pfNeed": "Choose at least {min} photos first.",
+  "pfHidden": "With fewer than {min} photos, search engines do not show the page.",
+  "pfUnsaved": "There are unsaved changes",
+  "pfPreview": "Preview",
+  "pfSee": "Open the page",
+  "pfPickText": "Only your own photos are here. Guests’ photos and albums with a code are left out.",
+  "pfAlbum": "Album",
+  "pfPin": "protected by a code",
+  "pfFull": "That is {max} photos already. Take one off to add another.",
+  "pfNoPhotos": "First upload your photos to any album without a code."
  },
  "live": {
   "photographer": "Photographer",
@@ -767,5 +809,19 @@
   "onceStart": "Create an album",
   "terms": "Terms",
   "privacy": "Privacy"
+ },
+ "profile": {
+  "meta": "{name}: photographer",
+  "metaCity": "{name}: photographer, {city}",
+  "about": "{name}. Photographer’s work and shoot enquiries.",
+  "aboutCity": "{name}, {city}. Photographer’s work and shoot enquiries.",
+  "role": "Photographer",
+  "roleCity": "Photographer, {city}",
+  "photos": "Work",
+  "alt": "{name}, photo {n}",
+  "end": "Tell us about your event",
+  "preview": "Preview. Only you can see this page.",
+  "goneTitle": "This page does not exist",
+  "goneText": "The address may have a typo, or the photographer has closed the page."
  }
 }

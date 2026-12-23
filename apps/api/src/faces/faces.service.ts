@@ -7,13 +7,14 @@ import { env } from '../core/env'
 import { AppError, badRequest } from '../core/errors'
 import { Queues } from '../core/queues'
 import { Storage } from '../core/storage'
+import { ProfileService } from '../studio/profile.service'
 import { detectFaces, vec, type DetectedFace } from './faces.client'
 
 const cropPrefix = (albumId: string, photoId: string) => `a/${albumId}/f/${photoId}/`
 
 @Injectable()
 export class FacesService {
-  constructor(private readonly db: Db, private readonly storage: Storage, private readonly queues: Queues) {}
+  constructor(private readonly db: Db, private readonly storage: Storage, private readonly queues: Queues, private readonly profiles: ProfileService) {}
 
   async enable(a: Album) {
     await this.db.album.update({ where: { id: a.id }, data: { faceSearchMode: 'A', faceConsentAt: new Date(), version: { increment: 1 } } })
@@ -54,6 +55,7 @@ export class FacesService {
     })
     const unused = stored ? old.map((o) => o.cropKey) : rows.map((r) => r.key)
     if (unused.length) await this.storage.remove('originals', unused)
+    await this.profiles.tidy(albumId)
   }
 
   /** The selfie stays in memory for this call only. */
@@ -103,6 +105,7 @@ export class FacesService {
       await tx.album.update({ where: { id: a.id }, data: { version: { increment: 1 } } })
       return hidden
     })
+    if (n) await this.profiles.tidy(a.id)
     return { hidden: n }
   }
 }

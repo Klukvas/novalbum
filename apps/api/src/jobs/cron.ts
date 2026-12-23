@@ -13,6 +13,7 @@ import { UploadService } from '../media/upload.service'
 import { Notifier, wants } from '../notify/notifier'
 import { phrases } from '../notify/copy'
 import { albumTitle, AlbumService } from '../studio/album.service'
+import { ProfileService } from '../studio/profile.service'
 
 const DAY = 86_400_000
 /** Every task is idempotent and time based: a missed or doubled run changes nothing. */
@@ -20,14 +21,14 @@ const DAY = 86_400_000
 export class CronTasks {
   constructor(
     private readonly db: Db, private readonly queues: Queues, private readonly quota: Quota, private readonly storage: Storage, private readonly archive: ArchiveStorage,
-    private readonly billing: BillingService, private readonly uploads: UploadService, private readonly notifier: Notifier, private readonly albums: AlbumService,
+    private readonly billing: BillingService, private readonly uploads: UploadService, private readonly notifier: Notifier, private readonly albums: AlbumService, private readonly profiles: ProfileService,
   ) {}
   private readonly tasks: Record<string, () => Promise<unknown>> = {
     uploads: () => this.staleUploads(), quota: () => this.quotaWarnings(), stuck: () => this.stuck(), exports: () => this.exports(), quarantine: () => this.quarantine(),
-    accounts: () => this.accounts(), archive: () => this.archiveOriginals(), billing: () => this.billing.reconcile(), digest: () => this.digest(), passes: () => this.passes(), tokens: () => this.tokens(),
+    accounts: () => this.accounts(), archive: () => this.archiveOriginals(), billing: () => this.billing.reconcile(), digest: () => this.digest(), passes: () => this.passes(), tokens: () => this.tokens(), profiles: () => this.profiles.sweep(),
   }
   async schedule() {
-    const s: [string, string][] = [['uploads', '10 * * * *'], ['quota', '*/15 * * * *'], ['stuck', '*/5 * * * *'], ['exports', '25 * * * *'], ['quarantine', '35 3 * * *'], ['accounts', '45 3 * * *'], ['archive', '5 4 * * *'], ['billing', '15 4 * * *'], ['digest', '0 7 * * *'], ['passes', '20 * * * *'], ['tokens', '55 3 * * *']]
+    const s: [string, string][] = [['uploads', '10 * * * *'], ['quota', '*/15 * * * *'], ['stuck', '*/5 * * * *'], ['exports', '25 * * * *'], ['quarantine', '35 3 * * *'], ['accounts', '45 3 * * *'], ['archive', '5 4 * * *'], ['billing', '15 4 * * *'], ['digest', '0 7 * * *'], ['passes', '20 * * * *'], ['tokens', '55 3 * * *'], ['profiles', '*/5 * * * *']]
     for (const [name, pattern] of s) await this.queues.all.cron.upsertJobScheduler(name, { pattern }, { name, opts: { attempts: 2, removeOnComplete: true } })
   }
   async run(name: string) { const t = Date.now(); const r = await this.tasks[name]!(); log.info({ task: name, ms: Date.now() - t, r }, 'cron') ; return r }
@@ -134,6 +135,7 @@ export class CronTasks {
       for (const a of p.albums) { await this.db.album.update({ where: { id: a.id }, data: { deletedAt: new Date() } }); await this.wipeAlbum(a.id) }
       if (p.brand?.logoKey) await this.storage.remove('media', [p.brand.logoKey])
       await this.db.photographer.delete({ where: { id: p.id } })
+      await this.profiles.tidy()
     }
   }
   /** Files first, rows last: until every object is gone the album row remains and the job can be repeated. */

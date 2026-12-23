@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { PROFILE_MAX } from './slug'
 import { FONT_PAIRS, LEAD_CURRENCIES, LOCALES, REACTIONS, type Locale } from './constants'
 
 export const locale = z.enum(LOCALES)
@@ -36,6 +37,15 @@ export const brandInput = z.object({
   leadMode: z.enum(['FORM', 'LINK', 'OFF']),
   leadUrl: httpUrl.nullish().or(z.literal('').transform(() => null)),
   customDomain: z.string().trim().toLowerCase().regex(/^(?=.{4,253}$)([a-z0-9-]{1,63}\.)+[a-z]{2,}$/).nullish().or(z.literal('').transform(() => null)),
+})
+
+export const profileInput = z.object({
+  enabled: z.boolean(),
+  slug: z.string().trim().toLowerCase().max(80).nullish().transform((v) => v || null),
+  city: optionalText(60),
+  photoIds: z.array(z.uuid()).max(PROFILE_MAX).refine((v) => new Set(v).size === v.length, 'repeated'),
+  /** The people in the photos agreed to be shown. Asked again whenever photos are added. */
+  consent: z.boolean().optional(),
 })
 
 export const albumCreate = z.object({ nameA: text(40), nameB: optionalText(40), eventDate: day, locale: locale.optional() })
@@ -113,10 +123,14 @@ export interface GalleryItem {
   /** has HLS */
   s?: 1
 }
+export interface StudioPublic { name: string; about: string | null; logo: string | null; link: string | null; accent: string | null; fontPair: (typeof FONT_PAIRS)[number]; theme: 'light' | 'dark'; leadMode: 'FORM' | 'LINK' | 'OFF'; leadUrl: string | null }
+/** Everything the public page knows. No album, no couple, no photo id. */
+export interface ProfilePublic { slug: string | null; url: string | null; locale: Locale; city: string | null; studio: StudioPublic; index: boolean; preview: boolean; photos: { k: string; r: number; h: string }[] }
 export interface AlbumPublic {
   token: string; nameA: string; nameB: string | null; eventDate: string; locale: Locale
   stage: 'BEFORE' | 'PEEK' | 'FULL'; cover: { k: string; r: number; h: string } | null
-  studio: { name: string; about: string | null; logo: string | null; link: string | null; accent: string | null; fontPair: (typeof FONT_PAIRS)[number]; theme: 'light' | 'dark'; leadMode: 'FORM' | 'LINK' | 'OFF'; leadUrl: string | null }
+  /** `profile`: name of the public page, when it is on. */
+  studio: StudioPublic & { profile: string | null }
   guestUploads: boolean; comments: boolean; download: 'OFF' | 'WEB' | 'ORIGINAL'; downloadScope: 'ALL' | 'GUESTS'
   faces: boolean; premoderate: boolean; readOnly: boolean; videoSeconds: number
   counts: { photographer: number; guests: number }; version: string; pinRequired: boolean

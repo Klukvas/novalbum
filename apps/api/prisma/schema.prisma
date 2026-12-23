@@ -95,6 +95,7 @@ model Photographer {
   deleteAfter     DateTime? @db.Timestamptz
   createdAt       DateTime  @default(now()) @db.Timestamptz
   brand           Brand?
+  profile         Profile?
   subscription    Subscription?
   albums          Album[]
   sessions        Session[]
@@ -160,6 +161,38 @@ model Brand {
   customDomain   String?      @unique
   /// Set when the domain first reaches our server, so links never point at a domain without DNS.
   domainReadyAt  DateTime?
+}
+
+/// Public page of the studio at /s/<slug>. Off until the photographer turns it on.
+model Profile {
+  photographerId String         @id @db.Uuid
+  photographer   Photographer   @relation(fields: [photographerId], references: [id], onDelete: Cascade)
+  slug           String?        @unique
+  enabled        Boolean        @default(false)
+  city           String?
+  /// When the photographer last confirmed that the people in the chosen photos agreed. Empty after photos were added without it.
+  consentAt      DateTime?      @db.Timestamptz
+  updatedAt      DateTime       @default(now()) @updatedAt @db.Timestamptz
+  photos         ProfilePhoto[]
+}
+
+/// A copy of one photo's previews under its own key, so the page says nothing about the album.
+/// A row without a photo or a profile is waiting for its files to be removed.
+model ProfilePhoto {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  profileId String?  @db.Uuid
+  profile   Profile? @relation(fields: [profileId], references: [photographerId], onDelete: SetNull)
+  photoId   String?  @db.Uuid
+  photo     Photo?   @relation(fields: [photoId], references: [id], onDelete: SetNull)
+  /// Unguessable, unrelated to `Album.mediaKey` and `Photo.secret`.
+  key       String   @unique
+  /// `Photo.secret` at the time of copying: another value there means that the picture has changed.
+  secret    String?
+  position  Int
+  ready     Boolean  @default(false)
+  createdAt DateTime @default(now()) @db.Timestamptz
+  @@index([profileId, position])
+  @@index([photoId])
 }
 
 model Plan {
@@ -378,6 +411,7 @@ model Photo {
   faces       Face[]
   matches     FaceMatch[]
   faceRejects FaceReject[]
+  profiles    ProfilePhoto[]
   @@unique([albumId, sha256])
   @@index([albumId, source, status, visibility, sortAt, id])
   @@index([status, createdAt])
@@ -486,6 +520,8 @@ model Lead {
   eventType      String?
   eventDate      DateTime?    @db.Date
   message        String?
+  /// Where it was sent from: ALBUM or PROFILE.
+  source         String       @default("ALBUM")
   status         LeadStatus   @default(NEW)
   /// Whole units of `currency`, entered by the photographer for a signed contract.
   amount         Int?

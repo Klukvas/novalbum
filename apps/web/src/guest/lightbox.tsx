@@ -17,7 +17,8 @@ const EMOJI: Record<string, string> = { laugh: '😂', wow: '😮', tears: '😢
 const GAP = 24
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches
 
-export function Lightbox({ items, index, onIndex, onClose, onRemoved, onReject, onLead }: { items: GalleryItem[]; index: number; onIndex: (i: number) => void; onClose: () => void; onRemoved: (id: string) => void; onReject?: (id: string) => void; onLead?: () => void }) {
+/** `bare`: only the pictures, for a page without guests. */
+export function Lightbox({ items, index, onIndex, onClose, onRemoved = () => {}, onReject, onLead, bare }: { bare?: boolean; items: GalleryItem[]; index: number; onIndex: (i: number) => void; onClose: () => void; onRemoved?: (id: string) => void; onReject?: (id: string) => void; onLead?: () => void }) {
   const t = useTranslations('guest'), tc = useTranslations('common'), dialog = useRef<HTMLDialogElement>(null), stage = useRef<HTMLDivElement>(null), track = useRef<HTMLDivElement>(null), bg = useRef<HTMLDivElement>(null)
   const item = items[index]!, [tall, setTall] = useState(false), [zoomed, setZoomed] = useState(false), seen = useRef(new Set<string>()), [lead, setLead] = useState(false)
   const z = useRef({ s: 1, x: 0, y: 0 }), closing = useRef(false)
@@ -121,7 +122,7 @@ export function Lightbox({ items, index, onIndex, onClose, onRemoved, onReject, 
   const wheel = (e: React.WheelEvent) => { if (e.ctrlKey && !item.v) zoomAt(e.clientX, e.clientY, Math.min(6, Math.max(1, z.current.s * Math.exp(-e.deltaY / 200))), false) }
 
   return (
-    <dialog ref={dialog} className="lb" aria-label={t('position', { i: index + 1, n: items.length })} onCancel={(e) => { e.preventDefault(); if (e.target === dialog.current) void close() }}>
+    <dialog ref={dialog} className={`lb${bare ? ' bare' : ''}`} aria-label={t('position', { i: index + 1, n: items.length })} onCancel={(e) => { e.preventDefault(); if (e.target === dialog.current) void close() }}>
       <div className="lb-bg" ref={bg} />
       <div className="lb-in">
         <div className="stage" ref={stage} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onWheel={wheel}>
@@ -132,7 +133,7 @@ export function Lightbox({ items, index, onIndex, onClose, onRemoved, onReject, 
           {index > 0 && <button type="button" className="icon lb-arrow p" aria-label={t('prev')} onClick={() => go(-1)}><ArrowLeft strokeWidth={1.5} /></button>}
           {index < items.length - 1 && <button type="button" className="icon lb-arrow n" aria-label={t('nextPhoto')} onClick={() => go(1)}><ArrowRight strokeWidth={1.5} /></button>}
         </div>
-        <Panel key={item.id} item={item} index={index} total={items.length} tall={tall} setTall={setTall} lead={lead} onLead={onLead} onRemoved={onRemoved} onReject={onReject} />
+        {bare ? <p className="side lb-n num t-s mute" aria-live="polite">{t('position', { i: index + 1, n: items.length })}</p> : <Panel key={item.id} item={item} index={index} total={items.length} tall={tall} setTall={setTall} lead={lead} onLead={onLead} onRemoved={onRemoved} onReject={onReject} />}
       </div>
     </dialog>
   )

@@ -1,6 +1,6 @@
 # HTTP API
 
-Составлено по декораторам в `apps/api/src`. Всего 89 эндпоинтов. Схемы тел: `packages/shared/src/contracts.ts`. Контекст: [ARCHITECTURE.md](ARCHITECTURE.md).
+Составлено по декораторам в `apps/api/src`. Всего 96 эндпоинтов. Схемы тел: `packages/shared/src/contracts.ts`. Контекст: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Общее
 
@@ -90,6 +90,18 @@
 | PUT `/api/studio/leads/:id` | `leadStatus`: `status`, необязательные `amount` (целое) и `currency` | 404 |
 | GET `/api/studio/report?period=month\|year\|all` | - | 400 `invalid_input`; итог и строки по альбомам |
 | DELETE `/api/studio/leads/:id` | - | |
+
+## Профиль студии (`studio/profile.controller.ts`)
+
+| Метод и путь | Guard | Тело | Ошибки, лимит |
+| --- | --- | --- | --- |
+| GET `/api/studio/profile` | Studio | - | выбор, адрес, предложенный адрес, альбомы с числом подходящих фото |
+| PUT `/api/studio/profile` | Studio | `profileInput` | 400 `slug_format`, `slug_reserved`, `profile_few`, `profile_consent`; 409 `slug_taken`, `profile_photos` |
+| GET `/api/studio/profile/albums/:albumId/photos` | Studio | - | 404 чужому; только фото, которые можно показать |
+| GET `/api/studio/profile/preview` | Studio | - | сохранённый черновик в виде `ProfilePublic` |
+| GET `/api/s/:slug` | нет | - | `ProfilePublic`; 404, если страница выключена |
+| POST `/api/s/:slug/leads` | нет | `leadInput` | 404, если форма выключена; 5/час на IP, 60/час на студию |
+| GET `/api/profiles?page=` | нет | - | для sitemap: `{ items: [{ slug, locale, updatedAt }], next }`, по 1000, `next` это номер следующей страницы или `null`; только включённые и с 6 фото; кэш 5 минут |
 
 ## Загрузки (`media/uploads.controller.ts`)
 
