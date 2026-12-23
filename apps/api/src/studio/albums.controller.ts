@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Header, HttpCode, Post, Put, Query, Res, UseGuards } from '@nestjs/common'
+import { Body, Controller, Delete, Get, HttpCode, Post, Put, Query, Res, UseGuards } from '@nestjs/common'
 import type { Album, Photographer, Prisma } from '@prisma/client'
 import type { Response } from 'express'
 import * as argon2 from 'argon2'
@@ -119,8 +119,8 @@ export class AlbumsController {
   @Delete(':albumId')
   async remove(@AlbumParam() a: Album) { await this.albums.markDeleted(a) }
 
-  @Get(':albumId/qr.svg') @Header('Content-Type', 'image/svg+xml')
-  async qr(@AlbumParam() a: Album) { return Buffer.from(await QRCode.toString(await this.albums.link(a), { type: 'svg', margin: 0, errorCorrectionLevel: 'M' })) }
+  @Get(':albumId/qr.svg')
+  async qr(@AlbumParam() a: Album, @Res() res: Response) { res.type('image/svg+xml').end(await QRCode.toString(await this.albums.link(a), { type: 'svg', margin: 0, errorCorrectionLevel: 'M' })) }
   @Get(':albumId/card.pdf')
   async card(@AlbumParam() a: Album, @Query('size') size: string, @Res() res: Response) {
     const brand = await this.db.brand.findUniqueOrThrow({ where: { photographerId: a.photographerId } })

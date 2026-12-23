@@ -179,8 +179,8 @@ function Panel({ item, index, total, tall, setTall, lead, onLead, onRemoved }: {
     <div key={c.id}>
       <p><b className="t-b">{c.author ?? (c.role === 'COUPLE' ? t('coupleRole') : tc('guest'))}</b> <span className="mute num t-s">{localClock(c.at, locale)}</span></p>
       <p>{c.body}</p>
-      <div className="row t-s mute" style={{ gap: 16 }}><button type="button" className="link" style={{ textDecoration: 'none' }} onClick={() => { setReply(root); setTall(true); box.current?.focus() }}>{t('reply')}</button>
-        {c.mine || couple ? <Confirm className="link" ask={tc('sure')} onConfirm={() => void remove(c)}>{tc('delete')}</Confirm> : <button type="button" className="link" style={{ textDecoration: 'none' }} onClick={() => setReport({ target: 'COMMENT', id: c.id })}>{t('report')}</button>}</div>
+      <div className="row t-s mute" style={{ gap: 16 }}><button type="button" className="link" onClick={() => { setReply(root); setTall(true); box.current?.focus() }}>{t('reply')}</button>
+        {c.mine || couple ? <Confirm className="link" ask={tc('sure')} onConfirm={() => void remove(c)}>{tc('delete')}</Confirm> : <button type="button" className="link" onClick={() => setReport({ target: 'COMMENT', id: c.id })}>{t('report')}</button>}</div>
     </div>
   )
   return (

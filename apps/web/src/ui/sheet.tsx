@@ -14,7 +14,7 @@ export function Sheet({ open, onClose, label, children }: { open: boolean; onClo
     if (dy > 120 || v > 0.6) onClose()
   }
   return (
-    <dialog ref={ref} className="sheet" aria-label={label} onClose={onClose} onCancel={(e) => { e.preventDefault(); onClose() }} onClick={(e) => { if (e.target === ref.current) onClose() }}>
+    <dialog ref={ref} className="sheet" aria-label={label} onClose={() => { if (open) onClose() }} onCancel={(e) => { e.preventDefault(); onClose() }} onClick={(e) => { if (e.target === ref.current) onClose() }}>
       <button type="button" className="grab" aria-label={t('close')} onClick={(e) => { if (e.detail === 0) onClose() }} onPointerDown={(e) => { drag.current = { y: e.clientY, t: e.timeStamp }; e.currentTarget.setPointerCapture(e.pointerId) }} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
       {open && children}
     </dialog>

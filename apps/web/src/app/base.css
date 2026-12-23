@@ -9,7 +9,7 @@ button,input,textarea,select{font:inherit;color:inherit;letter-spacing:inherit}
 button{background:none;border:0;cursor:pointer;touch-action:manipulation}
 a{color:inherit}
 ul,ol{list-style:none}
-h1,h2,h3{font-weight:inherit;text-wrap:balance}
+h1,h2,h3{font-weight:inherit;font-size:inherit;text-wrap:balance}
 p{text-wrap:pretty}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:1px}
 ::selection{background:var(--ink);color:var(--bg)}
@@ -32,8 +32,8 @@ p{text-wrap:pretty}
 .link{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;min-height:44px;display:inline-flex;align-items:center;gap:6px;text-align:start}
 .fab{position:fixed;right:max(20px,env(safe-area-inset-right));bottom:calc(20px + env(safe-area-inset-bottom));width:60px;height:60px;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;border-radius:var(--r);z-index:10;transition:transform var(--t-fast) var(--spring)}.fab:active{transform:scale(.95)}
 
-.field{display:grid;gap:6px}.field>label,.field>.lab{font:var(--text-s);color:var(--ink-2)}
-.input{width:100%;min-height:var(--tap);border:1px solid var(--field);border-radius:var(--r);padding:11px 14px;background:var(--bg);font:var(--text-m);font-size:16px;appearance:none}
+.field{display:grid;gap:6px;grid-template-columns:minmax(0,1fr)}.field>label,.field>.lab{font:var(--text-s);color:var(--ink-2)}
+.input{width:100%;min-width:0;min-height:var(--tap);border:1px solid var(--field);border-radius:var(--r);padding:11px 14px;background:var(--bg);font:var(--text-m);font-size:16px;appearance:none}
 textarea.input{min-height:92px;resize:vertical}.input::placeholder{color:var(--ink-2);opacity:1}.input[aria-invalid=true]{border-color:var(--danger)}
 select.input{padding-right:40px;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(-45deg,transparent 50%,currentColor 50%);background-size:6px 6px;background-position:right 20px center,right 14px center;background-repeat:no-repeat}
 .msg{color:var(--danger);display:flex;gap:6px;align-items:flex-start;font:var(--text-s)}.msg svg{flex:none;margin-top:1px}

@@ -93,6 +93,8 @@ guest.tabMine	Мої фото	Moje zdjęcia	My photos
 guest.tabFavourites	Обране	Ulubione	Favourites
 guest.tabSelection	Вибір	Wybór	Selection
 guest.tabPending	На перевірці	Do sprawdzenia	To review
+guest.countsPhotographer	{p} фото від фотографа	{p} od fotografa	{p} from the photographer
+guest.countsGuests	{g} фото від гостей	{g} od gości	{g} from guests
 guest.counts	{p} фото від фотографа, {g} від гостей	{p} od fotografa, {g} od gości	{p} from the photographer, {g} from guests
 guest.menu	Меню альбому	Menu albumu	Album menu
 guest.add	Додати фото	Dodaj zdjęcia	Add photos
@@ -421,6 +423,8 @@ studio.facesOn	Увімкнути пошук	Włącz wyszukiwanie	Turn on search
 studio.facesActive	Пошук увімкнено {date}	Wyszukiwanie włączone {date}	Search on since {date}
 studio.facesOff	Вимкнути й стерти дані облич	Wyłącz i usuń dane twarzy	Turn off and erase face data
 studio.facesOffAsk	Стерти всі дані облич?	Usunąć wszystkie dane twarzy?	Erase all face data?
+studio.nameSampleA	Леся	Zofia	Emma
+studio.nameSampleB	Максим	Jan	James
 studio.facesRegion	Для акаунтів із ЄС пошук за обличчям поки недоступний.	Dla kont z UE wyszukiwanie po twarzy nie jest jeszcze dostępne.	Face search is not yet available for EU accounts.
 studio.zip	Завантажити оригінали архівом	Pobierz oryginały w archiwum	Download originals as an archive
 studio.deleteAlbum	Видалити альбом	Usuń album	Delete album

@@ -1,0 +1,39 @@
+/** Photographer path in the browser: sign up, onboarding, QR card, plan, uploads, enquiry, couple's picks, archive. */
+import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { variant } from '../scripts/synthetic.mjs'
+import { chromium, devices, DIR, ok, watch, WEB } from './kit.mjs'
+
+const browser = await chromium.launch(), ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'uk-UA', acceptDownloads: true }), page = await ctx.newPage(), bad = watch(page), t0 = Date.now()
+await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: WEB })
+const shot = (n) => page.screenshot({ path: join(DIR, 'shots', `studio-${n}.png`) }), files = []
+for (let i = 0; i < 24; i++) { const f = join(DIR, `DSC_${String(i + 1).padStart(4, '0')}.jpg`); writeFileSync(f, await variant(7000 + i, { edge: 2600 })); files.push(f) }
+
+await page.goto(`${WEB}/uk`); await page.getByRole('link', { name: 'Створити альбом' }).first().click()
+await page.getByLabel('Ваше ім’я або студія').fill('Студія Верес'); await page.getByLabel('E-mail').fill(`studio-${Date.now()}@example.com`); await page.getByLabel('Пароль').fill('e2e-password-1'); await page.getByRole('button', { name: 'Створити акаунт' }).click()
+await page.getByLabel('Перше ім’я або назва події').fill('Соломія'); await page.getByLabel('Друге ім’я').fill('Данило'); await page.getByLabel('Дата').fill('2026-09-14'); await page.getByLabel('Обкладинка').setInputFiles(files[0]); await shot('1-event'); await page.getByRole('button', { name: 'Далі' }).click()
+await page.getByRole('button', { name: '#932F2A' }).click(); await page.getByLabel('Instagram або сайт').fill('@veres'); await page.waitForTimeout(300); await shot('2-brand'); await page.getByRole('button', { name: 'Далі' }).click()
+await page.getByRole('heading', { name: 'QR готовий' }).waitFor(); await page.waitForTimeout(600); await shot('3-qr')
+const [pdf] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Завантажити картку PDF' }).click()]); await pdf.saveAs(join(DIR, 'card.pdf'))
+await page.getByRole('button', { name: 'Копіювати посилання' }).click(); const link = await page.evaluate(() => navigator.clipboard.readText())
+ok(/\/a\/[\w-]{16}$/.test(link) && Date.now() - t0 < 300_000, `sign-up to QR card in ${Math.round((Date.now() - t0) / 1000)} s of clicking`)
+await page.getByRole('button', { name: 'Відкрити альбом' }).click(); await page.getByRole('button', { name: 'Завантажити фото' }).first().waitFor()
+await page.getByTestId('files').setInputFiles(files); await page.getByTestId('upbar').getByText(/Завантажено 2[34] файл/).waitFor({ timeout: 60_000 })
+await page.waitForFunction(() => [...document.querySelectorAll('.gt img')].length >= 15, null, { timeout: 60_000 }); await page.waitForTimeout(4500); await shot('4-album'); ok(await page.getByRole('tab', { name: /Фотограф 24/ }).count(), '24 files uploaded, the cover is recognised as a duplicate')
+
+await page.getByRole('link', { name: 'Підписка' }).click(); await page.getByRole('button', { name: 'Вибрати Pro' }).click(); await page.getByRole('button', { name: 'Оплатити' }).click(); await page.getByText(/Тариф Pro/).first().waitFor({ timeout: 20_000 }); await shot('5-plan'); ok(true, 'plan changes to Pro after the signed webhook')
+
+const guest = await browser.newContext({ ...devices['Pixel 7'], locale: 'uk-UA' }), g = await guest.newPage(); await g.goto(link)
+await g.getByRole('button', { name: 'Меню альбому' }).tap(); await g.getByRole('dialog', { name: 'Меню альбому' }).getByRole('button', { name: 'Замовити зйомку' }).tap(); await g.getByLabel('Ім’я').fill('Марта'); await g.getByLabel('Телефон або e-mail').fill('+380 67 000 00 00'); await g.getByLabel('Повідомлення').fill('Львів, 60 гостей'); await g.getByLabel(/Погоджуюсь передати/).check(); await g.getByRole('button', { name: 'Надіслати заявку' }).tap(); await g.getByText(/Заявку надіслано/).waitFor()
+await page.getByRole('link', { name: /Заявки/ }).click(); await page.getByRole('heading', { name: 'Марта' }).waitFor(); await page.getByLabel('Стан заявки').selectOption('IN_PROGRESS'); await page.waitForTimeout(400); await shot('6-leads'); ok(true, 'the enquiry arrives and can be moved')
+
+await page.goto(`${WEB}/uk/studio`); await page.getByRole('link', { name: /Соломія і Данило/ }).first().click(); await page.getByRole('button', { name: 'Запросити пару' }).first().click(); await page.getByRole('button', { name: 'Копіювати посилання для пари' }).click(); await page.waitForTimeout(300)
+const invite = await page.evaluate(() => navigator.clipboard.readText()), couple = await browser.newContext({ ...devices['iPhone 15'], defaultBrowserType: undefined, locale: 'uk-UA' }), c = await couple.newPage()
+await c.goto(invite); await c.getByRole('button', { name: 'Відкрити альбом' }).tap(); await c.locator('.tile').first().waitFor(); await c.locator('.tile').first().tap(); await c.getByRole('button', { name: 'У вибір' }).tap(); await c.getByLabel('Побажання до кадру').fill('Для друку'); await c.getByLabel('Побажання до кадру').blur(); await c.waitForTimeout(400); await c.screenshot({ path: join(DIR, 'shots', 'couple-1-pick.png') })
+await c.getByRole('button', { name: 'Наступне фото' }).or(c.locator('.stage')).first().evaluate((el) => el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))); await c.waitForTimeout(600); await c.getByRole('button', { name: 'У вибір' }).tap(); await c.waitForTimeout(400)
+await c.goBack(); await c.getByRole('tab', { name: 'Вибір' }).tap(); await c.getByRole('button', { name: 'Надіслати фотографу' }).tap(); await c.getByRole('button', { name: /Надіслати\?/ }).tap(); await c.getByText('Вибір надіслано фотографу').first().waitFor(); await c.waitForTimeout(400); await c.screenshot({ path: join(DIR, 'shots', 'couple-2-sent.png') })
+await page.reload(); await page.getByRole('tab', { name: /Вибір пари 2/ }).click(); await page.getByText('Для друку').waitFor(); await page.waitForTimeout(500); await shot('7-selection')
+const [txt] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Список для Lightroom' }).click()]); const list = (await import('node:fs')).readFileSync(await txt.path(), 'utf8'); ok(/^DSC_\d{4}, DSC_\d{4}$/.test(list), `Lightroom list: ${list}`)
+
+await page.getByRole('tab', { name: 'Налаштування' }).click(); const [zip] = await Promise.all([ctx.waitForEvent('page'), page.getByRole('button', { name: 'Завантажити оригінали архівом' }).click()]); await zip.getByRole('heading', { name: 'Архів готовий' }).waitFor({ timeout: 40_000 }); ok(true, 'archive of originals is ready')
+ok(!bad.length, `no browser errors ${bad.join(' | ')}`); await browser.close(); console.log('photographer path passed')

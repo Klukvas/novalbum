@@ -91,7 +91,7 @@ function Inner({ first, hero, brand, tab: wanted, photo }: { first: { section: '
   const keys = (e: KeyboardEvent) => { const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (!d) return; e.preventDefault(); const n = tabs[(tabs.indexOf(tab) + d + tabs.length) % tabs.length]!; go(n); document.getElementById(`t-${n}`)?.focus() }
 
   const removed = (ids: string[]) => setData((d) => Object.fromEntries(Object.entries(d).map(([k, v]) => [k, v?.filter((i) => !ids.includes(i.id))])))
-  const up = useGuestUpload(useCallback(() => { for (const s of ['guests', 'uploads'] as const) if (dataRef.current[s]) void refresh(s, true) }, [refresh]))
+  const up = useGuestUpload(useCallback(() => { void reload().catch(() => {}) }, [reload]))
   const bulk = async (action: 'APPROVE' | 'HIDE' | 'DELETE') => { const ids = [...picked!]; try { await api('POST', `${base}/moderate`, { target: 'PHOTO', ids, action }); toast(t(action === 'HIDE' ? 'hidden' : action === 'DELETE' ? 'deleted' : 'published')); if (action !== 'APPROVE' || tab === 'pending') removed(ids); if (action === 'APPROVE') void reload(); setPicked(null) } catch (e) { toast(text(e)) } }
 
   const items = data[tab], canDownload = album.download !== 'OFF' && album.counts.guests + (album.downloadScope === 'ALL' ? album.counts.photographer : 0) > 0, n = held[tab] ? held[tab]!.length - (items?.length ?? 0) : 0
@@ -161,7 +161,7 @@ function Inner({ first, hero, brand, tab: wanted, photo }: { first: { section: '
       <>
         {album.faces && (found ? <>
           <div className="page stack-s" style={{ paddingBlock: '20px 28px' }}><h2><span className="big num" style={{ display: 'block' }}>{new Intl.NumberFormat(locale).format(found)}</span><span className="t-l" style={{ display: 'block', marginTop: 16 }}>{t('foundOf', { n: found })}</span></h2><p className="mute">{t('selfieGone')}</p>
-            <div className="row wrap" style={{ marginTop: 12 }}>{canDownload && <button type="button" className="btn" onClick={() => setZip({ scope: 'MINE' })}>{t('downloadMine', { n: found })}</button>}<button type="button" className="link" onClick={() => setFace('find')}>{t('findAgain')}</button></div></div>
+            <div className="stack-s" style={{ marginTop: 12, justifyItems: 'start', paddingRight: 88 }}>{canDownload && <button type="button" className="btn" onClick={() => setZip({ scope: 'MINE' })}>{t('downloadMine', { n: found })}</button>}<button type="button" className="link" onClick={() => setFace('find')}>{t('findAgain')}</button></div></div>
           {feed('mine')}
         </> : <div className="page"><div className="empty" style={{ paddingBottom: own ? 40 : undefined }}>{searched ? <><h2 className="d-l">{t('findNone')}</h2><p className="t-l mute">{t('findNoneText')}</p>{!subscribed && <button type="button" className="btn" onClick={() => setSheet('notify')}>{t('notifyButton')}</button>}<button type="button" className="link" onClick={() => setFace('find')}>{t('findAgain')}</button></> : <><h2 className="d-l">{t('findTitle')}</h2><p className="t-l mute">{t('findText')}</p><button type="button" className="btn" onClick={() => setFace('find')}>{t('findButton')}</button></>}</div></div>)}
         {own > 0 && <><h2 className="d-m page" style={{ padding: '40px var(--margin) 16px' }}>{t('myUploads')}</h2>{feed('uploads', true)}</>}

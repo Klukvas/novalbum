@@ -17,6 +17,7 @@ import type { AlbumFull, PhotoRow } from './types'
 type Tab = 'photographer' | 'guests' | 'pending' | 'selection' | 'comments' | 'reports' | 'hidden' | 'settings'
 const LABEL = { photographer: 'tabPhotographer', guests: 'tabGuests', pending: 'tabPending', selection: 'tabSelection', comments: 'tabComments', reports: 'tabReports', hidden: 'tabHidden', settings: 'tabSettings' } as const
 
+const intoView = (el: HTMLElement | null) => { const p = el?.parentElement; if (p && el) p.scrollLeft = el.offsetLeft - (p.clientWidth - el.clientWidth) / 2 }
 /** Folders dropped from the desktop arrive as a tree. */
 async function dropped(dt: DataTransfer): Promise<File[]> {
   const out: File[] = [], roots = [...dt.items].map((i) => i.webkitGetAsEntry?.()).filter((e): e is FileSystemEntry => !!e)
@@ -50,7 +51,7 @@ export function AlbumPage({ initial, tab: wanted }: { initial: AlbumFull; tab?: 
     <div onDragEnter={(e) => { if (e.dataTransfer.types.includes('Files')) setOver(true) }} onDragOver={(e) => e.preventDefault()} onDragLeave={(e) => { if (!e.relatedTarget) setOver(false) }} onDrop={(e) => { e.preventDefault(); setOver(false); void dropped(e.dataTransfer).then(add) }}>
       <div className="st-title"><div className="stack-s"><h1 className="d-l"><Title a={a} l={l} /></h1><p className="mute num">{dayText(a.eventDate, l)}{a.counts.processing > 0 && `, ${t('processing', { n: a.counts.processing })}`}</p></div><div className="st-actions"><a className="btn quiet" href={a.link} target="_blank" rel="noopener">{t('asGuest')}</a><button type="button" className="btn" onClick={() => input.current!.click()}><Upload size={20} strokeWidth={1.5} />{t('upload')}</button></div></div>
       <input ref={input} type="file" multiple hidden accept={ACCEPT} data-testid="files" onChange={(e) => { add([...(e.target.files ?? [])]); e.target.value = '' }} />
-      <div className="tabs" role="tablist" style={{ marginBottom: 20 }}>{tabs.map((x) => <button type="button" role="tab" className="tab" key={x} aria-selected={tab === x} onClick={() => go(x)}>{t(LABEL[x])}{count[x] > 0 && <span className="num" style={{ fontWeight: 400 }}>{num(count[x], l)}</span>}</button>)}</div>
+      <div className="tabs" role="tablist" style={{ marginBottom: 20 }}>{tabs.map((x) => <button type="button" role="tab" className="tab" key={x} aria-selected={tab === x} ref={tab === x ? intoView : undefined} onClick={() => go(x)}>{t(LABEL[x])}{count[x] > 0 && <span className="num" style={{ fontWeight: 400 }}>{num(count[x], l)}</span>}</button>)}</div>
       <div className="two"><div style={{ minWidth: 0 }}>
         {(tab === 'photographer' || tab === 'guests' || tab === 'pending' || tab === 'hidden') && <Photos key={tab} a={a} filter={tab} tick={tick} onChange={reload} onAdd={() => input.current!.click()} />}
         {tab === 'selection' && <Selection a={a} onChange={reload} onInvite={() => setInvite(true)} />}{tab === 'comments' && <Comments a={a} onChange={reload} />}{tab === 'reports' && <Reports a={a} onChange={reload} />}

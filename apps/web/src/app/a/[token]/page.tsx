@@ -1,3 +1,4 @@
+import { Counts } from '@/guest/counts'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { getTranslations } from 'next-intl/server'
@@ -32,7 +33,7 @@ export default async function Page({ params, searchParams }: P) {
   if (c) preload(imageUrl(media, c.k, 'g', 'jpg'), { as: 'image', imageSrcSet: srcSet(media, c.k, c.r, ['g', 'l']), imageSizes: sizes, fetchPriority: 'high' })
   const hero = (
     <div className={`hero${c ? '' : ' bare'}`}>
-      <div className="hero-names"><Names a={a.nameA} b={a.nameB} locale={locale} /><p className="mute num" style={{ marginTop: 14 }}>{dayText(a.eventDate, locale)}{count > 0 && <><br />{t('counts', { p: num(a.counts.photographer, locale), g: num(a.counts.guests, locale) })}</>}</p></div>
+      <div className="hero-names"><Names a={a.nameA} b={a.nameB} locale={locale} /><p className="mute num" style={{ marginTop: 14 }}>{dayText(a.eventDate, locale)}<Counts /></p></div>
       {c && <div className="hero-photo" style={{ aspectRatio: String(c.r) }}><img src={imageUrl(media, c.k, 'g', 'jpg')} srcSet={srcSet(media, c.k, c.r, ['g', 'l'])} sizes={sizes} alt={t('altCover')} fetchPriority="high" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /></div>}
     </div>
   )
