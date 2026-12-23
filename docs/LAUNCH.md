@@ -58,6 +58,8 @@
 
 ### 2. Сервер netcup
 
+**Сервер куплен 23.12.2026:** `152.53.253.52`, Нюрнберг, Ubuntu 24.04. Вход для GitHub и записи DNS готовы. Осталось один раз запустить `infra/server-init.sh` от root (пункт 4): Docker, порты 80 и 443.
+
 1. Закажите VPS 1000 G12.5, срок 1 месяц, «No preference Europe», без автобэкапа. После первого заказа netcup [просит подтвердить личность](https://netcup.com/en/helpcenter/documentation/general/identity-verification), на это 14 дней.
 2. Сервер приходит [с Debian](https://netcup.com/en/helpcenter/documentation/server/accessing-server). Поставьте Ubuntu: Server Control Panel → [Media → Images → Official Images](https://netcup.com/en/helpcenter/documentation/server/media) → Ubuntu 24.04 → Minimal → Install. В конце панель покажет новый пароль root.
 3. На своём компьютере положите на сервер свой ключ. Если ключа ещё нет, сначала `ssh-keygen -t ed25519`.
@@ -123,15 +125,21 @@ ssh-keyscan -t ed25519 <адрес сервера>
 
 Код видят все, секреты нет: чужие предложения изменений запускают только проверки, без ключей. Если закроете репозиторий, на бесплатном тарифе [environment-секреты перестанут работать](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments): перенесите `DEPLOY_SSH_KEY` и переменные в Settings → Secrets and variables → Actions. Этот ключ открывает весь сервер, поэтому доступ на запись в репозиторий давайте только тем, кому доверили бы сервер.
 
-Запустите Actions → CI → Run workflow. Первая выкатка принесёт на сервер скрипты и остановится: настроек ещё нет. На сервере под пользователем `deploy`:
+Настройки заполните на сервере под пользователем `deploy`. Скрипт сам создаст пароли и секреты, а ключи сервисов спросит по одному и не покажет на экране. Ключа ещё нет: нажмите Enter и запустите скрипт снова, когда появится.
 
 ```bash
-cd /opt/qr-album && cp .env.example infra/.env.prod && chmod 600 infra/.env.prod && nano infra/.env.prod
+curl -fsSL https://codeload.github.com/Klukvas/novalbum/tar.gz/refs/heads/main | tar xz --strip-components=1 -C /opt/qr-album --wildcards '*/infra' '*/scripts' '*/.env.example'
 ```
 
-Что куда писать: [ENV.md](ENV.md). Пока `CREEM_LIVE=false`, `LEGAL_PUBLISHED=false`, `FACES_EU_ENABLED=false`, `DEPLOY_CONFIRMED=yes`. `BACKUP_PASSPHRASE` и копию всего файла храните ещё и в менеджере паролей: без фразы копии базы не прочитать. В GitHub этих ключей нет.
+```bash
+cd /opt/qr-album && scripts/settings.sh
+```
 
-Повторите «Roll out» (Re-run job). Выкатка скачает образы и сама проверит хранилища, почту, Creem и DNS. `FAIL` нужно исправить, `warn` прочитать. Проверку можно повторять на сервере:
+Что откуда: [ENV.md](ENV.md). Копию `infra/.env.prod` храните ещё и в менеджере паролей: без `BACKUP_PASSPHRASE` копии базы не прочитать. В GitHub этих ключей нет.
+
+Запустите Actions → CI → Run workflow. Первая выкатка остановится на товарах Creem: их создаёт скрипт ниже.
+
+Дальше повторяйте «Roll out» (Re-run job). Выкатка скачает образы и сама проверит хранилища, почту, Creem и DNS. `FAIL` нужно исправить, `warn` прочитать. Проверку можно повторять на сервере:
 
 ```bash
 scripts/preflight.sh
