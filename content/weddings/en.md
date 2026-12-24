@@ -1,9 +1,10 @@
 ---
 kind: page
 title: QR code for wedding guest photos
-description: Guests scan a code on the table, see the photos and add their own. No app, no sign-up. The first album is free.
+description: Guests scan a code on the table, see the photos and add their own. No app, no sign-up. One album is free.
 date: 2026-12-23
 image: day2
+start: event
 ---
 A hundred guests take thousands of photos. A dozen reach you, squeezed by a messenger. One code on the table gathers everything in one album while the party is still going.
 
@@ -28,7 +29,7 @@ Only people with the code or the link. Albums do not appear in search engines. Y
 
 ## What it costs
 
-The first album up to 10 GB is free, no card needed. If you need more space, one event costs $29: 50 GB for 12 months, one payment, no subscription. All plans are [on the home page](/en#prices).
+One album with 10 GB is free, no card needed. If you need more space, one event costs $29: 50 GB for 12 months, one payment, no subscription. All plans are [on the home page](/en#prices).
 
 ## Questions people ask
 

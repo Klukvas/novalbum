@@ -1,5 +1,5 @@
 # Shared
-common.trial	Пробний	Próbny	Trial
+common.trial	Безкоштовний	Darmowy	Free
 common.close	Закрити	Zamknij	Close
 common.back	Назад	Wstecz	Back
 common.next	Далі	Dalej	Next
@@ -265,7 +265,7 @@ auth.signIn	Увійти	Zaloguj się	Sign in
 auth.signInTitle	З поверненням	Witaj ponownie	Welcome back
 auth.signUp	Створити акаунт	Załóż konto	Create account
 auth.signUpTitle	Почнімо з назви	Zacznijmy od nazwy	Let us start with a name
-auth.signUpText	Пробний тариф безкоштовний, картка не потрібна.	Plan próbny jest bezpłatny, karta nie jest potrzebna.	The trial is free, no card needed.
+auth.signUpText	Безкоштовний тариф, картка не потрібна.	Plan darmowy, karta nie jest potrzebna.	The free plan needs no card.
 auth.studio	Ваше ім’я або студія	Twoje imię i nazwisko lub studio	Your name or studio
 auth.studioHint	Гості побачать його в кожному альбомі.	Goście zobaczą to w każdym albumie.	Guests see it in every album.
 auth.password	Пароль	Hasło	Password
@@ -479,7 +479,7 @@ studio.perMonth	на місяць	miesięcznie	a month
 studio.perYear	на рік	rocznie	a year
 studio.monthly	Щомісяця	Co miesiąc	Monthly
 studio.yearly	Щороку	Co rok	Yearly
-studio.free	Безкоштовно	Bezpłatnie	Free
+studio.freeNote	без картки й без терміну	bez karty i bez limitu czasu	no card, no time limit
 studio.planBytes	{size} для фото	{size} na zdjęcia	{size} for photos
 studio.planAlbums	{n, plural, one {# альбом} few {# альбоми} many {# альбомів} other {# альбому}}	{n, plural, one {# album} few {# albumy} many {# albumów} other {# albumu}}	{n, plural, one {# album} other {# albums}}
 studio.planUnlimited	Альбоми без обмежень	Albumy bez limitu	Unlimited albums
@@ -491,7 +491,7 @@ studio.planChanged	Тариф змінено	Plan zmieniony	Plan changed
 studio.planPaid	Оплату отримано, тариф активний	Płatność otrzymana, plan jest aktywny	Payment received, the plan is active
 studio.planWaiting	Чекаємо на підтвердження оплати	Czekamy na potwierdzenie płatności	Waiting for payment confirmation
 studio.renews	Наступна оплата {date}	Następna płatność {date}	Next payment {date}
-studio.ends	Діє до {date}, далі пробний тариф	Działa do {date}, potem plan próbny	Active until {date}, then the trial plan
+studio.ends	Діє до {date}, далі безкоштовний тариф	Działa do {date}, potem plan darmowy	Active until {date}, then the free plan
 studio.portal	Картка й рахунки	Karta i rachunki	Card and invoices
 studio.cancelPlan	Скасувати підписку	Anuluj subskrypcję	Cancel plan
 studio.cancelAsk	Скасувати після оплаченого періоду?	Anulować po opłaconym okresie?	Cancel after the paid period?
@@ -587,30 +587,10 @@ fake.title	Тестова оплата	Płatność testowa	Test payment
 fake.text	Це локальна заміна платіжної сторінки. Гроші не списуються.	To lokalny zamiennik strony płatności. Pieniądze nie są pobierane.	This stands in for the payment page locally. No money is charged.
 fake.pay	Оплатити	Zapłać	Pay
 # Landing
-landing.title	Альбом, який гості відкривають <i>просто за столом</i>	Album, który goście otwierają <i>prosto przy stole</i>	The album guests open <i>right at the table</i>
-landing.lead	Гості сканують QR, бачать ваші кадри й додають свої. Без застосунку й без реєстрації. На кожному екрані ваше ім’я.	Goście skanują QR, widzą Twoje kadry i dodają swoje. Bez aplikacji i bez rejestracji. Na każdym ekranie Twoje nazwisko.	Guests scan a QR code, see your photos and add their own. No app, no sign-up. Your name on every screen.
 landing.start	Створити альбом	Utwórz album	Create an album
 landing.demo	Відкрити демо	Otwórz demo	Open the demo
-landing.demoNav	Демо-альбом	Album demo	Demo album
-landing.startPlan	Спробувати безкоштовно	Wypróbuj za darmo	Try for free
 landing.prices	Ціни	Ceny	Pricing
-landing.description	Весільна галерея для фотографів: один QR для гостей, пари й повної зйомки.	Galeria ślubna dla fotografów: jeden QR dla gości, pary i całego reportażu.	A wedding gallery for photographers: one QR code for guests, the couple and the full set.
-landing.dayTitle	Один QR <i>від запрошення до останнього кадру</i>	Jeden QR <i>od zaproszenia do ostatniego kadru</i>	One QR <i>from the invitation to the last photo</i>
-landing.day1	До весілля	Przed ślubem	Before the wedding
-landing.day1Text	Імена, дата, обкладинка. За п’ять хвилин у вас є QR і картка на столи у вашому стилі.	Imiona, data, okładka. Po pięciu minutach masz QR i kartę na stoły w swoim stylu.	Names, a date, a cover. Five minutes later you have a QR code and a table card in your style.
-landing.day2	У день весілля	W dniu ślubu	On the day
-landing.day2Text	Гості додають фото й відео зі своїх телефонів. Зі слабким зв’язком теж: завантаження продовжиться саме.	Goście dodają zdjęcia i filmy ze swoich telefonów. Przy słabym zasięgu też: przesyłanie wznowi się samo.	Guests add photos and videos from their phones. A weak signal is fine, uploads pick up where they stopped.
-landing.day3	Наступного ранку	Następnego ranka	The next morning
-landing.day3Text	Ви викладаєте 20 кадрів, і всі вже дивляться. За тим самим кодом.	Wrzucasz 20 kadrów i wszyscy już oglądają. Pod tym samym kodem.	You post 20 shots and everyone is already looking. Same code.
-landing.day4	Через місяць	Po miesiącu	A month later
-landing.day4Text	Повна зйомка в тому самому альбомі. Пара вибирає кадри, гості знаходять себе, а вам пишуть нові клієнти.	Cały reportaż w tym samym albumie. Para wybiera kadry, goście odnajdują siebie, a do Ciebie piszą nowi klienci.	The full set in the same album. The couple picks shots, guests find themselves and new clients write to you.
-landing.demoTitle	Спробуйте <i>як гість</i>	Spróbuj <i>jako gość</i>	Try it <i>as a guest</i>
-landing.demoText	Це справжній альбом, не картинка. Гортайте, відкривайте фото, ставте серце. Людей на знімках не існує: вони згенеровані.	To prawdziwy album, nie obrazek. Przewijaj, otwieraj zdjęcia, zostaw serce. Osoby na zdjęciach nie istnieją: zostały wygenerowane.	This is a real album, not a picture of one. Scroll, open photos, leave a heart. The people in them do not exist, they are generated.
-landing.clientsTitle	Сто гостей. <i>Сто майбутніх клієнтів</i>	Stu gości. <i>Stu przyszłych klientów</i>	A hundred guests. <i>A hundred future clients</i>
-landing.clientsText	Ваш логотип, ваш колір, ваш шрифт. Наприкінці альбому кнопка «Замовити зйомку»: заявка одразу приходить вам на пошту.	Twoje logo, Twój kolor, Twoja czcionka. Na końcu albumu przycisk „Zamów sesję”: zapytanie trafia od razu na Twój e-mail.	Your logo, your colour, your typeface. At the end of the album there is a “Book a shoot” button, and the enquiry lands in your inbox.
-landing.pricesTitle	Ціни	Ceny	Pricing
-landing.pricesText	Платите лише за місце. Гості для вас безкоштовні.	Płacisz tylko za miejsce. Goście są dla Ciebie bezpłatni.	You pay for space only. Guests cost you nothing.
-landing.endTitle	Створіть альбом <i>для наступного весілля</i>	Utwórz album <i>na następny ślub</i>	Make an album <i>for your next wedding</i>
+landing.description	Один QR-код збирає фото й відео гостей в альбомі в браузері: весілля, дні народження, корпоративи. Без застосунку й реєстрації.	Jeden kod QR zbiera zdjęcia i filmy gości w albumie w przeglądarce: wesela, urodziny, imprezy firmowe. Bez aplikacji i rejestracji.	One QR code gathers guest photos and videos in an album in the browser: weddings, birthdays, company parties. No app, no sign-up.
 landing.contact	Напишіть нам	Napisz do nas	Write to us
 errors.pass_full	Місце цього альбому закінчилось. Видаліть зайве або продовжте подію.	Skończyło się miejsce w tym albumie. Usuń zbędne pliki lub przedłuż wydarzenie.	This album is full. Remove what you do not need or extend the event.
 errors.import_link	Вставте посилання повністю, разом із https://	Wklej cały link, razem z https://	Paste the whole link, including https://
@@ -693,9 +673,6 @@ auth.ownTitle	Альбом для вашої події	Album na Twoje wydarzeni
 auth.ownText	Спершу безкоштовно. Оплатити подію можна будь-коли з самого альбому.	Na początek za darmo. Wydarzenie opłacisz w dowolnej chwili w samym albumie.	Free to start. You can pay for the event any time from the album.
 auth.ownName	Від кого альбом	Od kogo jest album	Who the album is from
 auth.ownNameHint	Наприклад, «Леся і Тарас». Гості побачать це вгорі.	Na przykład „Lena i Tomek”. Goście zobaczą to u góry.	For example, “Lesia & Taras”. Guests see it at the top.
-landing.once	Одна подія	Jedno wydarzenie	One event
-landing.onceText	Для весілля без фотографа чи однієї зйомки на рік. {size} на 12 місяців, один платіж.	Na wesele bez fotografa albo jedną sesję w roku. {size} na 12 miesięcy, jedna płatność.	For a wedding without a photographer or one shoot a year. {size} for 12 months, one payment.
-landing.onceStart	Створити альбом	Utwórz album	Create an album
 guest.wishFull	Ви залишили три побажання, це максимум. Щоб записати нове, видаліть одне з них.	Masz trzy nagrania, to maksimum. Aby nagrać nowe, usuń jedno z nich.	You have left three wishes, the most possible. Delete one to record another.
 studio.cardTitle	Картка на стіл	Karta na stół	Table card
 studio.cardOpen	Картки для друку	Karty do druku	Cards to print
@@ -756,17 +733,114 @@ studio.lrFromSelection	Відкрити цей вибір у Lightroom	Otwórz t
 landing.terms	Умови	Regulamin	Terms
 landing.privacy	Приватність	Prywatność	Privacy
 auth.agree	Створюючи акаунт, ви приймаєте <terms>умови</terms> та <privacy>політику приватності</privacy>.	Zakładając konto, akceptujesz <terms>regulamin</terms> i <privacy>politykę prywatności</privacy>.	By creating an account you accept the <terms>terms</terms> and the <privacy>privacy policy</privacy>.
-landing.metaTitle	QR-альбом для весілля: фото гостей і фотографа разом	Album QR na wesele: zdjęcia gości i fotografa razem	Wedding QR album: guest and photographer photos together
+landing.metaTitle	QR-альбом для фото гостей: весілля, свята й корпоративи	Album QR na zdjęcia gości: wesela, przyjęcia i imprezy firmowe	QR album for guest photos: weddings, parties and company events
 landing.blog	Блог	Blog	Blog
 landing.home	Головна	Strona główna	Home
-landing.blogTitle	Про фото, гостей і весілля	O zdjęciach, gościach i weselach	On photos, guests and weddings
-landing.blogText	Поради для пар і фотографів: як зібрати кадри, віддати зйомку й не загубити жодного.	Porady dla par i fotografów: jak zebrać zdjęcia, oddać reportaż i niczego nie zgubić.	Advice for couples and photographers: how to gather photos, deliver a shoot and lose nothing.
+landing.blogTitle	Про фото, гостей і свята	O zdjęciach, gościach i uroczystościach	On photos, guests and events
+landing.blogText	Поради для організаторів і фотографів: як зібрати кадри з весілля чи свята, віддати зйомку й не загубити жодного.	Porady dla organizatorów i fotografów: jak zebrać zdjęcia z wesela czy przyjęcia, oddać reportaż i niczego nie zgubić.	Advice for hosts and photographers: how to gather photos from a wedding or a party, deliver a shoot and lose nothing.
 landing.minutes	{n} хв читання	{n} min czytania	{n} min read
 landing.more	Читайте також	Przeczytaj też	Read next
 landing.forWeddings	Для весілля	Na wesele	For weddings
 landing.forPhotographers	Для фотографів	Dla fotografów	For photographers
+landing.forEvents	Для свят і подій	Na przyjęcia i wydarzenia	For events
+landing.forCorporate	Для компаній	Dla firm	For companies
 landing.tryTitle	Спробуйте на своєму альбомі	Wypróbuj na swoim albumie	Try it on your own album
-landing.tryText	Перший альбом безкоштовний, картка не потрібна.	Pierwszy album jest bezpłatny, karta nie jest potrzebna.	The first album is free, no card needed.
+landing.tryText	Один альбом безкоштовно, картка не потрібна.	Jeden album za darmo, karta nie jest potrzebna.	One album free, no card needed.
+landing.nav.how	Як це працює	Jak to działa	How it works
+landing.nav.photographers	Фотографам	Dla fotografów	For photographers
+landing.nav.events	Для подій	Na wydarzenia	For events
+landing.nav.menu	Меню	Menu	Menu
+landing.cookies.label	Про cookie	O plikach cookie	About cookies
+landing.cookies.text	Сайт використовує лише ті cookie та сховище браузера, без яких він не працює. Без аналітики й реклами.	Serwis używa tylko plików cookie i pamięci przeglądarki potrzebnych do działania. Bez analityki i reklam.	This site uses only the cookies and browser storage it needs to work. No analytics or advertising.
+landing.cookies.ok	Зрозуміло	Rozumiem	OK
+landing.hero.title	Один QR. Усі фото події <i>в одному альбомі</i>	Jeden kod QR. Wszystkie zdjęcia z wydarzenia <i>w jednym albumie</i>	One QR code. Every photo of the event <i>in one album</i>
+landing.hero.lead	Гості сканують код, відкривають альбом у браузері телефона й додають свої фото та відео. Без застосунку й без реєстрації.	Goście skanują kod, otwierają album w przeglądarce telefonu i dodają swoje zdjęcia i filmy. Bez aplikacji i bez rejestracji.	Guests scan the code, open the album in their phone’s browser and add their own photos and videos. No app, no sign-up.
+landing.hero.free	Безкоштовно: {albums, plural, one {# альбом} few {# альбоми} many {# альбомів} other {# альбому}} на {size}, без картки.	Za darmo: {albums, plural, one {# album} few {# albumy} many {# albumów} other {# albumu}} na {size}, bez karty.	Free: {albums, plural, one {# album} other {# albums}} with {size}, no card.
+landing.hero.audience	Для кого	Dla kogo	Who it is for
+landing.hero.pros	Я фотограф	Robię zdjęcia zawodowo	I’m a photographer
+landing.hero.hosts	Я організовую подію	Organizuję wydarzenie	I’m organising an event
+landing.hero.screen	Альбом на телефоні гостя: назва події, дата й обкладинка	Album na telefonie gościa: nazwa wydarzenia, data i okładka	The album on a guest’s phone: the event’s name, date and cover
+landing.hero.facesEu	Пошук себе за селфі поки що недоступний для акаунтів у країнах ЄС/ЄЕЗ.	Wyszukiwanie siebie po selfie jest na razie niedostępne dla kont z krajów UE/EOG.	Finding yourself by selfie is not yet available for accounts in the EU/EEA.
+landing.how.cardTitle	Створіть альбом і надрукуйте картку	Utwórz album i wydrukuj kartę	Create the album and print the card
+landing.how.cardText	{designs, plural, one {# дизайн} few {# дизайни} many {# дизайнів} other {# дизайну}} картки: {sizes}. На картці QR вашого альбому.	{designs, plural, one {# wzór} few {# wzory} many {# wzorów} other {# wzoru}} karty: {sizes}. Na karcie jest kod QR Twojego albumu.	{designs, plural, one {# card design} other {# card designs}}: {sizes}. The card carries your album’s QR code.
+landing.how.sheet	аркуш A4 на чотири картки	arkusz A4 na cztery karty	an A4 sheet of four cards
+landing.how.scanTitle	Гості сканують код	Goście skanują kod	Guests scan the code
+landing.how.scanText	Альбом відкривається в браузері телефона. Застосунок і акаунт гостям не потрібні.	Album otwiera się w przeglądarce telefonu. Goście nie potrzebują aplikacji ani konta.	The album opens in the phone’s browser. Guests need no app and no account.
+landing.how.addTitle	Додають фото й відео	Dodają zdjęcia i filmy	They add photos and videos
+landing.how.addText	Відео за замовчуванням до {length}. Коли зв’язок зникає, завантаження продовжується з того самого місця.	Filmy domyślnie do {length}. Gdy zasięg znika, przesyłanie wznawia się od tego samego miejsca.	Videos up to {length} by default. If the connection drops, the upload carries on from the same place.
+landing.how.findTitle	Знаходять себе за селфі	Odnajdują siebie po selfie	They find themselves by selfie
+landing.how.findText	Там, де пошук за обличчям доступний і ввімкнений для альбому.	Tam, gdzie wyszukiwanie po twarzy jest dostępne i włączone dla albumu.	Where face search is available and turned on for the album.
+landing.inside.title	Що бачать гості	Co widzą goście	What guests see
+landing.inside.text	Екрани альбому на телефоні гостя. Людей на фото не існує: їх згенеровано.	Ekrany albumu na telefonie gościa. Osoby na zdjęciach nie istnieją: zostały wygenerowane.	Screens of the album on a guest’s phone. The people in the photos do not exist: they were generated.
+landing.inside.list	Екрани альбому	Ekrany albumu	Album screens
+landing.inside.album	Обкладинка, назва й дата події	Okładka, nazwa i data wydarzenia	The cover, the event’s name and date
+landing.inside.albumAlt	Верх альбому: назва події, дата, обкладинка й кнопка пошуку себе	Góra albumu: nazwa wydarzenia, data, okładka i przycisk wyszukiwania siebie	Top of the album: the event’s name, date, cover and the find-me button
+landing.inside.feed	Фото фотографа й гостей на окремих вкладках	Zdjęcia fotografa i gości w osobnych zakładkach	The photographer’s and the guests’ photos on separate tabs
+landing.inside.feedAlt	Стрічка фото з події	Zdjęcia z wydarzenia w albumie	A feed of photos from the event
+landing.inside.upload	Гість додає кілька файлів одразу	Gość dodaje kilka plików naraz	A guest adds several files at once
+landing.inside.uploadAlt	Екран завантаження фото гостя	Ekran przesyłania zdjęć gościa	A guest’s upload in progress
+landing.inside.consent	Перед селфі гість дає згоду	Przed selfie gość wyraża zgodę	Before the selfie, the guest gives consent
+landing.inside.consentAlt	Вікно пошуку за обличчям із позначеною згодою	Okno wyszukiwania po twarzy z zaznaczoną zgodą	The face search sheet with consent ticked
+landing.inside.lightbox	Одне фото на весь екран	Jedno zdjęcie na cały ekran	One photo, full screen
+landing.inside.lightboxAlt	Відкрите фото з кнопками сердечка, коментаря й поширення	Otwarte zdjęcie z przyciskami serca, komentarza i udostępniania	An open photo with heart, comment and share buttons
+landing.inside.prev	Попередній екран	Poprzedni ekran	Previous screen
+landing.inside.next	Наступний екран	Następny ekran	Next screen
+landing.inside.position	Екран {n} з {total}	Ekran {n} z {total}	Screen {n} of {total}
+landing.inside.range	Екрани {from}–{to} з {total}	Ekrany {from}–{to} z {total}	Screens {from}–{to} of {total}
+landing.faces.title	Знайти себе за селфі	Odnaleźć siebie po selfie	Find yourself by selfie
+landing.faces.text	Гість робить селфі, і альбом показує кадри, де він є. Там, де пошук доступний.	Gość robi selfie, a album pokazuje zdjęcia, na których jest. Tam, gdzie wyszukiwanie jest dostępne.	A guest takes a selfie and the album shows the photos they are in, where search is available.
+landing.faces.off	Пошук вимкнений, доки ви не ввімкнете його для конкретного альбому.	Wyszukiwanie jest wyłączone, dopóki nie włączysz go dla konkretnego albumu.	Search is off until you turn it on for a specific album.
+landing.faces.consent	Гість дає згоду перед кожним селфі. Селфі не зберігається: воно потрібне лише для одного пошуку.	Gość wyraża zgodę przed każdym selfie. Selfie nie jest zapisywane: służy tylko do jednego wyszukiwania.	The guest consents before every selfie. The selfie is not stored: it is used for that one search only.
+landing.faces.erase	Коли ви вимикаєте пошук, усі дані облич цього альбому видаляються.	Gdy wyłączysz wyszukiwanie, wszystkie dane twarzy z tego albumu są usuwane.	When you turn search off, all face data of that album is deleted.
+landing.faces.age	Гостям, які вказали, що їм немає 16, пошук недоступний.	Goście, którzy zaznaczą, że nie mają 16 lat, nie mogą z niego korzystać.	Guests who say they are under 16 cannot use it.
+landing.faces.eu	Поки що недоступно для акаунтів у країнах ЄС/ЄЕЗ.	Na razie niedostępne dla kont z krajów UE/EOG.	Not yet available for accounts in the EU/EEA.
+landing.pros.title	Фотографам: ваш стиль у кожному альбомі	Dla fotografów: Twój styl w każdym albumie	For photographers: your style in every album
+landing.pros.text	Ваше ім’я вгорі кожного альбому, а ваші кадри на першій вкладці.	Twoje nazwisko na górze każdego albumu, a Twoje kadry w pierwszej zakładce.	Your name at the top of every album, and your photos on the first tab.
+landing.pros.brand	Ваш логотип, колір, шрифти й тема.	Twoje logo, kolor, czcionki i motyw.	Your logo, colour, fonts and theme.
+landing.pros.lead	Кнопка «Замовити зйомку»: заявки гостей чекають у студії й надходять на пошту (це можна вимкнути).	Przycisk „Zamów sesję”: zapytania gości czekają w studiu i trafiają na e-mail (można to wyłączyć).	A “Book a shoot” button: guests’ enquiries wait in your studio and reach you by email (you can turn that off).
+landing.pros.selection	Клієнт вибирає кадри просто в альбомі.	Klient wybiera zdjęcia bezpośrednio w albumie.	Your client picks shots right in the album.
+landing.pros.lightroom	Плагін для Lightroom Classic.	Wtyczka do Lightroom Classic.	A Lightroom Classic plug-in.
+landing.pros.import	Старі зйомки переносяться за посиланням: до {files} файлів за раз.	Starsze sesje przeniesiesz z linku: do {files} plików naraz.	Move older shoots in from a link, up to {files} files at a time.
+landing.pros.domain	Власний домен на тарифі {plan}.	Własna domena w planie {plan}.	Your own domain on the {plan} plan.
+landing.hosts.title	Від дня народження до конференції	Od urodzin po konferencję	From a birthday to a conference
+landing.hosts.text	Корпоративи, конференції, дні народження, вечірки, спортивні й шкільні події, концерти, весілля. Гості знімають, а всі кадри збираються в одному місці.	Imprezy firmowe, konferencje, urodziny, przyjęcia, wydarzenia sportowe i szkolne, koncerty, wesela. Goście robią zdjęcia, a wszystkie trafiają w jedno miejsce.	Corporate events, conferences, birthdays, parties, sports and school events, concerts, weddings. Guests take the photos and they all end up in one place.
+landing.hosts.free	Почніть безкоштовно: {albums, plural, one {# альбом} few {# альбоми} many {# альбомів} other {# альбому}} на {size}.	Zacznij za darmo: {albums, plural, one {# album} few {# albumy} many {# albumów} other {# albumu}} na {size}.	Start free: {albums, plural, one {# album} other {# albums}} with {size}.
+landing.hosts.pass	Потрібно більше місця для однієї події: {price} один раз за {size} на {months, plural, one {# місяць} few {# місяці} many {# місяців} other {# місяця}}. Оплата на сторінці альбому в студії.	Potrzebujesz więcej miejsca na jedno wydarzenie: {price} jednorazowo za {size} na {months, plural, one {# miesiąc} few {# miesiące} many {# miesięcy} other {# miesiąca}}. Płacisz na stronie albumu w studiu.	Need more space for one event: {price} once for {size} over {months, plural, one {# month} other {# months}}. You pay on the album’s page in your studio.
+landing.hosts.live	Слайдшоу для телевізора чи проєктора: нові фото з’являються самі, поки триває подія.	Pokaz slajdów na telewizor lub projektor: nowe zdjęcia pojawiają się same w trakcie wydarzenia.	A slideshow for a TV or projector: new photos appear on their own during the event.
+landing.hosts.wishes	Голосові побажання від гостей: до {length} кожне, до {count, plural, one {# запису} other {# записів}} від одного гостя.	Życzenia głosowe od gości: do {length} każde, do {count, plural, one {# nagrania} other {# nagrań}} od jednej osoby.	Voice wishes from guests: up to {length} each, up to {count, plural, one {# message} other {# messages}} per guest.
+landing.hosts.start	Створити альбом для події	Utwórz album na wydarzenie	Create an event album
+landing.hosts.more	Докладніше про події	Więcej o wydarzeniach	More about events
+landing.trust.title	Приватність і контроль	Prywatność i kontrola	Privacy and control
+landing.trust.link	Альбом відкривають лише ті, в кого є посилання чи QR. Пошукові системи його не індексують.	Album otworzą tylko osoby z linkiem lub kodem QR. Wyszukiwarki go nie indeksują.	Only people with the link or the QR code can open an album. Search engines do not index it.
+landing.trust.exif	З фото гостей видаляємо геолокацію та серійні номери камери.	Ze zdjęć gości usuwamy lokalizację i numery seryjne aparatu.	We remove location and camera serial numbers from guests’ photos.
+landing.trust.pin	За бажанням альбом можна закрити PIN-кодом.	Album możesz też zabezpieczyć PIN-em.	You can also lock the album with a PIN.
+landing.trust.approve	Можна ввімкнути перевірку: тоді фото гостей з’являються після вашого схвалення.	Możesz włączyć akceptację: wtedy zdjęcia gości pojawiają się po Twoim zatwierdzeniu.	Turn on approval and guests’ photos appear only once you approve them.
+landing.trust.reports	Фото чи коментар ховається сам після {n, plural, one {# скарги} other {# скарг}} від гостей, доки ви не вирішите, що з ним робити.	Zdjęcie lub komentarz znika samo po {n, plural, one {# zgłoszeniu} other {# zgłoszeniach}} od gości, dopóki nie zdecydujesz, co dalej.	A photo or comment hides itself after {n, plural, one {# report} other {# reports}} from guests, until you decide what to do.
+landing.plans.guests	Гостей без обмежень. Їхні фото займають ваше місце: до {guestBytes} і {guestFiles} файлів від кожного гостя.	Goście bez limitu. Ich zdjęcia zajmują Twoje miejsce: do {guestBytes} i {guestFiles} plików od każdego gościa.	Unlimited guests. Their photos use your space: up to {guestBytes} and {guestFiles} files per guest.
+landing.plans.usd	Ціни в доларах США.	Ceny w dolarach amerykańskich.	Prices in US dollars.
+landing.plans.start	Почати	Zacznij	Get started
+landing.plans.upgrade	Перейти на інший тариф можна будь-коли в студії.	Plan możesz zmienić w każdej chwili w studiu.	Upgrade any time in the studio.
+landing.plans.once	Одна подія	Jedno wydarzenie	One event
+landing.plans.onceText	Без підписки, для однієї події: {size} на {months, plural, one {# місяць} few {# місяці} many {# місяців} other {# місяця}}, один платіж. Оплата на сторінці альбому в студії.	Bez subskrypcji, na jedno wydarzenie: {size} na {months, plural, one {# miesiąc} few {# miesiące} many {# miesięcy} other {# miesiąca}}, jedna płatność. Płacisz na stronie albumu w studiu.	No subscription, for one event: {size} for {months, plural, one {# month} other {# months}}, one payment. You pay on the album’s page in your studio.
+landing.faq.title	Питання	Pytania	Questions
+landing.faq.appQ	Гостям потрібен застосунок?	Czy goście potrzebują aplikacji?	Do guests need an app?
+landing.faq.appA	Ні. Альбом відкривається в браузері телефона за QR чи посиланням, без реєстрації.	Nie. Album otwiera się w przeglądarce telefonu z kodu QR lub linku, bez rejestracji.	No. The album opens in the phone’s browser from the QR code or the link, with no sign-up.
+landing.faq.whoQ	Хто бачить альбом?	Kto widzi album?	Who can see the album?
+landing.faq.whoA	Лише ті, в кого є посилання чи QR. Пошукові системи альбом не індексують, а за бажанням його можна закрити PIN-кодом.	Tylko osoby z linkiem lub kodem QR. Wyszukiwarki go nie indeksują, a w razie potrzeby możesz go zabezpieczyć PIN-em.	Only people with the link or the QR code. Search engines do not index it, and you can add a PIN if you like.
+landing.faq.keepQ	Як довго зберігаються фото?	Jak długo przechowywane są zdjęcia?	How long are photos kept?
+landing.faq.keepA	Через {months, plural, one {# місяць} few {# місяці} many {# місяців} other {# місяця}} після створення альбому ми надішлемо вам лист. Ще через {days, plural, one {# день} few {# дні} many {# днів} other {# дня}} оригінали вже не можна буде завантажити з альбому, тож збережіть їх заздалегідь. Копії для перегляду лишаються в альбомі.	Po {months, plural, one {# miesiącu} other {# miesiącach}} od utworzenia albumu wyślemy Ci e-mail. {days, plural, one {# dzień} other {# dni}} później oryginałów nie będzie już można pobrać z albumu, więc zapisz je wcześniej. Kopie do oglądania zostają w albumie.	{months, plural, one {# month} other {# months}} after the album is created, we email you. {days, plural, one {# day} other {# days}} later its originals can no longer be downloaded from the album, so save them before then. The viewing copies stay in the album.
+landing.faq.qualityQ	У якій якості зберігаються фото?	W jakiej jakości są przechowywane zdjęcia?	In what quality are photos stored?
+landing.faq.qualityA	Оригінали зберігають повну роздільність і якість. Ми видаляємо лише геолокацію, а з файлів гостей ще й серійні номери камери; на власних фото геолокацію можна залишити. Для перегляду ми робимо менші копії, тому альбом швидко відкривається з телефона.	Oryginały zachowują pełną rozdzielczość i jakość. Usuwamy tylko lokalizację, a z plików gości także numery seryjne aparatu; na własnych zdjęciach lokalizację możesz zostawić. Do oglądania robimy mniejsze kopie, dlatego album szybko otwiera się w telefonie.	Originals keep their full resolution and quality. We remove only location data, and camera serial numbers from guests’ files; you can keep location on your own photos. For viewing we make smaller copies, so the album opens quickly on a phone.
+landing.faq.signalQ	А якщо зв’язок слабкий?	A jeśli zasięg jest słaby?	What if the signal is weak?
+landing.faq.signalA	Файли чекають у черзі на телефоні. Якщо зв’язок зникне, завантаження продовжиться з того самого місця, а якщо вкладку закрили, то коли гість знову відкриє альбом.	Pliki czekają w kolejce na telefonie. Gdy zasięg zniknie, przesyłanie wznowi się od tego samego miejsca, a po zamknięciu karty: gdy gość znów otworzy album.	Files wait in a queue on the phone. If the connection drops, the upload carries on from the same place, and after a closed tab, once the guest opens the album again.
+landing.faq.videoQ	Які відео можна додати?	Jakie filmy można dodać?	What videos can guests add?
+landing.faq.videoA	Відео за замовчуванням до {length}, і цю довжину можна змінити для кожного альбому. Одне відео може важити до {size}.	Filmy domyślnie do {length}, a tę długość możesz zmienić dla każdego albumu. Jeden film może mieć do {size}.	Videos up to {length} by default, and you can change that length for each album. Each video can be up to {size}.
+landing.faq.cancelQ	Що буде з альбомами, якщо скасувати підписку?	Co z albumami, jeśli anuluję subskrypcję?	What happens to albums if I cancel?
+landing.faq.cancelA	Вони не зникнуть: діють ліміти безкоштовного тарифу. Якщо фото займають понад {size} або у вас {albums, plural, =1 {більше одного альбому} one {більше # альбому} few {більше # альбомів} many {більше # альбомів} other {більше # альбома}}, альбоми стануть лише для перегляду. Оригінали можна завантажити.	Nie znikną: obowiązują limity planu darmowego. Jeśli zdjęcia zajmują ponad {size} albo masz {albums, plural, =1 {więcej niż jeden album} one {więcej niż # album} few {więcej niż # albumy} many {więcej niż # albumów} other {więcej niż # albumu}}, albumy będą tylko do oglądania. Oryginały można pobrać.	They do not disappear: the free plan’s limits apply. If your photos take more than {size} or you have more than {albums, plural, one {# album} other {# albums}}, albums become view-only. Originals can still be downloaded.
+landing.faq.cancelAny	Вони не зникнуть: діють ліміти безкоштовного тарифу. Якщо фото займають більше місця або альбомів більше, ніж він дозволяє, альбоми стануть лише для перегляду. Оригінали можна завантажити.	Nie znikną: obowiązują limity planu darmowego. Jeśli zdjęcia zajmują więcej miejsca albo albumów jest więcej, niż on pozwala, albumy będą tylko do oglądania. Oryginały można pobrać.	They do not disappear: the free plan’s limits apply. If your photos take more space, or you have more albums, than it allows, albums become view-only. Originals can still be downloaded.
+landing.faq.facesQ	Що відбувається з даними облич?	Co dzieje się z danymi twarzy?	What happens to face data?
+landing.faq.facesA	Пошук за обличчям вмикається окремо для кожного альбому, там, де він доступний. Гість дає згоду перед кожним селфі, селфі не зберігається, а дані облич альбому видаляються, щойно пошук вимикають.	Wyszukiwanie po twarzy włącza się osobno dla każdego albumu, tam, gdzie jest dostępne. Gość wyraża zgodę przed każdym selfie, selfie nie jest zapisywane, a dane twarzy z albumu są usuwane, gdy tylko wyszukiwanie zostanie wyłączone.	Face search is turned on per album, where it is available. The guest consents before every selfie, the selfie is not stored, and the album’s face data is deleted as soon as search is turned off.
+landing.end.title	Створіть альбом для наступної події	Utwórz album na następne wydarzenie	Make an album for your next event
 # Public page of the studio
 errors.slug_format	Лише латинські літери, цифри й дефіс, від 3 до 40 символів.	Tylko litery łacińskie, cyfry i łącznik, od 3 do 40 znaków.	Use Latin letters, digits and hyphens, 3 to 40 characters.
 errors.slug_reserved	Цю адресу ми тримаємо для себе. Виберіть іншу.	Ten adres zostawiamy dla siebie. Wybierz inny.	We keep this address for ourselves. Choose another one.

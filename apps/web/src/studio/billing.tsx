@@ -10,9 +10,10 @@ import Link from 'next/link'
 import { useStudio } from './shell'
 import type { PlanRow } from './types'
 
-export function PlanText({ p, year }: { p: PlanRow; year?: boolean }) {
+/** `heading` lets a page whose section is already an h2 (the landing's pricing) keep the outline in order. */
+export function PlanText({ p, year, heading: Heading = 'h2' }: { p: PlanRow; year?: boolean; heading?: 'h2' | 'h3' }) {
   const t = useTranslations('studio'), tc = useTranslations('common'), l = useLocale()
-  return <><h2 className="t-b t-l">{p.id === 'trial' ? tc('trial') : p.name}</h2><p>{p.priceMonth ? <><span className="price">{money((year ? p.priceYear : p.priceMonth) / 100, p.currency, l)}</span> <span className="mute">{t(year ? 'perYear' : 'perMonth')}</span></> : <span className="price">{t('free')}</span>}</p><ul className="mute"><li>{t('planBytes', { size: bytes(p.bytes, l) })}</li><li>{p.albums === null ? t('planUnlimited') : t('planAlbums', { n: p.albums })}</li>{p.customDomain && <li>{t('planDomain')}</li>}</ul></>
+  return <><Heading className="t-b t-l">{p.id === 'trial' ? tc('trial') : p.name}</Heading><p><span className="price">{money((year ? p.priceYear : p.priceMonth) / 100, p.currency, l)}</span> <span className="mute">{t(!p.priceMonth ? 'freeNote' : year ? 'perYear' : 'perMonth')}</span></p><ul className="mute"><li>{t('planBytes', { size: bytes(p.bytes, l) })}</li><li>{p.albums === null ? t('planUnlimited') : t('planAlbums', { n: p.albums })}</li>{p.customDomain && <li>{t('planDomain')}</li>}</ul></>
 }
 export function Billing({ paid }: { paid: boolean }) {
   const { me, refresh } = useStudio(), t = useTranslations('studio'), tc = useTranslations('common'), l = useLocale(), a = useAction(), toast = useToast(), { fakeBilling } = useConfig(), [year, setYear] = useState(me.plan.interval === 'year'), live = me.plan.status !== 'CANCELED' && me.plan.hasCustomer, bonus = me.plan.bonusUntil, paying = me.plan.id !== 'trial' && !bonus

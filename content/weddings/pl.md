@@ -1,9 +1,10 @@
 ---
 kind: page
 title: Kod QR na zdjęcia gości weselnych
-description: Goście skanują kod na stole, oglądają zdjęcia i dodają swoje. Bez aplikacji i rejestracji. Pierwszy album jest bezpłatny.
+description: Goście skanują kod na stole, oglądają zdjęcia i dodają swoje. Bez aplikacji i rejestracji. Jeden album jest bezpłatny.
 date: 2026-12-23
 image: day2
+start: event
 ---
 Stu gości robi tysiące zdjęć. Do Was dociera kilkanaście, w komunikatorach i w gorszej jakości. Jeden kod na stole zbiera wszystko w jednym albumie, jeszcze w trakcie wesela.
 
@@ -28,7 +29,7 @@ Tylko osoby, które mają kod lub link. Albumy nie trafiają do wyszukiwarek. Mo
 
 ## Ile to kosztuje
 
-Pierwszy album do 10 GB jest bezpłatny, karta nie jest potrzebna. Jeśli potrzeba więcej miejsca, jedno wydarzenie kosztuje 29 $: 50 GB na 12 miesięcy, jedna płatność, bez subskrypcji. Wszystkie plany są [na stronie głównej](/pl#prices).
+Jeden album z 10 GB jest bezpłatny, karta nie jest potrzebna. Jeśli potrzeba więcej miejsca, jedno wydarzenie kosztuje 29 $: 50 GB na 12 miesięcy, jedna płatność, bez subskrypcji. Wszystkie plany są [na stronie głównej](/pl#prices).
 
 ## Częste pytania
 

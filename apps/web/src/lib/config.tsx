@@ -1,7 +1,7 @@
 'use client'
 import { createContext, useContext, useEffect, type ReactNode } from 'react'
 
-export interface RuntimeConfig { media: string; brand: { name: string; domain: string; supportEmail: string; abuseEmail: string; legalEntity: string }; turnstile: string | null; sentry: string | null; yearly: boolean; demo: string | null; fakeBilling: boolean; legal: boolean }
+export interface RuntimeConfig { media: string; brand: { name: string; domain: string; supportEmail: string; abuseEmail: string; legalEntity: string }; turnstile: string | null; sentry: string | null; yearly: boolean; demo: string | null; fakeBilling: boolean; legal: boolean; facesEu: boolean }
 const Ctx = createContext<RuntimeConfig | null>(null)
 export const useConfig = () => useContext(Ctx)!
 export function ConfigProvider({ value, children }: { value: RuntimeConfig; children: ReactNode }) {

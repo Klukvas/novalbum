@@ -4,12 +4,13 @@ import { join } from 'node:path'
 import { cache } from 'react'
 import { LOCALES } from '@app/shared/dist/constants'
 
-export interface Doc { slug: string; kind: 'page' | 'post'; title: string; description: string; date: string; updated: string; image: string; minutes: number; text: string }
+/** `start: event` in a page's frontmatter sends its closing button to the event sign-up (`/register?for=event`). */
+export interface Doc { slug: string; kind: 'page' | 'post'; title: string; description: string; date: string; updated: string; image: string; minutes: number; text: string; start: 'event' | null }
 // Both `next start` and the image run from apps/web, two levels below `content`.
 const root = () => join(process.cwd(), '../../content')
 const read = async (slug: string, locale: string): Promise<Doc> => {
   const [, head, text] = /^---\n([\s\S]+?)\n---\n([\s\S]+)$/.exec(await readFile(join(root(), slug, `${locale}.md`), 'utf8'))!, f = Object.fromEntries(head!.split('\n').map((l) => [l.slice(0, l.indexOf(':')), l.slice(l.indexOf(':') + 1).trim()]))
-  return { slug, kind: f.kind as Doc['kind'], title: f.title!, description: f.description!, date: f.date!, updated: f.updated ?? f.date!, image: f.image!, minutes: Math.max(1, Math.round(text!.split(/\s+/).length / 180)), text: text! }
+  return { slug, kind: f.kind as Doc['kind'], title: f.title!, description: f.description!, date: f.date!, updated: f.updated ?? f.date!, image: f.image!, minutes: Math.max(1, Math.round(text!.split(/\s+/).length / 180)), text: text!, start: f.start === 'event' ? 'event' : null }
 }
 /** Pages first come from disk once, then from memory: the texts change only with a release. */
 const kept = new Map<string, Promise<Doc[]>>()

@@ -29,7 +29,7 @@ Dodawać treści nielegalnych, materiałów przedstawiających seksualne wykorzy
 2. Subskrypcja odnawia się co miesiąc, dopóki jej nie anulujesz. Możesz to zrobić w dowolnej chwili w sekcji „Subskrypcja”, będzie działać do końca opłaconego okresu.
 3. „Jedno wydarzenie” opłacasz raz, działa 12 miesięcy dla jednego albumu. Nie odnawia się samo.
 4. Jeśli płatność się nie powiedzie, masz 14 dni na zmianę karty. Potem albumy są tylko do oglądania.
-5. Po anulowaniu obowiązują limity planu próbnego. Jeśli zdjęcia zajmują więcej miejsca, albumy pozostają tylko do oglądania.
+5. Po anulowaniu obowiązują limity planu darmowego. Jeśli zdjęcia zajmują więcej miejsca albo albumów jest więcej, niż ten plan pozwala, albumy pozostają tylko do oglądania.
 6. O podwyżce ceny uprzedzamy e-mailem co najmniej 30 dni wcześniej.
 
 ## Zwroty

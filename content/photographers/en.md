@@ -1,21 +1,23 @@
 ---
 kind: page
-title: Online gallery for wedding photographers
-description: One QR code from the invitation to the full shoot. Couples pick photos, guests see your brand and leave enquiries. Lightroom plug-in included.
+title: Online gallery for event photographers: weddings, parties, company events
+description: One QR code from the first guest photo to the full shoot. Clients pick photos, guests see your brand and leave enquiries. Lightroom plug-in included.
 date: 2026-12-23
 image: table
 ---
-The couple gets an album. Guests see who took the photos. You get enquiries from people who have already seen your work.
+Your client gets an album. Guests see who took the photos. You get enquiries from people who have already seen your work.
+
+Weddings, birthdays, company parties, conferences: the album works the same way for every event you shoot.
 
 ## One code for the whole life of the album
 
-Before the wedding the album has names, a date and a cover. On the day guests add their photos. The next morning you publish twenty shots, and a month later the full shoot. The link never changes, so there is nothing to send again.
+Before the event the album has a name, a date and a cover. On the day guests add their photos. The next morning you publish twenty shots, and a month later the full shoot. The link never changes, so there is nothing to send again.
 
-## Couples choose photos in the album
+## Clients choose photos in the album
 
-The couple marks photos for the book or retouching and adds a note to each. You see the list and download it as one file. No more tables of file numbers.
+Your client marks photos for a printed book or retouching and adds a note to each. You see the list and download it as one file. No more tables of file numbers.
 
-If you work in Lightroom Classic, our plug-in publishes photos to the album and gathers the couple's choice in your catalogue.
+If you work in Lightroom Classic, our plug-in publishes photos to the album and gathers the client's choice in your catalogue.
 
 ## Your brand, not ours
 
@@ -27,18 +29,18 @@ Choose your best shots from the albums and get a public page of your own: city, 
 
 ## Guests become clients
 
-After browsing, a guest can leave an enquiry: name, contact, date. It reaches you by e-mail and waits in your studio. The report shows how many people viewed your albums and how many enquiries became bookings. More in [“How wedding guests become a photographer's clients”](/en/blog/wedding-photographer-leads).
+After browsing, a guest can leave an enquiry: name, contact, date. It waits in your studio and reaches you by e-mail, unless you turn that off. The report shows how many people viewed your albums and how many enquiries became bookings. More in [“How wedding guests become a photographer's clients”](/en/blog/wedding-photographer-leads).
 
 ## Pricing
 
 | Plan | Space | Price per month |
 |---|---|---|
-| Trial | 10 GB, one album | free |
+| Free | 10 GB, one album | free |
 | Start | 200 GB | $10 |
 | Pro | 1 TB | $50 |
 | Studio | 3 TB, own domain | $100 |
 
-The number of guests is unlimited and costs you nothing. Paid plans include any number of albums.
+The number of guests is unlimited. Their photos use your space: up to 2 GB and 300 files per guest. Paid plans include any number of albums.
 
 ## Questions people ask
 
@@ -48,8 +50,8 @@ Yes. Paste a link to a ZIP archive and the service fetches the photos itself.
 
 ### What happens to albums if I cancel?
 
-They do not disappear. If your photos take more space than the trial allows, albums become view-only. Originals can still be downloaded.
+They do not disappear: the free plan's limits apply. If your photos take more than 10 GB, or you have more than one album, albums become view-only. Originals can still be downloaded.
 
 ### In what quality are photos stored?
 
-Originals stay exactly as you upload them. For viewing we make smaller copies, so an album opens quickly on a phone.
+Originals keep their full resolution and quality. We remove only location data, unless you keep it for an album, and camera serial numbers from guests' files. For viewing we make smaller copies, so an album opens quickly on a phone.
