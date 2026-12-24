@@ -751,7 +751,7 @@ landing.nav.photographers	Фотографам	Dla fotografów	For photographers
 landing.nav.events	Для подій	Na wydarzenia	For events
 landing.nav.menu	Меню	Menu	Menu
 landing.cookies.label	Про cookie	O plikach cookie	About cookies
-landing.cookies.text	Сайт використовує лише ті cookie та сховище браузера, без яких він не працює. Без аналітики й реклами.	Serwis używa tylko plików cookie i pamięci przeglądarki potrzebnych do działania. Bez analityki i reklam.	This site uses only the cookies and browser storage it needs to work. No analytics or advertising.
+landing.cookies.text	Лише потрібні cookie та сховище браузера. Без аналітики й реклами.	Tylko niezbędne cookie i pamięć przeglądarki. Bez analityki i reklam.	Only the cookies and browser storage the site needs. No analytics or ads.
 landing.cookies.ok	Зрозуміло	Rozumiem	OK
 landing.hero.title	Один QR. Усі фото події <i>в одному альбомі</i>	Jeden kod QR. Wszystkie zdjęcia z wydarzenia <i>w jednym albumie</i>	One QR code. Every photo of the event <i>in one album</i>
 landing.hero.lead	Гості сканують код, відкривають альбом у браузері телефона й додають свої фото та відео. Без застосунку й без реєстрації.	Goście skanują kod, otwierają album w przeglądarce telefonu i dodają swoje zdjęcia i filmy. Bez aplikacji i bez rejestracji.	Guests scan the code, open the album in their phone’s browser and add their own photos and videos. No app, no sign-up.
@@ -760,7 +760,6 @@ landing.hero.audience	Для кого	Dla kogo	Who it is for
 landing.hero.pros	Я фотограф	Robię zdjęcia zawodowo	I’m a photographer
 landing.hero.hosts	Я організовую подію	Organizuję wydarzenie	I’m organising an event
 landing.hero.screen	Альбом на телефоні гостя: назва події, дата й обкладинка	Album na telefonie gościa: nazwa wydarzenia, data i okładka	The album on a guest’s phone: the event’s name, date and cover
-landing.hero.facesEu	Пошук себе за селфі поки що недоступний для акаунтів у країнах ЄС/ЄЕЗ.	Wyszukiwanie siebie po selfie jest na razie niedostępne dla kont z krajów UE/EOG.	Finding yourself by selfie is not yet available for accounts in the EU/EEA.
 landing.how.cardTitle	Створіть альбом і надрукуйте картку	Utwórz album i wydrukuj kartę	Create the album and print the card
 landing.how.cardText	{designs, plural, one {# дизайн} few {# дизайни} many {# дизайнів} other {# дизайну}} картки: {sizes}. На картці QR вашого альбому.	{designs, plural, one {# wzór} few {# wzory} many {# wzorów} other {# wzoru}} karty: {sizes}. Na karcie jest kod QR Twojego albumu.	{designs, plural, one {# card design} other {# card designs}}: {sizes}. The card carries your album’s QR code.
 landing.how.sheet	аркуш A4 на чотири картки	arkusz A4 na cztery karty	an A4 sheet of four cards

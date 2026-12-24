@@ -808,7 +808,7 @@
   },
   "cookies": {
    "label": "About cookies",
-   "text": "This site uses only the cookies and browser storage it needs to work. No analytics or advertising.",
+   "text": "Only the cookies and browser storage the site needs. No analytics or ads.",
    "ok": "OK"
   },
   "hero": {
@@ -818,8 +818,7 @@
    "audience": "Who it is for",
    "pros": "I’m a photographer",
    "hosts": "I’m organising an event",
-   "screen": "The album on a guest’s phone: the event’s name, date and cover",
-   "facesEu": "Finding yourself by selfie is not yet available for accounts in the EU/EEA."
+   "screen": "The album on a guest’s phone: the event’s name, date and cover"
   },
   "how": {
    "cardTitle": "Create the album and print the card",
