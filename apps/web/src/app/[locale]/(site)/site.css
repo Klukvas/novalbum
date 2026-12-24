@@ -4,11 +4,10 @@
 .ld-hero h1{font:var(--display-weight) clamp(42px,8.4vw,120px)/.95 var(--font-display),serif;letter-spacing:-.035em;padding:clamp(24px,5vh,56px) 0 clamp(24px,4vh,48px);max-width:13em}.ld-hero h1 i{font-weight:var(--display-m-weight)}
 .ld-hero-in{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:clamp(24px,6vw,96px);align-items:start}
 .ld-who,.ld-links{display:flex;flex-wrap:wrap;gap:0 24px}.ld-who a,.ld-links a{min-height:44px;display:inline-flex;align-items:center}
-/* The stage's bottom padding is only room for the phone hanging below the photo; the caveat follows in normal flow. */
+/* The stage's bottom padding is only room for the phone hanging below the photo. Nothing else is written over it. */
 .ld-hero-media{margin-right:calc(var(--margin)*-1)}.ld-hero-stage{position:relative;padding-bottom:clamp(56px,8vw,120px)}
 .ld-hero-photo{aspect-ratio:16/10;overflow:hidden;background:var(--raised)}.ld-hero-photo img,.ld-pic img{width:100%;height:100%;object-fit:cover}
 .ld-hero-phone{position:absolute;left:clamp(16px,3vw,40px);bottom:0;width:clamp(150px,15vw,220px);box-shadow:var(--e3)}
-.ld-hero-note{margin-top:10px;padding:0 var(--margin) 0 clamp(16px,3vw,40px);max-width:calc(36ch + var(--margin) + 40px)}
 /* A phone frame around a captured screen (390×780). Flat in rows; only the hero one floats over the photo. */
 .site-phone{aspect-ratio:1/2;border:1px solid var(--field);border-radius:24px;overflow:hidden;background:var(--bg)}.site-phone img{display:block;width:100%;height:100%;object-fit:cover}
 .ld-sec{padding-block:clamp(72px,14vh,168px) 0}
@@ -24,7 +23,6 @@
    peeks in; the island (carousel.tsx) adds the bar below, which keeps its height before it wakes, so nothing shifts. */
 .ld-shots{position:relative;display:flex;gap:24px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-inline:var(--margin);overscroll-behavior-x:contain;scrollbar-width:thin;margin-inline:calc(var(--margin)*-1);padding:0 var(--margin) 12px}
 .ld-shots>li{flex:0 0 clamp(220px,calc((100% - 72px)/3.4),280px);scroll-snap-align:start}.ld-shots figcaption{margin-top:12px;max-width:30ch}
-.site-cap-note{display:block}
 .site-car-bar{display:flex;align-items:center;gap:12px;min-height:44px;margin-top:12px}
 .site-car-btn{border:1px solid var(--field);transition:background var(--t-fast),border-color var(--t-fast),opacity var(--t-fast)}
 .site-car-btn[aria-disabled=true]{opacity:.38;cursor:default}
@@ -40,8 +38,10 @@
 @media (hover:hover){.ld .link:hover,.foot .link:hover{text-underline-offset:5px}}
 .foot{border-top:1px solid var(--line);margin-top:clamp(72px,14vh,168px);padding-block:24px 40px;display:flex;gap:8px 28px;flex-wrap:wrap;align-items:center}
 @media (max-width:1099px){.ld-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:899px){.ld-hero-in,.ld-split{grid-template-columns:minmax(0,1fr)}.ld-hero-stage{padding-bottom:64px}.ld-hero-photo{margin-left:18%;aspect-ratio:3/2}.ld-hero-phone{left:0;width:min(42%,220px)}.ld-hero-note{padding-left:0}}
-@media (max-width:639px){.ld-steps{grid-template-columns:minmax(0,1fr)}.ld-hero-photo{aspect-ratio:4/5}}
+@media (max-width:899px){.ld-hero-in,.ld-split{grid-template-columns:minmax(0,1fr)}.ld-hero-stage{padding-bottom:64px}.ld-hero-photo{margin-left:18%;aspect-ratio:3/2}.ld-hero-phone{left:0;width:min(42%,220px)}}
+@media (max-width:639px){.ld-steps{grid-template-columns:minmax(0,1fr)}}
+/* Phones: the phone stands beside the photo instead of over it, so no screen text lands on the picture; the photo takes the phone's height. */
+@media (max-width:639px){.ld-hero-stage{display:grid;grid-template-columns:minmax(0,36fr) minmax(0,64fr);gap:12px;padding-bottom:0}.ld-hero-phone{position:static;grid-area:1/1;width:auto;box-shadow:none}.ld-hero-photo{grid-area:1/2;margin-left:0;aspect-ratio:auto}}
 
 /* Header. Below 1100 px (the studio's own breakpoint) only the brand, the language and Menu fit on one line. */
 .site-head{display:flex;align-items:center;gap:8px;min-height:60px}.site-head>.brand{margin-right:auto;flex:none}
@@ -66,11 +66,12 @@
 .site-lang-on{margin-left:auto;color:var(--accent)}
 .site-foot-langs{display:flex;flex-wrap:wrap;gap:0 20px}
 
-/* Cookie notice: information only, a compact bar that never takes focus. */
-.site-note{position:fixed;inset:auto 0 0;z-index:12;display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:10px var(--margin) calc(10px + env(safe-area-inset-bottom));background:var(--surface);border-top:1px solid var(--line);box-shadow:var(--e3);font:var(--text-s);animation:rise var(--t-move) var(--spring)}
-.site-note p{flex:1 1 260px;max-width:72ch}.site-note .btn{flex:none}
-/* Phones keep the button beside the text, so the bar stays a few lines tall instead of stacking a second row. */
-@media (max-width:639px){.site-note{flex-wrap:nowrap;gap:12px}.site-note p{flex:1 1 auto;min-width:0}.site-note .btn{padding-inline:14px}}
+/* Cookie notice: information only, a slim bar that never takes focus. Text left, the button at the far right, both
+   centred on one row at every width. The button keeps the 44 px touch minimum and sets the height (55 px), so the bar is
+   one line on desktop and two on phones. */
+.site-note{position:fixed;inset:auto 0 0;z-index:12;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:5px var(--margin) calc(5px + env(safe-area-inset-bottom));background:var(--surface);border-top:1px solid var(--line);box-shadow:var(--e3);font:var(--text-s);animation:rise var(--t-move) var(--spring)}
+.site-note p{flex:1 1 auto;min-width:0}.site-note .btn{flex:none;min-height:44px;padding-block:8px}
+@media (max-width:639px){.site-note{gap:12px}.site-note .btn{padding-inline:14px}}
 .site-note-space{flex:0 0 100%}
 @media (prefers-reduced-motion:reduce){.site-note{animation:none}}
 

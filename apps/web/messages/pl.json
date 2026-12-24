@@ -808,7 +808,7 @@
   },
   "cookies": {
    "label": "O plikach cookie",
-   "text": "Serwis używa tylko plików cookie i pamięci przeglądarki potrzebnych do działania. Bez analityki i reklam.",
+   "text": "Tylko niezbędne cookie i pamięć przeglądarki. Bez analityki i reklam.",
    "ok": "Rozumiem"
   },
   "hero": {
@@ -818,8 +818,7 @@
    "audience": "Dla kogo",
    "pros": "Robię zdjęcia zawodowo",
    "hosts": "Organizuję wydarzenie",
-   "screen": "Album na telefonie gościa: nazwa wydarzenia, data i okładka",
-   "facesEu": "Wyszukiwanie siebie po selfie jest na razie niedostępne dla kont z krajów UE/EOG."
+   "screen": "Album na telefonie gościa: nazwa wydarzenia, data i okładka"
   },
   "how": {
    "cardTitle": "Utwórz album i wydrukuj kartę",
