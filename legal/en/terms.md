@@ -29,7 +29,7 @@ Uploading illegal content, child sexual abuse material, intimate images without 
 2. A subscription renews every month until you cancel it. You can cancel at any time under “Plan”; it stays active until the end of the paid period.
 3. “One event” is paid once and lasts 12 months for one album. It does not renew by itself.
 4. If a payment fails, you have 14 days to update your card. After that albums become view-only.
-5. After cancellation the trial limits apply. If your photos take more space, albums stay view-only.
+5. After cancellation the free plan limits apply. If your photos take more space, or you have more albums, than that plan allows, albums stay view-only.
 6. We announce a price increase by e-mail at least 30 days ahead.
 
 ## Refunds

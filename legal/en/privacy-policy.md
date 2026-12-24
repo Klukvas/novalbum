@@ -20,7 +20,20 @@ Version 0.1. Effective: {date}.
 
 **Who receives data.** netcup GmbH (servers; Germany, Austria or the Netherlands), Cloudflare (photos and videos, backups, form protection; storage in the EU jurisdiction, delivery worldwide), Brevo (e-mail; France, EU), Creem (payments, Merchant of Record), Sentry (technical errors). We do not sell data. Transfers outside the EEA: standard contractual clauses.
 
-**Cookies.** Only necessary ones: photographer session, album guest identifier, PIN confirmation, language and theme. No advertising or analytics cookies, hence no banner.
+**Cookies and similar storage.** Only what the site needs to work. There are no advertising or analytics cookies, so no consent is needed; the site shows a short notice once.
+
+| Name | Where | Purpose | Kept |
+|---|---|---|---|
+| `sid` | cookie | photographer session | 60 days |
+| `g_<token>` | cookie | guest identifier in one album | 365 days |
+| `p_<token>` | cookie | confirms the album PIN was entered | 90 days |
+| `locale`, `theme` | cookie | chosen language and theme | 1 year |
+| `asked:*`, `fav:*`, `searched:*`, `subscribed:*` | browser storage (localStorage) | in an album: the name question was answered, favourites, face search was used, "photos are ready" subscription | until cleared in the browser |
+| `moved:*`, `card` | browser storage (localStorage) | in the studio: an import report was closed, the last card design | until cleared in the browser |
+| `cookie-note` | browser storage (localStorage) | this notice was closed | until cleared in the browser |
+| `album-uploads`, `studio-uploads` | browser database (IndexedDB) | unfinished uploads of guests and of the photographer, so a closed tab can carry on | until the upload ends or is cleared |
+
+**Form protection.** When it is enabled, a guest's first action in an album loads Cloudflare Turnstile from challenges.cloudflare.com to tell people from bots. Cloudflare receives the technical data of the browser needed for this check. Pages that need no check do not load it.
 
 **Location and camera serial numbers** are removed from guest photos on upload. Previews carry no metadata.
 

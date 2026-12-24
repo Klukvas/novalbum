@@ -20,7 +20,20 @@ Wersja 0.1. Obowiązuje od: {date}.
 
 **Komu przekazujemy.** netcup GmbH (serwery; Niemcy, Austria lub Holandia), Cloudflare (zdjęcia i filmy, kopie zapasowe, ochrona formularzy; magazyn w jurysdykcji UE, dostarczanie globalne), Brevo (wiadomości; Francja, UE), Creem (płatności, Merchant of Record), Sentry (błędy techniczne). Danych nie sprzedajemy. Przekazywanie poza EOG: standardowe klauzule umowne.
 
-**Cookie.** Tylko niezbędne: sesja fotografa, identyfikator gościa w albumie, potwierdzenie PIN, język i motyw. Bez reklamowych i analitycznych, dlatego nie ma banera.
+**Cookie i podobna pamięć.** Tylko to, czego serwis potrzebuje do działania. Nie ma cookie reklamowych ani analitycznych, więc zgoda nie jest potrzebna; serwis raz pokazuje krótką informację.
+
+| Nazwa | Gdzie | Cel | Okres |
+|---|---|---|---|
+| `sid` | cookie | sesja fotografa | 60 dni |
+| `g_<token>` | cookie | identyfikator gościa w jednym albumie | 365 dni |
+| `p_<token>` | cookie | potwierdzenie, że PIN albumu został podany | 90 dni |
+| `locale`, `theme` | cookie | wybrany język i motyw | 1 rok |
+| `asked:*`, `fav:*`, `searched:*`, `subscribed:*` | pamięć przeglądarki (localStorage) | w albumie: pytanie o imię ma odpowiedź, ulubione, wyszukiwanie po twarzy już było, subskrypcja „zdjęcia gotowe” | do wyczyszczenia w przeglądarce |
+| `moved:*`, `card` | pamięć przeglądarki (localStorage) | w studiu: raport importu zamknięty, ostatni wzór karty | do wyczyszczenia w przeglądarce |
+| `cookie-note` | pamięć przeglądarki (localStorage) | ta informacja została zamknięta | do wyczyszczenia w przeglądarce |
+| `album-uploads`, `studio-uploads` | baza przeglądarki (IndexedDB) | niedokończone przesyłanie gości i fotografa, żeby zamknięta karta mogła je dokończyć | do końca przesyłania lub wyczyszczenia |
+
+**Ochrona formularzy.** Gdy jest włączona, pierwsza czynność gościa w albumie ładuje Cloudflare Turnstile z challenges.cloudflare.com, aby odróżnić ludzi od botów. Cloudflare otrzymuje dane techniczne przeglądarki potrzebne do tej kontroli. Strony bez kontroli go nie ładują.
 
 **Lokalizację i numery seryjne aparatu** usuwamy ze zdjęć gości przy dodawaniu. Podglądy nie zawierają metadanych.
 

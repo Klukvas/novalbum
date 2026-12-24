@@ -24,7 +24,7 @@ Overviews of directions A and B are in `design/directions/` for reference only.
 - A voice is drawn as 48 bars in the field colour, the heard part in the accent. The record button changes shape (circle to rounded square), not only colour.
 - Motion reports something: the heart rings after a tap, a tick is drawn when the upload is done, the add button folds from text to a plus once the guest scrolls and fills a ring while uploading.
 - The main photo and names settle once on opening. They are painted from the first frame, so LCP does not wait for them.
-- Landing sections rise with scrolling through CSS scroll timelines; browsers without them show the sections at once.
+- On the landing only marked pictures and step rows rise with scrolling (see Landing).
 
 ## Feed
 `journal-layout.mjs` is the reference algorithm, covered by `journal-layout.test.mjs`.
@@ -45,9 +45,21 @@ Overviews of directions A and B are in `design/directions/` for reference only.
 - Touch targets are at least 44 px. Visible focus: 2 px accent outline with 3 px offset.
 - Lightbox arrow keys move, Escape closes, the counter is announced politely.
 
+## Public site
+Styles live in `apps/web/src/app/[locale]/(site)/site.css`, every new selector prefixed `site-`. Shared pieces (`.brand`, `.top`, `.prose`, `.phone`, `.plan`) stay in `studio.css`.
+- **Header.** A skip link comes first. From 1100 px: brand, section links (how it works, photographers, events, pricing, blog), language, a quiet "Sign in" text link and one accent button "Create an album". Below 1100 px: brand, language and Menu only, because nothing else fits next to "Українська" at 360. 1100 is the studio's own breakpoint, so both headers change together. Menu opens the same sheet and `.menu` rows as the studio; without JavaScript it is a link to the footer, which repeats the way around the site. Section links carry the locale (`/uk#prices`), so they work from every page.
+- **Flags.** Inline SVG, 20×14, 1 px `--line` border, radius 2, hidden from screen readers. They are the only coloured marks allowed outside photos, and only next to the language's native name, never alone: the name carries the meaning, the flag only helps the eye find it. SVG because emoji are forbidden and Windows does not draw flag emoji. English uses the UK flag.
+- **Language.** A native `<details>` with the current flag and name, so it opens and its links work without JavaScript. Items are links to the same page in the other language (`hreflang`, `lang`, the current one has `aria-current` and a check). Choosing one sets the `locale` cookie, so `/` remembers it. Escape closes and returns focus to the summary; an outside click closes.
+- **Cookie notice.** Information only: the site keeps what it needs to work and nothing for analytics or advertising, so there is nothing to consent to and no consent wall. A compact bar fixed to the bottom, a region that never takes focus, one quiet OK button, and a Privacy link only once `legal/` is published. It appears only after the page has loaded in the browser (reading a cookie on the server would make every public page dynamic) and stays closed via localStorage `cookie-note`. A spacer at the end of the footer keeps it from covering the last links. It rises in 320 ms; with reduced motion it simply appears.
+
+## Landing
+- **Carousel** ("What guests see"). A section named by its heading, then a list that is a horizontal track with mandatory x snap; it takes focus with Tab and has its own name. Slides are plain list items with a figure, alt text and a caption in the site phone frame, sized so the next slide always peeks in. Without JavaScript the track scrolls, swipes and shows every slide. The island adds a bar below the track: previous and next (44 px, lucide chevrons, `aria-disabled` at the ends so focus stays put), a visible counter `2 / 5` hidden from screen readers, and a polite status that speaks "Screen 2 of 5" only after a button or an arrow key, never during a swipe. Arrow keys on the focused track move one slide. When the last slides fit together (wide screens), the first of them is the last stop: next is disabled there, so one press never jumps the counter to the end. Smooth scrolling, instant under reduced motion. No autoplay, no loop. Only the first screen loads at once. The bar keeps its 44 px before the island wakes, so nothing shifts.
+- **Motion.** What moves: pictures and the how-it-works step rows marked `.reveal`, from `opacity 0` and 16 px lower, over the first 40 % of their entry, on CSS scroll timelines; and the hero photo settles once. What never moves: headings, prices, plan cards, the FAQ and body text. Browsers without scroll timelines and visitors with reduced motion see everything in place at once. No ambient animation, no autoplay, no glow.
+- **Hover.** Buttons keep their 1 px lift; cards never lift. Text links stay underlined; on hover the line moves lower and keeps its 1 px thickness. FAQ chevrons and the language chevron turn 180° with `--spring`. Carousel buttons get a darker border; disabled ones fade to 38 % and do not react. All of it only where the pointer can hover.
+
 ## Screens
 `screens/`: feed at 360, 768, 1440; dark theme; brand accent; long names; empty states for guests, my photos and favourites; name sheet; lead sheet with an error.
 `design/directions/c/`: lightbox, upload, my photos, empty album, workspace, landing, components. These still show the red example accent; use the default from `tokens.css`.
 
 ## Still to design in the Morse Design stage
-Onboarding, sign in, brand settings with live preview, couple's selection, moderation, leads list, billing, face search consent, slideshow, PDF card, emails, and 360/768 versions of the workspace and landing.
+Onboarding, sign in, brand settings with live preview, couple's selection, moderation, leads list, billing, face search consent, slideshow, PDF card, emails, and 360/768 versions of the workspace.
