@@ -10,7 +10,7 @@ Version 0.1. Effective: {date}.
 |---|---|---|---|
 | Photographer account: name, e-mail, country, password hash | providing the service | contract | until the account is deleted + 30 days |
 | Album photos and videos | gallery | contract with the photographer, who determines the basis towards people pictured | until the album is deleted |
-| Guest: random identifier in a cookie, optional name | signing comments and photos, deleting own ones | legitimate interest | until the album is deleted |
+| Guest: random identifier in a cookie, a name (a ready-made one such as “Cheerful otter” by default, or their own; their own is required when the photographer turns ready-made names off), the animal shown as the avatar | signing comments and photos, deleting own ones, for the couple: showing one guest’s photos | legitimate interest | until the album is deleted |
 | Voice wish | passing to the couple | legitimate interest | until the guest or the couple deletes it, or the album is deleted |
 | Guest e-mail | "photos are ready" message | consent | until unsubscribing or album deletion |
 | IP address | abuse protection | legitimate interest | in counters up to 1 hour; for counting visitors only a hash, 90 days, not kept in logs |
@@ -28,7 +28,7 @@ Version 0.1. Effective: {date}.
 | `g_<token>` | cookie | guest identifier in one album | 365 days |
 | `p_<token>` | cookie | confirms the album PIN was entered | 90 days |
 | `locale`, `theme` | cookie | chosen language and theme | 1 year |
-| `asked:*`, `fav:*`, `searched:*`, `subscribed:*` | browser storage (localStorage) | in an album: the name question was answered, favourites, face search was used, "photos are ready" subscription | until cleared in the browser |
+| `fav:*`, `searched:*`, `subscribed:*` | browser storage (localStorage) | in an album: favourites, face search was used, "photos are ready" subscription | until cleared in the browser |
 | `moved:*`, `card` | browser storage (localStorage) | in the studio: an import report was closed, the last card design | until cleared in the browser |
 | `cookie-note` | browser storage (localStorage) | this notice was closed | until cleared in the browser |
 | `album-uploads`, `studio-uploads` | browser database (IndexedDB) | unfinished uploads of guests and of the photographer, so a closed tab can carry on | until the upload ends or is cleared |

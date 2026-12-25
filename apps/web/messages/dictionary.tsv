@@ -43,6 +43,8 @@ errors.guest_required	Оновіть сторінку й спробуйте ще
 errors.signed_out	Увійдіть ще раз, щоб продовжити.	Zaloguj się ponownie, aby kontynuować.	Sign in again to continue.
 errors.robot	Не вдалося перевірити браузер. Оновіть сторінку.	Nie udało się sprawdzić przeglądarki. Odśwież stronę.	We could not check your browser. Refresh the page.
 errors.rude	Перефразуйте, будь ласка: тут є слово, якого краще уникнути.	Napisz to inaczej: jest tu słowo, którego lepiej unikać.	Please rephrase, one of the words is better left out.
+errors.name_required	Напишіть ім’я, щоб продовжити.	Wpisz imię, aby kontynuować.	Type a name to continue.
+errors.name_busy	Не вдалося зберегти це ім’я. Спробуйте інше.	Nie udało się zapisać tego imienia. Spróbuj innego.	This name could not be saved. Try another one.
 errors.unsupported_type	Цей формат не підійде. Додайте JPEG, PNG, HEIC, WebP, MP4 або MOV.	Ten format się nie nada. Dodaj JPEG, PNG, HEIC, WebP, MP4 lub MOV.	This format will not work. Add JPEG, PNG, HEIC, WebP, MP4 or MOV.
 errors.unsupported_file	Не вдалося відкрити зображення. Виберіть JPEG або PNG.	Nie udało się otworzyć obrazu. Wybierz JPEG lub PNG.	The image did not open. Choose a JPEG or PNG.
 errors.photo_too_large	Фото понад 100 МБ. Збережіть його меншим і додайте знову.	Zdjęcie ma ponad 100 MB. Zapisz je w mniejszym rozmiarze i dodaj ponownie.	The photo is over 100 MB. Save a smaller copy and add it again.
@@ -159,7 +161,49 @@ guest.notifySend	Повідомити мене	Powiadom mnie	Notify me
 guest.notifyDone	Напишемо, щойно фото з’являться	Napiszemy, gdy tylko pojawią się zdjęcia	We will write as soon as the photos arrive
 guest.nameTitle	Як вас підписати?	Jak Cię podpisać?	What should we call you?
 guest.nameText	Ім’я побачать усі, хто відкриє альбом.	Imię zobaczy każdy, kto otworzy album.	Everyone who opens the album will see the name.
-guest.stayGuest	Залишитись гостем	Zostań gościem	Stay a guest
+guest.nameShuffle	Інше ім’я	Inne imię	Another name
+guest.nameOwn	Або напишіть своє. Можна з першою літерою прізвища: «Андрій К.»	Albo wpisz własne. Może być z pierwszą literą nazwiska: „Anna K.”	Or type your own. A surname initial is fine: “Andrew K.”
+guest.nameRequired	Напишіть ім’я, щоб усі знали, від кого фото.	Wpisz imię, żeby wszyscy wiedzieli, od kogo są zdjęcia.	Type your name so everyone knows who shared the photos.
+guest.nameTaken	Таке ім’я вже є, тому ви — {name}	To imię jest już zajęte, więc jesteś: {name}	That name is taken, so you are {name}
+guest.identityEmailHint	Надішлемо посилання, коли фотограф опублікує фото. Можна не заповнювати.	Wyślemy link, gdy fotograf opublikuje zdjęcia. Można pominąć.	We will send the link when the photographer publishes the photos. Optional.
+guest.identityConsentNeeded	Поставте позначку або зітріть e-mail.	Zaznacz zgodę albo usuń e-mail.	Tick the box or clear the email.
+guest.identityEmailFailed	E-mail не зберігся. Решта працює, спробуйте пізніше в меню.	E-mail się nie zapisał. Reszta działa, spróbuj później w menu.	The email was not saved. Everything else works, try again later from the menu.
+guest.you	Ви	Ty	You
+guest.yourPhoto	Ваше фото	Twoje zdjęcie	Your photo
+guest.filterLabel	Від кого	Od kogo	Shared by
+guest.filterAll	Усі гості	Wszyscy goście	All guests
+guest.filterNameless	Гість без імені	Gość bez imienia	Guest without a name
+guest.filterNamelessN	Гість без імені {n}	Gość bez imienia {n}	Guest without a name {n}
+guest.nick.otter1	Весела видра	Wesoła wydra	Cheerful otter
+guest.nick.otter2	Допитлива видра	Pomysłowa wydra	Curious otter
+guest.nick.otter3	Лагідна видра	Łagodna wydra	Gentle otter
+guest.nick.hedgehog1	Сонний їжак	Śpiący jeż	Sleepy hedgehog
+guest.nick.hedgehog2	Добрий їжак	Dobry jeż	Kind hedgehog
+guest.nick.hedgehog3	Тихий їжак	Cichy jeż	Quiet hedgehog
+guest.nick.owl1	Мудра сова	Mądra sowa	Wise owl
+guest.nick.owl2	Уважна сова	Uważna sowa	Watchful owl
+guest.nick.owl3	Спокійна сова	Spokojna sowa	Calm owl
+guest.nick.fox1	Руда лисичка	Rudy lis	Red fox
+guest.nick.fox2	Спритна лисичка	Sprytny lis	Bright fox
+guest.nick.fox3	Тиха лисичка	Cichy lis	Quiet fox
+guest.nick.bear1	Добродушний ведмедик	Dobroduszny miś	Kind bear
+guest.nick.bear2	Плюшевий ведмедик	Pluszowy miś	Teddy bear
+guest.nick.bear3	Медовий ведмедик	Miodowy miś	Honey bear
+guest.nick.rabbit1	Стрибучий зайчик	Skoczny zajączek	Hopping rabbit
+guest.nick.rabbit2	Сором’язливий зайчик	Nieśmiały zajączek	Shy rabbit
+guest.nick.rabbit3	Вухатий зайчик	Uszaty zajączek	Long-eared rabbit
+guest.nick.cat1	Мрійливий кіт	Rozmarzony kot	Dreamy cat
+guest.nick.cat2	Муркотливий кіт	Mruczący kot	Purring cat
+guest.nick.cat3	Сонячний кіт	Słoneczny kot	Sunny cat
+guest.nick.panda1	Спокійна панда	Spokojna panda	Calm panda
+guest.nick.panda2	Мила панда	Urocza panda	Lovely panda
+guest.nick.panda3	Ввічлива панда	Uprzejma panda	Polite panda
+guest.nick.penguin1	Елегантний пінгвін	Elegancki pingwin	Dapper penguin
+guest.nick.penguin2	Привітний пінгвін	Przyjazny pingwin	Friendly penguin
+guest.nick.penguin3	Поважний пінгвін	Dostojny pingwin	Dignified penguin
+guest.nick.squirrel1	Спритна білочка	Zwinna wiewiórka	Nimble squirrel
+guest.nick.squirrel2	Дбайлива білочка	Zapobiegliwa wiewiórka	Busy squirrel
+guest.nick.squirrel3	Працьовита білочка	Pracowita wiewiórka	Careful squirrel
 guest.rename	Змінити ім’я	Zmień imię	Change name
 guest.pickTitle	Додати фото	Dodaj zdjęcia	Add photos
 guest.camera	Камера	Aparat	Camera
@@ -634,6 +678,12 @@ guest.wishEmptyText	Кожен може записати для вас до хв
 guest.tabWishes	Побажання	Życzenia	Wishes
 studio.wishesOn	Голосові побажання	Życzenia głosowe	Voice wishes
 studio.wishesHint	Гості записують до хвилини. Слухає пара у своєму доступі.	Goście nagrywają do minuty. Słucha para, na swoim dostępie.	Guests record up to a minute. The couple listens with their own access.
+studio.nicknames	Готові імена для гостей	Gotowe imiona dla gości	Ready-made guest names
+studio.nicknamesHint	Гість одразу отримує ім’я, наприклад «Весела видра». Для офіційних подій і прощань вимкніть: тоді ім’я треба написати.	Gość od razu dostaje imię, np. „Wesoła wydra”. Na oficjalne wydarzenia i pożegnania wyłącz: wtedy trzeba wpisać imię.	Each guest gets a name such as “Cheerful otter”. Turn off for formal events and farewells: guests then type a name.
+studio.guestFilter	Від кого	Od kogo	Shared by
+studio.guestFilterAll	Усі гості	Wszyscy goście	All guests
+studio.guestNameless	Гість без імені	Gość bez imienia	Guest without a name
+studio.guestNamelessN	Гість без імені {n}	Gość bez imienia {n}	Guest without a name {n}
 studio.stWishes	Побажання	Życzenia	Wishes
 studio.leadOFF	Не показувати	Nie pokazuj	Do not show
 studio.move	Перенести за посиланням	Przenieś z linku	Move in from a link

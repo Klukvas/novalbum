@@ -75,7 +75,7 @@ const STEPS = {
   upload: async (p, { l, files }) => {
     await freezeUploads(p, files)
     await p.getByTestId('gallery').setInputFiles(files)
-    await p.getByRole('button', { name: say(l, 'guest.stayGuest') }).click()
+    await p.getByRole('dialog', { name: say(l, 'guest.nameTitle') }).getByRole('button', { name: say(l, 'common.done') }).click()
     await p.locator('dialog.up').waitFor(); await p.waitForFunction((n) => document.querySelectorAll('.up-cell:not(.wait)').length >= n, FINISHED_UPLOADS); await p.waitForTimeout(1200)
   },
 }

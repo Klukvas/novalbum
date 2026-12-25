@@ -7,6 +7,7 @@ import { parse } from '../core/errors'
 import { AlbumParam, StudioGuard } from '../core/http'
 import { ModerationService } from './moderation.service'
 import { mediaPath } from './album.service'
+import { animalOf } from '../guest/claim-name'
 
 const filters = {
   photographer: { source: 'PHOTOGRAPHER', visibility: { not: 'QUARANTINED' } },
@@ -22,13 +23,13 @@ export class ModerationController {
   @Get('photos')
   async photos(@AlbumParam() a: Album, @Query('filter') filter: string) {
     const where = filters[filter as keyof typeof filters] ?? filters.photographer
-    const rows = await this.db.photo.findMany({ where: { albumId: a.id, status: { in: ['READY', 'PROCESSING', 'FAILED'] }, ...where } as object, orderBy: [{ sortAt: 'asc' }, { id: 'asc' }], select: { id: true, secret: true, width: true, height: true, thumbhash: true, status: true, visibility: true, faceHidden: true, filename: true, kind: true, error: true, takenAt: true, guest: { select: { name: true } } } })
-    return rows.map((p) => ({ id: p.id, k: mediaPath(a, p), r: p.width && p.height ? p.width / p.height : 1.5, h: p.thumbhash, status: p.status, visibility: p.visibility, faceHidden: p.faceHidden, name: p.filename, video: p.kind === 'VIDEO', error: p.error, author: p.guest?.name ?? null, takenAt: p.takenAt }))
+    const rows = await this.db.photo.findMany({ where: { albumId: a.id, status: { in: ['READY', 'PROCESSING', 'FAILED'] }, ...where } as object, orderBy: [{ sortAt: 'asc' }, { id: 'asc' }], select: { id: true, secret: true, width: true, height: true, thumbhash: true, status: true, visibility: true, faceHidden: true, filename: true, kind: true, error: true, takenAt: true, guestId: true, guest: { select: { name: true, animal: true } } } })
+    return rows.map((p) => ({ id: p.id, k: mediaPath(a, p), r: p.width && p.height ? p.width / p.height : 1.5, h: p.thumbhash, status: p.status, visibility: p.visibility, faceHidden: p.faceHidden, name: p.filename, video: p.kind === 'VIDEO', error: p.error, author: p.guest?.name ?? null, guestId: p.guestId, animal: animalOf(p.guest), takenAt: p.takenAt }))
   }
   @Get('comments')
   async comments(@AlbumParam() a: Album) {
-    const rows = await this.db.comment.findMany({ where: { photo: { albumId: a.id } }, orderBy: { createdAt: 'desc' }, take: 500, include: { guest: { select: { name: true } }, photo: { select: { id: true, secret: true } } } })
-    return rows.map((c) => ({ id: c.id, body: c.body, at: c.createdAt, visibility: c.visibility, author: c.guest?.name ?? null, role: c.role, photo: { id: c.photo.id, k: mediaPath(a, c.photo) } }))
+    const rows = await this.db.comment.findMany({ where: { photo: { albumId: a.id } }, orderBy: { createdAt: 'desc' }, take: 500, include: { guest: { select: { name: true, animal: true } }, photo: { select: { id: true, secret: true } } } })
+    return rows.map((c) => ({ id: c.id, body: c.body, at: c.createdAt, visibility: c.visibility, author: c.guest?.name ?? null, animal: animalOf(c.guest), role: c.role, photo: { id: c.photo.id, k: mediaPath(a, c.photo) } }))
   }
   @Get('reports')
   async reports(@AlbumParam() a: Album) {

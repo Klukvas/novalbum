@@ -55,7 +55,7 @@ const steps = {
   async limit() {
     const s = await studio(), a = await s.album(); await s.me('PUT', s.base, { videoSeconds: 90 }); const { p, bad } = await phone()
     await p.goto(a.link); await p.getByRole('button', { name: 'Додати фото' }).first().tap(); await p.getByText(/до 90/).waitFor(); await p.waitForTimeout(500); await seen(p, 'limit'); ok(await p.getByText('Можна додати ще 300 файлів').isVisible() && !bad.length, `length and number of files are said in advance ${bad}`)
-    await p.route('**/uploads', (r) => new Promise(() => r)); await p.getByTestId('gallery').setInputFiles(Array.from({ length: 303 }, (_, i) => ({ name: `${i}.jpg`, mimeType: 'image/jpeg', buffer: Buffer.from(`x${i}`) }))); await p.getByLabel(/ім/i).first().fill('Оля'); await p.getByRole('dialog', { name: 'Як вас підписати?' }).getByRole('button', { name: 'Готово' }).tap(); await p.getByText('Додаємо перші 300').waitFor(); await shot(p, 'limit-cut'); ok(await p.getByText(/300/).count() > 1, 'more than allowed: the first 300 go, the guest is told')
+    await p.route('**/uploads', (r) => new Promise(() => r)); await p.getByTestId('gallery').setInputFiles(Array.from({ length: 303 }, (_, i) => ({ name: `${i}.jpg`, mimeType: 'image/jpeg', buffer: Buffer.from(`x${i}`) }))); await p.getByRole('dialog', { name: 'Як вас підписати?' }).getByLabel('Ім’я', { exact: true }).fill('Оля'); await p.getByRole('dialog', { name: 'Як вас підписати?' }).getByRole('button', { name: 'Готово' }).tap(); await p.getByText('Додаємо перші 300').waitFor(); await shot(p, 'limit-cut'); ok(await p.getByText(/300/).count() > 1, 'more than allowed: the first 300 go, the guest is told')
   },
 }
 let failed = 0

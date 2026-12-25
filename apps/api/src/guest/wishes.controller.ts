@@ -13,6 +13,7 @@ import { RedisService } from '../core/redis'
 import { Storage } from '../core/storage'
 import { albumTitle, AlbumService } from '../studio/album.service'
 import { wishKey } from '../jobs/voice'
+import { animalOf, requireName } from './claim-name'
 
 /** Voice messages. Other guests never see that they exist: files are private and every query is limited to the couple or the author. */
 @Controller('api/g/:token/wishes')
@@ -22,12 +23,13 @@ export class WishesController {
 
   @Get()
   async list(@AlbumParam() a: Album, @GuestParam() g: Guest): Promise<WishView[]> {
-    const rows = await this.db.wish.findMany({ where: { albumId: a.id, ...(g.role === 'COUPLE' ? { OR: [{ status: 'READY' }, { guestId: g.id }] } : { guestId: g.id }) }, orderBy: { createdAt: 'desc' }, include: { guest: { select: { name: true } } } })
-    return rows.map((w) => ({ id: w.id, author: w.guest?.name ?? null, mine: w.guestId === g.id, status: w.status as WishView['status'], seconds: Math.max(1, Math.round((w.durationMs ?? 0) / 1000)), peaks: w.peaks, at: w.createdAt.toISOString() }))
+    const rows = await this.db.wish.findMany({ where: { albumId: a.id, ...(g.role === 'COUPLE' ? { OR: [{ status: 'READY' }, { guestId: g.id }] } : { guestId: g.id }) }, orderBy: { createdAt: 'desc' }, include: { guest: { select: { name: true, animal: true } } } })
+    return rows.map((w) => ({ id: w.id, author: w.guest?.name ?? null, animal: animalOf(w.guest), mine: w.guestId === g.id, status: w.status as WishView['status'], seconds: Math.max(1, Math.round((w.durationMs ?? 0) / 1000)), peaks: w.peaks, at: w.createdAt.toISOString() }))
   }
   @Post()
   async add(@AlbumParam() a: Album, @GuestParam() g: Guest, @Body() body: unknown) {
     if (!a.wishes) throw forbidden('wishes_off')
+    requireName(a, g)
     if (!Buffer.isBuffer(body) || body.length < 500) throw badRequest('wish_broken')
     const room = await this.quota.album(a)
     if (room.readOnly) throw new AppError(402, 'read_only')

@@ -3,7 +3,7 @@ import type { Album, Guest, Prisma } from '@prisma/client'
 import * as argon2 from 'argon2'
 import type { Response } from 'express'
 import { limits } from '@app/config'
-import { commentInput, guestName, guestStart, leadInput, moderateInput, pinTry, reactionInput, reportInput, selectInput, subscribeInput, type AlbumPublic, type CommentView, type GalleryItem, type Locale, type PhotoDetail } from '@app/shared'
+import { commentInput, guestName, guestStart, leadInput, moderateInput, pinTry, reactionInput, reportInput, selectInput, subscribeInput, type AlbumPublic, type CommentView, type GalleryItem, type GuestFilterItem, type Locale, type PhotoDetail } from '@app/shared'
 import { hash, issueSigned, randomToken, safeEqual, verifySigned } from '../core/crypto'
 import { Db, isUnique } from '../core/db'
 import { env } from '../core/env'
@@ -19,15 +19,20 @@ import { ModerationService } from '../studio/moderation.service'
 import { ProfileService, studioView } from '../studio/profile.service'
 import { isEu } from '../studio/eu'
 import { isProfane } from './profanity'
+import { animalOf, claimName, requireName, type NameFields } from './claim-name'
 
 const DAYS = 365
 const VISIBLE: Prisma.PhotoWhereInput = { status: 'READY', visibility: 'VISIBLE', faceHidden: false }
-const itemSelect = { id: true, secret: true, width: true, height: true, thumbhash: true, takenAt: true, kind: true, durationMs: true, hls: true } as const
+const itemSelect = { id: true, secret: true, width: true, height: true, thumbhash: true, takenAt: true, kind: true, durationMs: true, hls: true, guestId: true } as const
 type ItemRow = Prisma.PhotoGetPayload<{ select: typeof itemSelect }>
-export const toItem = (album: Album, p: ItemRow): GalleryItem => ({
+/** `viewerId` marks the viewer's own items. The projector passes none, so it never shows whose photo is whose. */
+export const toItem = (album: Album, p: ItemRow, viewerId?: string): GalleryItem => ({
   id: p.id, r: Math.round((p.width! / p.height!) * 1000) / 1000, h: p.thumbhash ?? '', k: mediaPath(album, p), t: p.takenAt ? p.takenAt.getTime() : null,
   ...(p.kind === 'VIDEO' ? { v: Math.max(1, Math.round((p.durationMs ?? 0) / 1000)) } : {}), ...(p.hls ? { s: 1 as const } : {}),
+  ...(viewerId && p.guestId === viewerId ? { m: 1 as const } : {}),
 })
+const authorSelect = { select: { name: true, animal: true } } as const
+const named = (f: NameFields) => ({ name: f.name, animal: f.animal })
 
 @Controller('api/g/:token')
 export class GuestController {
@@ -61,9 +66,9 @@ export class GuestController {
       guestUploads: album.guestUploads && !q.readOnly, comments: album.comments, download: album.download, downloadScope: album.downloadScope, premoderate: album.premoderate, readOnly: q.readOnly, videoSeconds: album.videoSeconds,
       faces: album.faceSearchMode === 'A' && (env.FACES_EU_ENABLED || !isEu(album.photographer.country)) && !guest?.under16,
       counts: pinRequired ? { photographer: 0, guests: 0 } : { photographer: n('PHOTOGRAPHER'), guests: n('GUEST') }, version: String(album.version), pinRequired,
-      viewer: { role: guest ? (guest.role as 'GUEST' | 'COUPLE') : null, name: guest?.name ?? null, started: !!guest, under16: guest?.under16 ?? false, filesLeft: Math.max(0, limits.guestFiles - (guest?.files ?? 0)) },
+      viewer: { role: guest ? (guest.role as 'GUEST' | 'COUPLE') : null, name: guest?.name ?? null, animal: animalOf(guest), started: !!guest, under16: guest?.under16 ?? false, filesLeft: Math.max(0, limits.guestFiles - (guest?.files ?? 0)) },
       selection: guest?.role === 'COUPLE' ? { limit: album.selectionLimit, count: selected, sentAt: album.selectionSentAt?.toISOString() ?? null } : null,
-      wishes: { on: album.wishes && !q.readOnly && !pinRequired, count: wishes },
+      wishes: { on: album.wishes && !q.readOnly && !pinRequired, count: wishes }, nicknames: album.nicknames,
     }
   }
   @Get('version')
@@ -102,13 +107,21 @@ export class GuestController {
   async start(@AlbumParam() a: Album, @Body() body: unknown, @Req() req: AppRequest, @Res({ passthrough: true }) res: Response) {
     const v = parse(guestStart, body)
     if (v.name && isProfane(v.name)) throw badRequest('rude')
-    if (req.guest) { await this.db.guest.update({ where: { id: req.guest.id }, data: { ...(v.name ? { name: v.name } : {}), ...(v.under16 !== undefined ? { under16: v.under16 } : {}) } }); return }
+    const under16 = v.under16 !== undefined ? { under16: v.under16 } : {}
+    if (req.guest) {
+      const g = req.guest
+      // No name keeps the one the guest has: begin() starts a nameless session for reactions and faces.
+      if (!v.name) { const kept = await this.db.guest.update({ where: { id: g.id }, data: under16 }); return { name: kept.name, animal: animalOf(kept) } }
+      // A rename by this route counts against the same budget as PUT name.
+      if (v.name !== g.name) await this.redis.limit('name', [g.id], 10, 3600)
+      return named((await claimName(this.db, a, v, (f) => this.db.guest.update({ where: { id: g.id }, data: { ...f, ...under16 } }), g.id)).fields)
+    }
     // Generous per IP: a whole wedding can sit behind one router.
     await this.redis.limit('session', [`${a.id}:${req.ip}`], 400, 3600)
     await this.turnstile(v.turnstile, req.ip)
-    await this.createGuest(a, res, { name: v.name, under16: v.under16 ?? false })
+    return named((await claimName(this.db, a, v, (f) => this.createGuest(a, res, { ...f, under16: v.under16 ?? false }))).fields)
   }
-  private async createGuest(a: Album, res: Response, data: { name?: string | null; under16?: boolean; role?: 'GUEST' | 'COUPLE' }) {
+  private async createGuest(a: Album, res: Response, data: Partial<NameFields> & { under16?: boolean; role?: 'GUEST' | 'COUPLE' }) {
     const token = issueSigned()
     const guest = await this.db.guest.create({ data: { albumId: a.id, tokenHash: hash(token), ...data } })
     res.cookie(guestCookie(a), token, cookie(DAYS))
@@ -120,10 +133,12 @@ export class GuestController {
     if (!r.success) throw forbidden('robot')
   }
   @Put('name') @UseGuards(GuestGuard)
-  async rename(@GuestParam() g: Guest, @Body() body: unknown) {
+  async rename(@AlbumParam() a: Album, @GuestParam() g: Guest, @Body() body: unknown) {
     const v = parse(guestName, body)
+    await this.redis.limit('name', [g.id], 10, 3600)
     if (v.name && isProfane(v.name)) throw badRequest('rude')
-    await this.db.guest.update({ where: { id: g.id }, data: { name: v.name, ...(v.under16 !== undefined ? { under16: v.under16 } : {}) } })
+    const under16 = v.under16 !== undefined ? { under16: v.under16 } : {}
+    return named((await claimName(this.db, a, v, (f) => this.db.guest.update({ where: { id: g.id }, data: { ...f, ...under16 } }), g.id)).fields)
   }
 
   @Post('join') @HttpCode(200)
@@ -134,13 +149,17 @@ export class GuestController {
     if (typeof body?.invite !== 'string' || !safeEqual(body.invite, a.inviteToken)) throw badRequest('link_expired')
     const { name } = parse(guestName, { name: body.name }), signed = req.cookies?.[guestCookie(a)] as string | undefined
     if (name && isProfane(name)) throw badRequest('rude')
-    const known = signed ? await this.db.guest.updateMany({ where: { tokenHash: hash(signed), albumId: a.id }, data: { role: 'COUPLE', ...(name ? { name } : {}) } }) : { count: 0 }
-    if (!known.count) await this.createGuest(a, res, { role: 'COUPLE', name })
+    const known = signed ? await this.db.guest.findFirst({ where: { tokenHash: hash(signed), albumId: a.id } }) : null
+    if (known && !name) { await this.db.guest.update({ where: { id: known.id }, data: { role: 'COUPLE' } }); return { name: known.name, animal: animalOf(known) } }
+    const write = (f: NameFields) => (known ? this.db.guest.update({ where: { id: known.id }, data: { role: 'COUPLE', ...f } }) : this.createGuest(a, res, { role: 'COUPLE', ...f }))
+    return named((await claimName(this.db, a, { name }, write, known?.id)).fields)
   }
 
   @Get('items') @UseGuards(AlbumGuard)
-  async items(@AlbumParam() a: Album, @Query('section') section: string, @Query('limit') limit: string | undefined, @Req() req: AppRequest): Promise<{ version: string; items: GalleryItem[] }> {
+  async items(@AlbumParam() a: Album, @Query('section') section: string, @Query('limit') limit: string | undefined, @Query('guest') author: string | undefined, @Req() req: AppRequest): Promise<{ version: string; items: GalleryItem[] }> {
     const g = req.guest, couple = g?.role === 'COUPLE'
+    // "Shared by" is the couple's filter; anyone else asking gets the plain list.
+    const by = couple && author && (section === 'guests' || section === 'pending') ? { guestId: uuid(author) } : {}
     const orderBy: Prisma.PhotoOrderByWithRelationInput[] = [{ sortAt: 'asc' }, { id: 'asc' }]
     let where: Prisma.PhotoWhereInput
     if (section === 'photographer') where = { source: 'PHOTOGRAPHER', ...VISIBLE }
@@ -150,19 +169,29 @@ export class GuestController {
     else if (section === 'mine' && g) where = { ...VISIBLE, matches: { some: { guestId: g.id } } }
     else if (section === 'uploads' && g) where = { guestId: g.id, status: 'READY', visibility: { in: ['VISIBLE', 'PENDING'] } }
     else throw notFound()
-    const rows = await this.db.photo.findMany({ where: { albumId: a.id, ...where }, orderBy, select: itemSelect, ...(Number(limit) > 0 ? { take: Math.min(200, Math.floor(Number(limit))) } : {}) })
-    return { version: String(a.version), items: rows.map((p) => toItem(a, p)) }
+    const rows = await this.db.photo.findMany({ where: { albumId: a.id, ...where, ...by }, orderBy, select: itemSelect, ...(Number(limit) > 0 ? { take: Math.min(200, Math.floor(Number(limit))) } : {}) })
+    return { version: String(a.version), items: rows.map((p) => toItem(a, p, g?.id)) }
+  }
+  /** Guests whose photos everyone can see, with how many. Hidden and pending photos are not counted. */
+  @Get('guests') @UseGuards(CoupleGuard)
+  async guests(@AlbumParam() a: Album): Promise<GuestFilterItem[]> {
+    const counts = await this.db.photo.groupBy({ by: ['guestId'], where: { albumId: a.id, source: 'GUEST', guestId: { not: null }, ...VISIBLE }, _count: true })
+    const people = await this.db.guest.findMany({ where: { albumId: a.id, id: { in: counts.flatMap((c) => (c.guestId ? [c.guestId] : [])) } }, select: { id: true, name: true, animal: true } })
+    const count = new Map(counts.map((c) => [c.guestId, c._count]))
+    const collator = new Intl.Collator(a.locale)
+    return people.map((p) => ({ id: p.id, name: p.name, animal: animalOf(p), count: count.get(p.id) ?? 0 }))
+      .sort((x, y) => (x.name === null ? 1 : 0) - (y.name === null ? 1 : 0) || collator.compare(x.name ?? '', y.name ?? '') || x.id.localeCompare(y.id))
   }
   /** Favourites live on the device, so the page asks for the ids it remembers. */
   @Post('items') @HttpCode(200) @UseGuards(AlbumGuard)
-  async byIds(@AlbumParam() a: Album, @Body() body: { ids?: unknown }) {
+  async byIds(@AlbumParam() a: Album, @Body() body: { ids?: unknown }, @Req() req: AppRequest) {
     const ids = Array.isArray(body?.ids) ? body.ids.filter((x): x is string => typeof x === 'string' && /^[0-9a-f-]{36}$/i.test(x)).slice(0, 2000) : []
     const rows = await this.db.photo.findMany({ where: { albumId: a.id, id: { in: ids }, ...VISIBLE }, orderBy: [{ sortAt: 'asc' }, { id: 'asc' }], select: itemSelect })
-    return { version: String(a.version), items: rows.map((p) => toItem(a, p)) }
+    return { version: String(a.version), items: rows.map((p) => toItem(a, p, req.guest?.id)) }
   }
 
   private async visiblePhoto(a: Album, id: string, g?: Guest | null) {
-    const p = await this.db.photo.findFirst({ where: { id: uuid(id), albumId: a.id, status: 'READY' }, include: { guest: { select: { name: true } } } })
+    const p = await this.db.photo.findFirst({ where: { id: uuid(id), albumId: a.id, status: 'READY' }, include: { guest: authorSelect } })
     if (!p || p.visibility === 'QUARANTINED' || (p.faceHidden && g?.role !== 'COUPLE') || (p.visibility !== 'VISIBLE' && g?.role !== 'COUPLE' && !(g && p.guestId === g.id))) throw notFound()
     return p
   }
@@ -174,13 +203,13 @@ export class GuestController {
     const [reactions, mine, comments, sel] = await Promise.all([
       this.db.reaction.groupBy({ by: ['kind'], where: { photoId: p.id }, _count: true }),
       g ? this.db.reaction.findUnique({ where: { photoId_guestId: { photoId: p.id, guestId: g.id } } }) : null,
-      a.comments ? this.db.comment.findMany({ where: { photoId: p.id, visibility: 'VISIBLE' }, orderBy: { createdAt: 'asc' }, take: 500, include: { guest: { select: { name: true } } } }) : [],
+      a.comments ? this.db.comment.findMany({ where: { photoId: p.id, visibility: 'VISIBLE' }, orderBy: { createdAt: 'asc' }, take: 500, include: { guest: authorSelect } }) : [],
       g?.role === 'COUPLE' ? this.db.selection.findUnique({ where: { albumId_photoId: { albumId: a.id, photoId: p.id } } }) : null,
     ])
     return {
-      id: p.id, section: p.source === 'PHOTOGRAPHER' ? 'photographer' : 'guests', author: p.guest?.name ?? null, takenAt: p.takenAt?.toISOString() ?? null, mine: !!g && p.guestId === g.id, canDownload: this.canDownload(a, p.source),
+      id: p.id, section: p.source === 'PHOTOGRAPHER' ? 'photographer' : 'guests', author: p.guest?.name ?? null, authorAnimal: animalOf(p.guest), takenAt: p.takenAt?.toISOString() ?? null, mine: !!g && p.guestId === g.id, canDownload: this.canDownload(a, p.source),
       reactions: Object.fromEntries(reactions.map((r) => [r.kind, r._count])), myReaction: mine?.kind ?? null, selected: !!sel, note: sel?.note ?? null,
-      comments: comments.map((c): CommentView => ({ id: c.id, parentId: c.parentId, author: c.guest?.name ?? null, role: c.role, body: c.body, at: c.createdAt.toISOString(), mine: !!g && c.guestId === g.id })),
+      comments: comments.map((c): CommentView => ({ id: c.id, parentId: c.parentId, author: c.guest?.name ?? null, animal: animalOf(c.guest), role: c.role, body: c.body, at: c.createdAt.toISOString(), mine: !!g && c.guestId === g.id })),
     }
   }
   @Get('photos/:id/download') @UseGuards(AlbumGuard)
@@ -210,6 +239,7 @@ export class GuestController {
   @Post('photos/:id/comments') @UseGuards(GuestGuard)
   async comment(@AlbumParam() a: Album, @GuestParam() g: Guest, @Param('id') id: string, @Body() body: unknown, @Req() req: AppRequest) {
     if (!a.comments) throw forbidden('comments_off')
+    requireName(a, g)
     const v = parse(commentInput, body)
     await this.redis.limit('comment', [g.id], 20, 60)
     await this.redis.limit('comment-ip', [`${a.id}:${req.ip}`], 200, 60)

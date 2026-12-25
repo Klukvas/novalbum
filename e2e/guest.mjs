@@ -1,6 +1,10 @@
 /** Guest path on an emulated phone over 4G: open, upload, react, comment, reply, find yourself, download. */
 import { chromium, devices, DIR, ok, person, phoneFiles, studio, throttle, watch } from './kit.mjs'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+
+/** Ready-made guest names as the album shows them in Ukrainian. */
+const NICKNAMES = Object.values(JSON.parse(readFileSync(join(import.meta.dirname, '../apps/web/messages/uk.json'), 'utf8')).guest.nick)
 
 const only = process.argv[2]
 const s = await studio({ faces: true })
@@ -19,7 +23,10 @@ for (const [label, device] of [['android', devices['Pixel 7']], ['iphone', devic
   ok(!(await page.locator('dialog[open]').count()), 'album opens without a dialog or sign-in')
   await page.getByRole('button', { name: 'Додати фото' }).first().tap(); await page.waitForTimeout(400); await shot('1-pick')
   await page.getByTestId('gallery').setInputFiles(files)
-  await page.getByLabel('Ім’я').fill('Ірина'); await shot('2-name'); await page.getByRole('button', { name: 'Готово' }).tap()
+  const step = page.getByRole('dialog', { name: 'Як вас підписати?' }), field = step.getByLabel('Ім’я', { exact: true }); await field.waitFor()
+  const first = await field.inputValue(); ok(NICKNAMES.includes(first), `the name field comes filled with a ready-made name (${first})`)
+  await step.getByRole('button', { name: 'Інше ім’я' }).tap(); const second = await field.inputValue(); ok(second !== first && NICKNAMES.includes(second), `"another name" picks a different one (${second})`)
+  const done = step.getByRole('button', { name: 'Готово' }); ok(await done.isEnabled(), 'Done works without typing'); await shot('2-name'); await done.tap()
   await page.locator('.up-cell').first().waitFor(); await page.waitForTimeout(1200); await shot('3-uploading')
   await page.getByRole('heading', { name: 'Готово' }).waitFor({ timeout: 90_000 }); await shot('4-uploaded')
   ok((await page.locator('.up .msg').count()) === 0, `${files.length} files uploaded without errors, HEIC and MOV included`)
@@ -33,6 +40,7 @@ for (const [label, device] of [['android', devices['Pixel 7']], ['iphone', devic
   await page.getByRole('button', { name: 'Додати в обране' }).or(page.getByRole('button', { name: 'В обране' })).tap()
   const text = `Яке світло, ${label}`
   await page.getByPlaceholder('Написати коментар').fill(text); await page.getByRole('button', { name: 'Надіслати', exact: true }).tap(); await page.getByText(text).waitFor()
+  ok(!(await step.count()), 'the comment goes out without asking for a name again')
   await page.locator('.talk > div', { hasText: text }).getByRole('button', { name: 'Відповісти' }).first().tap()
   await page.getByPlaceholder('Написати коментар').fill('І люди чудові'); await page.getByRole('button', { name: 'Надіслати', exact: true }).tap(); await page.locator('.reply', { hasText: 'І люди чудові' }).last().waitFor(); await page.waitForTimeout(400); await shot('6-lightbox')
   ok(await page.getByRole('button', { name: 'Прибрати з обраного' }).getAttribute('aria-pressed') === 'true', 'heart, comment and reply are saved')

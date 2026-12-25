@@ -1,0 +1,170 @@
+import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { afterAll, beforeAll, describe, expect, test } from 'vitest'
+import { nameKey } from '@app/shared'
+import { album, Client, guest, jpeg, start, studio, until, upload } from './world'
+
+let w: Awaited<ReturnType<typeof start>>
+beforeAll(async () => { w = await start({ workers: true }) })
+afterAll(() => w.stop())
+
+/** A guest who asked for `name`; returns the client and the name the album gave back. */
+async function named(token: string, name: string | null, animal?: string) {
+  const c = new Client(), r = await c.post(`/g/${token}/session`, { name, animal })
+  if (r.status !== 200) throw new Error(`session ${r.status} ${JSON.stringify(r.body)}`)
+  return Object.assign(c, { name: r.body.name as string | null, animal: r.body.animal as string | null })
+}
+async function ready(c: Client, base: string) {
+  const { file } = await upload(c, base, await jpeg())
+  await until(async () => (await w.db.photo.findUnique({ where: { id: file.id } }))?.status === 'READY')
+  return file.id
+}
+const items = async (c: Client, token: string, query: string) => (await c.get(`/g/${token}/items?${query}`)).body.items as { id: string; m?: 1 }[]
+
+describe('one name per album', () => {
+  test('equal names get a number, case and look-alike letters included', async () => {
+    const s = await studio(), a = await album(s)
+    const names = []
+    for (const n of ['Оля', 'оля', ' ОЛЯ ', 'Oля']) names.push((await named(a.token, n)).name) // the last one starts with a Latin O
+    expect(names).toEqual(['Оля', 'оля 2', 'ОЛЯ 3', 'Oля 4'])
+    // Another album has its own names.
+    expect((await named((await album(await studio())).token, 'Оля')).name).toBe('Оля')
+  })
+  test('"Оля 2" taken gives "Оля 3", never "Оля 2 2"', async () => {
+    const a = await album(await studio())
+    await named(a.token, 'Оля'); await named(a.token, 'Оля 2')
+    expect((await named(a.token, 'Оля 2')).name).toBe('Оля 3')
+    expect((await named(a.token, 'Оля')).name).toBe('Оля 4')
+  })
+  test('a long name is cut so the number still fits 40 characters', async () => {
+    const a = await album(await studio()), long = 'Олександра-Вікторія Шевченко-Коваленко Л' // 40
+    expect([...long].length).toBe(40)
+    await named(a.token, long)
+    const second = (await named(a.token, long)).name!
+    expect([...second].length).toBe(40); expect(second.endsWith(' 2')).toBe(true)
+    expect((await named(a.token, long)).name).toMatch(/ 3$/)
+  })
+  test('ten guests asking for the same nickname at once all get different names', async () => {
+    const a = await album(await studio())
+    const r = await Promise.all(Array.from({ length: 10 }, () => new Client().post(`/g/${a.token}/session`, { name: 'Весела видра', animal: 'otter' })))
+    expect(r.map((x) => x.status)).toEqual(Array(10).fill(200))
+    expect(new Set(r.map((x) => x.body.name)).size).toBe(10)
+    expect(r.every((x) => x.body.animal === 'otter')).toBe(true)
+  })
+  test('renaming: own name stays, the old name is free again, clashes get a number on every path', async () => {
+    const s = await studio(), a = await album(s), olia = await named(a.token, 'Оля'), marta = await named(a.token, 'Марта')
+    expect((await olia.put(`/g/${a.token}/name`, { name: 'Оля' })).body).toEqual({ name: 'Оля', animal: null })
+    expect((await marta.put(`/g/${a.token}/name`, { name: 'оля' })).body.name).toBe('оля 2')
+    expect((await marta.post(`/g/${a.token}/session`, { name: 'Оля' })).body.name).toBe('Оля 2') // the update path keeps its own key
+    expect((await olia.put(`/g/${a.token}/name`, { name: 'Ірина' })).body.name).toBe('Ірина')
+    expect((await (await named(a.token, null)).put(`/g/${a.token}/name`, { name: 'Оля' })).body.name).toBe('Оля')
+    // The couple joining with a taken name, both new and from a known device.
+    expect((await new Client().post(`/g/${a.token}/join`, { invite: a.invite, name: 'Ірина' })).body.name).toBe('Ірина 2')
+    const known = await named(a.token, null)
+    expect((await known.post(`/g/${a.token}/join`, { invite: a.invite, name: 'Ірина' })).body.name).toBe('Ірина 3')
+    expect((await known.get(`/g/${a.token}`)).body.viewer).toMatchObject({ role: 'COUPLE', name: 'Ірина 3' })
+  })
+  test('rude names, unknown animals and too many renames are refused', async () => {
+    const a = await album(await studio()), g = await named(a.token, 'Оля')
+    expect((await new Client().post(`/g/${a.token}/session`, { name: 'хуй' })).body).toMatchObject({ error: 'rude' })
+    expect((await new Client().post(`/g/${a.token}/session`, { name: 'Кіт', animal: 'dragon' })).body).toMatchObject({ error: 'invalid_input', fields: ['animal'] })
+    for (let i = 0; i < 10; i++) expect((await g.put(`/g/${a.token}/name`, { name: `Оля ${i + 10}` })).status).toBe(200)
+    expect((await g.put(`/g/${a.token}/name`, { name: 'Оля' })).status).toBe(429)
+    // The session route shares the budget for renames, but resending the current name is not a rename.
+    expect((await g.post(`/g/${a.token}/session`, { name: 'Оля' })).status).toBe(429)
+    expect((await g.post(`/g/${a.token}/session`, { name: 'Оля 19' })).status).toBe(200)
+  })
+  test('the SQL backfill of the migration builds the same key as nameKey()', async () => {
+    const a = await album(await studio())
+    const samples = ['  Андрій   К. ', 'ОЛЕНА', 'Oлeг', "Д'Артаньян", "O'Connor", 'Ｚｏｓｉａ', 'Zażółć Gęślą', 'Ірина\u200b', 'ŁUKASZ', 'Ґанна Є.', 'Bob\u00ad', 'Ann\tMarie', 'Весела видра 2', 'Сором’язливий зайчик']
+    for (const name of samples) await w.db.guest.create({ data: { albumId: a.id, tokenHash: randomUUID(), name } })
+    const sql = readFileSync(join(__dirname, '../prisma/migrations/0008_guest_identity/migration.sql'), 'utf8')
+    const backfill = /WITH cleaned AS[\s\S]*?r\.n = 1;/.exec(sql)![0].replace('WHERE name IS NOT NULL', `WHERE name IS NOT NULL AND "albumId" = '${a.id}'::uuid`)
+    await w.db.$executeRawUnsafe(backfill)
+    const rows = await w.db.guest.findMany({ where: { albumId: a.id }, select: { name: true, nameKey: true } })
+    expect(rows.map((r) => [r.name, r.nameKey])).toEqual(rows.map((r) => [r.name, nameKey(r.name!)]))
+  })
+})
+
+describe('what guests see', () => {
+  test('ready-made names carry an animal; with nicknames off the animal is dropped', async () => {
+    const s = await studio(), a = await album(s), g = await named(a.token, 'Мудра сова', 'owl')
+    expect((await g.get(`/g/${a.token}`)).body).toMatchObject({ nicknames: true, viewer: { name: 'Мудра сова', animal: 'owl' } })
+    const photo = await ready(g, `/g/${a.token}`)
+    await g.post(`/g/${a.token}/photos/${photo}/comments`, { body: 'Гарно!' })
+    const detail = (await g.get(`/g/${a.token}/photos/${photo}`)).body
+    expect(detail).toMatchObject({ author: 'Мудра сова', authorAnimal: 'owl', mine: true, comments: [{ author: 'Мудра сова', animal: 'owl', mine: true }] })
+    const studioRow = (await s.get(`/studio/albums/${a.id}/photos?filter=guests`)).body[0]
+    expect(studioRow).toMatchObject({ author: 'Мудра сова', animal: 'owl', guestId: expect.any(String) })
+    expect((await s.get(`/studio/albums/${a.id}/comments`)).body[0]).toMatchObject({ animal: 'owl' })
+    // Typed names have no animal.
+    expect((await g.put(`/g/${a.token}/name`, { name: 'Андрій К.', animal: null })).body).toEqual({ name: 'Андрій К.', animal: null })
+    const b = await album(await studio(), { nicknames: false })
+    expect((await named(b.token, 'Мудра сова', 'owl')).animal).toBeNull()
+  })
+  test('only the uploader sees "mine" on a tile, never the projector', async () => {
+    const s = await studio(), a = await album(s), olia = await named(a.token, 'Оля'), other = await named(a.token, 'Ігор')
+    const couple = new Client(); await couple.post(`/g/${a.token}/join`, { invite: a.invite, name: 'Леся' })
+    const photo = await ready(olia, `/g/${a.token}`)
+    expect(await items(olia, a.token, 'section=guests')).toMatchObject([{ id: photo, m: 1 }])
+    expect((await olia.post(`/g/${a.token}/items`, { ids: [photo] })).body.items[0].m).toBe(1)
+    for (const c of [other, couple, new Client()]) expect((await items(c, a.token, 'section=guests'))[0]!.m).toBeUndefined()
+    const live = (await s.get(`/studio/albums/${a.id}`)).body.live.split('/').pop()
+    const projector = (await new Client().get(`/live/${live}?mode=guests`)).body.items
+    expect(projector).toHaveLength(1); expect(projector[0].m).toBeUndefined()
+  })
+})
+
+describe('the couple filters by guest', () => {
+  test('list, counts and items only for the couple, all inside the album', async () => {
+    const s = await studio(), a = await album(s), olia = await named(a.token, 'Оля', undefined), igor = await named(a.token, 'Весела видра', 'otter')
+    const couple = new Client(); await couple.post(`/g/${a.token}/join`, { invite: a.invite, name: 'Леся' })
+    const [p1, p2] = [await ready(olia, `/g/${a.token}`), await ready(olia, `/g/${a.token}`)], p3 = await ready(igor, `/g/${a.token}`)
+    await w.db.photo.update({ where: { id: p2 }, data: { visibility: 'HIDDEN' } })
+    const list = (await couple.get(`/g/${a.token}/guests`)).body
+    const oliaId = list.find((x: { name: string }) => x.name === 'Оля').id
+    expect(list).toEqual([{ id: expect.any(String), name: 'Весела видра', animal: 'otter', count: 1 }, { id: oliaId, name: 'Оля', animal: null, count: 1 }])
+    expect((await items(couple, a.token, `section=guests&guest=${oliaId}`)).map((x) => x.id)).toEqual([p1])
+    expect((await couple.get(`/g/${a.token}/items?section=guests&guest=nope`)).status).toBe(404)
+    // A guest of another album filters to nothing here.
+    const b = await album(await studio()), elsewhere = await named(b.token, 'Оля'), elsewhereId = (await w.db.guest.findFirstOrThrow({ where: { albumId: b.id } })).id
+    await ready(elsewhere, `/g/${b.token}`)
+    expect(await items(couple, a.token, `section=guests&guest=${elsewhereId}`)).toEqual([])
+    // Ordinary guests cannot list guests, and their filter is ignored.
+    expect((await igor.get(`/g/${a.token}/guests`)).status).toBe(403)
+    expect((await items(igor, a.token, `section=guests&guest=${oliaId}`)).map((x) => x.id).sort()).toEqual([p1, p3].sort())
+  })
+})
+
+describe('nicknames off', () => {
+  test('a guest without a name cannot comment, upload or record; the studio and named guests can', async () => {
+    const s = await studio(), a = await album(s, { nicknames: false }), base = `/g/${a.token}`
+    const photo = await ready(s, `/studio/albums/${a.id}`)
+    const nameless = await named(a.token, null)
+    expect((await nameless.get(base)).body).toMatchObject({ nicknames: false, viewer: { name: null, started: true } })
+    expect((await nameless.post(`${base}/photos/${photo}/comments`, { body: 'Привіт' })).body).toMatchObject({ error: 'name_required' })
+    expect((await nameless.post(`${base}/uploads`, { files: [] })).body).toMatchObject({ error: 'name_required' })
+    expect((await nameless.post(`${base}/wishes`, Buffer.alloc(600, 1))).body).toMatchObject({ error: 'name_required' })
+    const couple = new Client(); await couple.post(`${base}/join`, { invite: a.invite })
+    expect((await couple.post(`${base}/photos/${photo}/comments`, { body: 'Дякуємо' })).body).toMatchObject({ error: 'name_required' })
+    await nameless.put(`${base}/name`, { name: 'Андрій К.' })
+    expect((await nameless.post(`${base}/photos/${photo}/comments`, { body: 'Привіт' })).status).toBe(201)
+    await upload(nameless, base, await jpeg())
+  })
+  test('a template carries the setting', async () => {
+    const s = await studio(), a = await album(s, { nicknames: false })
+    await w.db.subscription.update({ where: { photographerId: s.id }, data: { planId: 'pro', status: 'ACTIVE' } })
+    expect((await s.put(`/studio/albums/${a.id}/template`, {})).status).toBe(200)
+    expect((await s.get(`/studio/albums/${(await album(s)).id}`)).body.nicknames).toBe(false)
+  })
+})
+
+test('an email given in the name step reaches the guest when the photos are announced', async () => {
+  const s = await studio(), a = await album(s), g = await guest(a.token, 'Весела видра')
+  expect((await g.post(`/g/${a.token}/subscribe`, { email: 'otter@example.com', consent: true })).status).toBe(200)
+  expect(await w.db.subscriber.findFirstOrThrow({ where: { albumId: a.id } })).toMatchObject({ role: 'GUEST', email: 'otter@example.com' })
+  await ready(s, `/studio/albums/${a.id}`)
+  expect((await s.post(`/studio/albums/${a.id}/announce`, { stage: 'PEEK' })).body).toEqual({ sent: 1 })
+  expect((await w.db.subscriber.findFirstOrThrow({ where: { albumId: a.id } })).notifiedPeek).not.toBeNull()
+})

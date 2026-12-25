@@ -36,6 +36,14 @@ Overviews of directions A and B are in `design/directions/` for reference only.
 - Capture time is shown under spreads only. If EXIF has no time, omit the caption.
 - Spreads request the large preview, dense rows the grid preview.
 
+## Avatars
+`<Avatar>` in `apps/web/src/ui/avatar.tsx`, silhouettes in `apps/web/src/ui/animals.tsx`. Approved with the guest nicknames (2026-12-24).
+- **What it is.** A small round mark next to a guest's name, in comments, wishes and author lines. The "shared by" filters are native selects and show names only, no avatars. It never stands alone: the name carries the meaning, so the mark is hidden from screen readers. Sizes: 24, 32 and 40 px.
+- **Animal silhouettes.** A guest who keeps a ready-made nickname ("Cheerful otter") gets that animal. The silhouettes are functional identity marks, the one exception to the ban on decorative illustration: they tell guests apart and match the name, they do not decorate. One family: solid shapes in a 24×24 box, details cut out as negative space, round ends, kept inside the disc. `--ink-2` on `--raised` (5.2:1 light, 5.8:1 dark). A new animal is drawn in the same family and checked at 24 px in both themes.
+- **Initials.** A typed name, or any name once the photographer turns nicknames off, shows up to two initials ("Андрій К." → "АК"); the 24 px mark shows one. The disc takes one of four neutral tones picked from the name, built only from tokens (`--raised`, `--line`, a mix of `--ink-2` and `--line`, `--ink-2`), each at least 4.5:1 with its letters in both themes. No hues: colour stays with photos and flags.
+- A guest without a name gets a neutral head-and-shoulders mark, never an empty disc.
+- No emoji, photos, gradients or coloured rings. A 1 px `--line` hairline keeps light discs visible on light surfaces.
+
 ## Sharing
 - One sheet for every link: Telegram, Viber, WhatsApp, copy, other apps. Plain links with icons from our set, no logos or colours of the messengers.
 - The story card is 1080×1920 and is drawn on the phone from the album's own fonts, theme and accent. Text stays between 250 and 1590 px, where apps do not cover it. Portraits lean on the right edge, landscapes run edge to edge.

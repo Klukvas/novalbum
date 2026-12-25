@@ -2,12 +2,14 @@
 import Link from 'next/link'
 import { Check, Circle, Upload } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { FILTER_MAX_WIDTH, guestLabels } from '@/guest/filter'
 import { api } from '@/lib/api'
 import { imageUrl, useConfig } from '@/lib/config'
 import { dayText, localClock, num } from '@/lib/format'
 import { ACCEPT } from '@/lib/uploader'
-import { Confirm, Field, useErrorText, useToast } from '@/ui/controls'
+import { Avatar } from '@/ui/avatar'
+import { Confirm, Field, Select, useErrorText, useToast } from '@/ui/controls'
 import { Title } from './albums'
 import { Grid } from './grid'
 import { MoveCard, MoveSheet, moving } from './move'
@@ -18,6 +20,7 @@ import { Interrupted, keepRoots } from './resume'
 import { InviteSheet, QrActions } from './share'
 import { useStudio } from './shell'
 import type { AlbumFull, PhotoRow } from './types'
+import type { Animal } from '@app/shared'
 
 type Tab = 'photographer' | 'guests' | 'pending' | 'selection' | 'comments' | 'reports' | 'hidden' | 'settings'
 const LABEL = { photographer: 'tabPhotographer', guests: 'tabGuests', pending: 'tabPending', selection: 'tabSelection', comments: 'tabComments', reports: 'tabReports', hidden: 'tabHidden', settings: 'tabSettings' } as const
@@ -79,13 +82,32 @@ const Empty = ({ title, text, children }: { title: string; text?: string; childr
 const Loading = () => <div className="stack" aria-hidden><div className="sk" style={{ height: 168 }} /><div className="sk" style={{ height: 168 }} /></div>
 function useRows<T>(path: string, tick = 0) { const [rows, set] = useState<T | null>(null), toast = useToast(), text = useErrorText(); const load = useCallback(() => api<T>('GET', path).then(set, (e) => toast(text(e))), [path, toast, text]); useEffect(() => { void load() }, [load, tick]); return [rows, load] as const }
 
+/** Guests who own at least one of these rows, most photos first. Built on the client: the rows are already loaded. */
+function guestsOf(rows: PhotoRow[]) {
+  const by = new Map<string, { id: string; name: string | null; count: number }>()
+  for (const r of rows) if (r.guestId) { const g = by.get(r.guestId); by.set(r.guestId, { id: r.guestId, name: r.author, count: (g?.count ?? 0) + 1 }) }
+  return [...by.values()].sort((x, y) => y.count - x.count || (x.name ?? '').localeCompare(y.name ?? ''))
+}
+function GuestFilter({ rows, value, onChange }: { rows: PhotoRow[]; value: string; onChange: (guestId: string) => void }) {
+  const t = useTranslations('studio'), l = useLocale(), guests = useMemo(() => guestsOf(rows), [rows])
+  // One guest leaves nothing to choose; a chosen guest keeps the control so it can be cleared.
+  if (guests.length < 2 && !value) return null
+  const labels = guestLabels(guests, t('guestNameless'), (n) => t('guestNamelessN', { n }))
+  return <div style={{ maxWidth: FILTER_MAX_WIDTH, marginBottom: 16 }}><Select label={t('guestFilter')} value={value} onChange={(e) => onChange(e.target.value)}><option value="">{t('guestFilterAll')}</option>{guests.map((g) => <option key={g.id} value={g.id}>{`${labels.get(g.id)} (${num(g.count, l)})`}</option>)}</Select></div>
+}
+
 function Photos({ a, filter, tick, onChange, onAdd, onCard, onMove }: { a: AlbumFull; filter: 'photographer' | 'guests' | 'pending' | 'hidden'; tick: number; onChange: () => Promise<void>; onAdd: () => void; onCard: () => void; onMove?: () => void }) {
-  const t = useTranslations('studio'), tc = useTranslations('common'), toast = useToast(), text = useErrorText(), path = `/studio/albums/${a.id}`, [rows, load] = useRows<PhotoRow[]>(`${path}/photos?filter=${filter}`, tick), [picked, setPicked] = useState<Set<string>>(new Set()), [reason, setReason] = useState('')
+  const t = useTranslations('studio'), tc = useTranslations('common'), toast = useToast(), text = useErrorText(), path = `/studio/albums/${a.id}`, [rows, load] = useRows<PhotoRow[]>(`${path}/photos?filter=${filter}`, tick), [picked, setPicked] = useState<Set<string>>(new Set()), [reason, setReason] = useState(''), [guest, setGuest] = useState('')
+  const byGuest = filter !== 'photographer'
+  // After moderation the chosen guest may have no photos left in this view; fall back to everyone.
+  const chosen = byGuest && guest && rows?.some((r) => r.guestId === guest) ? guest : ''
+  const shown = useMemo(() => (rows && chosen ? rows.filter((r) => r.guestId === chosen) : rows), [rows, chosen])
+  const choose = (id: string) => { setGuest(id); setPicked(new Set()) }
   const act = async (action: 'APPROVE' | 'HIDE' | 'DELETE') => { try { const ids = [...picked]; for (let i = 0; i < ids.length; i += 500) await api('POST', `${path}/moderate`, { target: 'PHOTO', ids: ids.slice(i, i + 500), action, reason: reason || null }); setPicked(new Set()); setReason(''); await onChange(); await load() } catch (e) { toast(text(e)) } }
-  if (!rows) return <Loading />
+  if (!rows || !shown) return <Loading />
   if (!rows.length) return filter === 'photographer' ? <Empty title={t('emptyPhotos')} text={t('emptyPhotosText')}><button type="button" className="btn" onClick={onAdd}>{t('upload')}</button>{onMove && <button type="button" className="link" onClick={onMove}>{t('move')}</button>}</Empty> : filter === 'guests' ? <Empty title={t('emptyGuests')} text={t('emptyGuestsText')}><button type="button" className="btn" onClick={onCard}>{t('cardOpen')}</button></Empty> : <Empty title={t(filter === 'pending' ? 'emptyPending' : 'emptyHidden')} />
-  return <><Grid items={rows.map((p) => ({ ...p, tag: p.visibility === 'HIDDEN' && filter !== 'hidden' ? t('tabHidden') : p.visibility === 'PENDING' && filter !== 'pending' ? t('tabPending') : p.author }))} picked={picked} setPicked={setPicked} />
-    {picked.size > 0 && <div className="dock" role="toolbar"><span className="num t-b">{t('selected', { n: picked.size })}</span><button type="button" className="link" onClick={() => setPicked(picked.size === rows.length ? new Set() : new Set(rows.map((r) => r.id)))}>{t(picked.size === rows.length ? 'clear' : 'selectAll')}</button><input className="input" style={{ width: 'min(260px,100%)' }} aria-label={t('reason')} placeholder={t('reason')} title={t('reasonHint')} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} /><span className="grow" />
+  return <>{byGuest && <GuestFilter rows={rows} value={chosen} onChange={choose} />}<Grid items={shown.map((p) => ({ ...p, tag: p.visibility === 'HIDDEN' && filter !== 'hidden' ? t('tabHidden') : p.visibility === 'PENDING' && filter !== 'pending' ? t('tabPending') : p.author }))} picked={picked} setPicked={setPicked} />
+    {picked.size > 0 && <div className="dock" role="toolbar"><span className="num t-b">{t('selected', { n: picked.size })}</span><button type="button" className="link" onClick={() => setPicked(picked.size === shown.length ? new Set() : new Set(shown.map((r) => r.id)))}>{t(picked.size === shown.length ? 'clear' : 'selectAll')}</button><input className="input" style={{ width: 'min(260px,100%)' }} aria-label={t('reason')} placeholder={t('reason')} title={t('reasonHint')} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} /><span className="grow" />
       {picked.size === 1 && !rows.find((r) => picked.has(r.id))?.video && <button type="button" className="btn quiet" onClick={() => void api('PUT', path, { coverId: [...picked][0] }).then(() => { toast(t('coverSet')); setPicked(new Set()); void onChange() }, (e) => toast(text(e)))}>{t('setCover')}</button>}
       {filter !== 'photographer' && <button type="button" className="btn" onClick={() => void act('APPROVE')}>{tc(filter === 'pending' ? 'approve' : 'show')}</button>}{filter !== 'hidden' && <button type="button" className="btn quiet" onClick={() => void act('HIDE')}>{tc('hide')}</button>}<Confirm ask={tc('sure')} onConfirm={() => void act('DELETE')}>{tc('delete')}</Confirm></div>}</>
 }
@@ -99,11 +121,11 @@ function Selection({ a, onChange, onInvite }: { a: AlbumFull; onChange: () => Pr
     <Grid items={d.items.map((i) => ({ ...i, tag: i.name }))} picked={picked} setPicked={setPicked} /></div>
 }
 function Comments({ a, onChange }: { a: AlbumFull; onChange: () => Promise<void> }) {
-  const t = useTranslations('studio'), tc = useTranslations('common'), tg = useTranslations('guest'), l = useLocale(), path = `/studio/albums/${a.id}`, [rows, load] = useRows<{ id: string; body: string; at: string; visibility: string; author: string | null; role: string; photo: { id: string; k: string } }[]>(`${path}/comments`), { media } = useConfig(), toast = useToast(), text = useErrorText()
+  const t = useTranslations('studio'), tc = useTranslations('common'), tg = useTranslations('guest'), l = useLocale(), path = `/studio/albums/${a.id}`, [rows, load] = useRows<{ id: string; body: string; at: string; visibility: string; author: string | null; animal: Animal | null; role: string; photo: { id: string; k: string } }[]>(`${path}/comments`), { media } = useConfig(), toast = useToast(), text = useErrorText()
   const act = (id: string, action: string) => void api('POST', `${path}/moderate`, { target: 'COMMENT', ids: [id], action, reason: null }).then(async () => { await load(); await onChange() }, (e) => toast(text(e)))
   if (!rows) return <Loading />
   if (!rows.length) return <Empty title={t('emptyComments')} />
-  return <div>{rows.map((c) => <div className="row-li" key={c.id}><a className="pic" href={`${a.link}?p=${c.photo.id}`} target="_blank" rel="noopener"><img src={imageUrl(media, c.photo.k, 't')} alt={tg('altPhotographer')} loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /></a><div style={{ minWidth: 0, opacity: c.visibility === 'VISIBLE' ? 1 : 0.6 }}><p><b className="t-b">{c.author ?? (c.role === 'COUPLE' ? tg('coupleRole') : tc('guest'))}</b> <span className="mute num t-s">{localClock(c.at, l)}{c.visibility !== 'VISIBLE' && `, ${tg('hidden').toLowerCase()}`}</span></p><p style={{ overflowWrap: 'anywhere' }}>{c.body}</p></div><div className="st-actions" style={{ gap: 20 }}><button type="button" className="link" onClick={() => act(c.id, c.visibility === 'VISIBLE' ? 'HIDE' : 'APPROVE')}>{tc(c.visibility === 'VISIBLE' ? 'hide' : 'show')}</button><Confirm className="link" ask={tc('sure')} onConfirm={() => act(c.id, 'DELETE')}>{tc('delete')}</Confirm></div></div>)}</div>
+  return <div>{rows.map((c) => <div className="row-li" key={c.id}><a className="pic" href={`${a.link}?p=${c.photo.id}`} target="_blank" rel="noopener"><img src={imageUrl(media, c.photo.k, 't')} alt={tg('altPhotographer')} loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /></a><div style={{ minWidth: 0, opacity: c.visibility === 'VISIBLE' ? 1 : 0.6 }}><p className="row wrap" style={{ gap: 8 }}><Avatar name={c.author} animal={c.animal} nicknames={a.nicknames} size="sm" /><b className="t-b">{c.author ?? (c.role === 'COUPLE' ? tg('coupleRole') : tc('guest'))}</b><span className="mute num t-s">{localClock(c.at, l)}{c.visibility !== 'VISIBLE' && `, ${tg('hidden').toLowerCase()}`}</span></p><p style={{ overflowWrap: 'anywhere' }}>{c.body}</p></div><div className="st-actions" style={{ gap: 20 }}><button type="button" className="link" onClick={() => act(c.id, c.visibility === 'VISIBLE' ? 'HIDE' : 'APPROVE')}>{tc(c.visibility === 'VISIBLE' ? 'hide' : 'show')}</button><Confirm className="link" ask={tc('sure')} onConfirm={() => act(c.id, 'DELETE')}>{tc('delete')}</Confirm></div></div>)}</div>
 }
 function Reports({ a, onChange }: { a: AlbumFull; onChange: () => Promise<void> }) {
   const t = useTranslations('studio'), tc = useTranslations('common'), tg = useTranslations('guest'), path = `/studio/albums/${a.id}`, [rows, load] = useRows<{ target: string; targetId: string; reasons: { reason: 'ME' | 'OFFENSIVE' | 'ILLEGAL' | 'OTHER'; note: string | null }[]; k: string | null; body: string | null; hidden: boolean }[]>(`${path}/reports`), { media } = useConfig(), toast = useToast(), text = useErrorText()
