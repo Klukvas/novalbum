@@ -65,6 +65,17 @@ describe('one name per album', () => {
     expect((await known.post(`/g/${a.token}/join`, { invite: a.invite, name: 'Ірина' })).body.name).toBe('Ірина 3')
     expect((await known.get(`/g/${a.token}`)).body.viewer).toMatchObject({ role: 'COUPLE', name: 'Ірина 3' })
   })
+  test('the couple on a second device keeps their name, a guest asking for it still gets a number', async () => {
+    const a = await album(await studio()), join = (c: Client) => c.post(`/g/${a.token}/join`, { invite: a.invite, name: 'Леся' })
+    const first = new Client(), second = new Client()
+    expect((await join(first)).body.name).toBe('Леся')
+    expect((await join(second)).body.name).toBe('Леся')
+    expect((await second.get(`/g/${a.token}`)).body.viewer).toMatchObject({ role: 'COUPLE', name: 'Леся' })
+    expect((await named(a.token, 'Леся')).name).toBe('Леся 2')
+    // A known device joining shares the name as well.
+    const known = await named(a.token, null)
+    expect((await join(known)).body.name).toBe('Леся')
+  })
   test('rude names, unknown animals and too many renames are refused', async () => {
     const a = await album(await studio()), g = await named(a.token, 'Оля')
     expect((await new Client().post(`/g/${a.token}/session`, { name: 'хуй' })).body).toMatchObject({ error: 'rude' })

@@ -40,5 +40,5 @@ export function Reset() {
 export function Verify() {
   const t = useTranslations('auth'), te = useTranslations('errors'), l = useLocale(), [state, setState] = useState<'wait' | 'ok' | 'bad'>('wait'), once = useRef(false)
   useEffect(() => { if (once.current) return; once.current = true; api('POST', '/auth/verify', { token: new URLSearchParams(location.search).get('token') }).then(() => setState('ok'), (e) => { errorCode(e); setState('bad') }) }, [])
-  return <Frame title={t(state === 'ok' ? 'verifyDone' : 'checking')} text={state === 'bad' ? te('link_expired') : undefined}>{state !== 'wait' && <Link className="btn" style={{ justifySelf: 'start' }} href={`/${l}/studio`}>{t('toStudio')}</Link>}</Frame>
+  return <Frame title={t(state === 'ok' ? 'verifyDone' : state === 'bad' ? 'verifyFailed' : 'checking')} text={state === 'bad' ? te('link_expired') : undefined}>{state !== 'wait' && <Link className="btn" style={{ justifySelf: 'start' }} href={`/${l}/studio`}>{t('toStudio')}</Link>}</Frame>
 }

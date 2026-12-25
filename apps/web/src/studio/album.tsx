@@ -5,6 +5,8 @@ import { useLocale, useTranslations } from 'next-intl'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { FILTER_MAX_WIDTH, guestLabels } from '@/guest/filter'
 import { api } from '@/lib/api'
+import { sortGuests } from '@/lib/guest-order'
+import { intoView } from '@/lib/into-view'
 import { imageUrl, useConfig } from '@/lib/config'
 import { dayText, localClock, num } from '@/lib/format'
 import { ACCEPT } from '@/lib/uploader'
@@ -25,7 +27,6 @@ import type { Animal } from '@app/shared'
 type Tab = 'photographer' | 'guests' | 'pending' | 'selection' | 'comments' | 'reports' | 'hidden' | 'settings'
 const LABEL = { photographer: 'tabPhotographer', guests: 'tabGuests', pending: 'tabPending', selection: 'tabSelection', comments: 'tabComments', reports: 'tabReports', hidden: 'tabHidden', settings: 'tabSettings' } as const
 
-const intoView = (el: HTMLElement | null) => { const p = el?.parentElement; if (p && el) p.scrollLeft = el.offsetLeft - (p.clientWidth - el.clientWidth) / 2 }
 /** Folders dropped from the desktop arrive as a tree. */
 async function dropped(dt: DataTransfer): Promise<File[]> {
   const out: File[] = [], roots = [...dt.items].map((i) => i.webkitGetAsEntry?.()).filter((e): e is FileSystemEntry => !!e)
@@ -65,9 +66,9 @@ export function AlbumPage({ initial, tab: wanted, paid = false }: { initial: Alb
         {tab === 'selection' && <Selection a={a} onChange={reload} onInvite={() => setInvite(true)} />}{tab === 'comments' && <Comments a={a} onChange={reload} />}{tab === 'reports' && <Reports a={a} onChange={reload} />}
         {tab === 'settings' && <AlbumSettings a={a} onChange={reload} />}</div>
         <aside className="aside">
-          <div className="stack-s"><div className="qrbox"><img src={`/api/studio/albums/${a.id}/qr.svg`} alt={a.link} /></div><QrActions album={a} onInvite={() => setInvite(true)} /><a className="link" href={a.live} target="_blank" rel="noopener">{t('live')}</a>{!moving(a) && <button type="button" className="link" onClick={() => setMove(true)}>{t('move')}</button>}</div>
+          <div className="stack-s"><div className="qrbox"><img src={`/api/studio/albums/${a.id}/qr.svg`} alt={a.link} /></div><QrActions album={a} onInvite={() => setInvite(true)} /><a className="link" href={a.live} target="_blank" rel="noopener">{t('live')}</a>{!moving(a) && !(tab === 'photographer' && a.counts.photographer === 0) && <button type="button" className="link" onClick={() => setMove(true)}>{t('move')}</button>}</div>
           <EventPass a={a} paid={paid} onChange={reload} />
-          {next.some(([d]) => !d) && <div><h2 className="t-b" style={{ marginBottom: 4 }}>{t('nextTitle')}</h2>{next.map(([d, k, act]) => d ? <p key={k} className="row mute" style={{ minHeight: 40, gap: 8 }}><Check size={18} strokeWidth={1.5} aria-label={t('done')} />{t(k)}</p> : <button type="button" key={k} className="link" style={{ textDecoration: 'none', minHeight: 40, gap: 8 }} onClick={act}><Circle size={18} strokeWidth={1.5} aria-hidden />{t(k)}</button>)}</div>}
+          {next.some(([d]) => !d) && <div><h2 className="t-b" style={{ marginBottom: 4 }}>{t('nextTitle')}</h2><div className="links">{next.map(([d, k, act]) => d ? <p key={k} className="row mute" style={{ minHeight: 44, gap: 8 }}><Check size={18} strokeWidth={1.5} aria-label={t('done')} />{t(k)}</p> : <button type="button" key={k} className="link" style={{ gap: 8 }} onClick={act}><Circle size={18} strokeWidth={1.5} aria-hidden />{t(k)}</button>)}</div></div>}
           {a.counts.photographer > 0 && a.stage !== 'FULL' && <div className="stack-s"><h2 className="t-b">{t('announceTitle')}</h2><p className="mute t-s">{t('announceText')}</p>{a.stage === 'BEFORE' && <Confirm className="btn quiet full" ask={t('announceAsk')} onConfirm={() => announce('PEEK')}>{t('announcePeek')}</Confirm>}<Confirm className="btn quiet full" ask={t('announceAsk')} onConfirm={() => announce('FULL')}>{t('announceFull')}</Confirm></div>}
           <div><h2 className="t-b" style={{ marginBottom: 8 }}>{t('allTime')}</h2>{([['stViews', a.stats.views], ['stVisitors', a.stats.visitors], ['stUploads', a.stats.uploads], ['stWishes', a.counts.wishes], ['stSearches', a.stats.searches], ['stLeads', a.stats.leads], ['stWon', a.stats.won]] as const).map(([k, v]) => <p className="kv" key={k}><span className="mute">{t(k)}</span><span className="num">{num(v, l)}</span></p>)}<Link className="link" href={`/${l}/studio/report`}>{t('reportAll')}</Link></div>
         </aside></div>
@@ -82,14 +83,14 @@ const Empty = ({ title, text, children }: { title: string; text?: string; childr
 const Loading = () => <div className="stack" aria-hidden><div className="sk" style={{ height: 168 }} /><div className="sk" style={{ height: 168 }} /></div>
 function useRows<T>(path: string, tick = 0) { const [rows, set] = useState<T | null>(null), toast = useToast(), text = useErrorText(); const load = useCallback(() => api<T>('GET', path).then(set, (e) => toast(text(e))), [path, toast, text]); useEffect(() => { void load() }, [load, tick]); return [rows, load] as const }
 
-/** Guests who own at least one of these rows, most photos first. Built on the client: the rows are already loaded. */
-function guestsOf(rows: PhotoRow[]) {
+/** Guests who own at least one of these rows, in the couple's filter order. Built on the client: the rows are already loaded. */
+function guestsOf(rows: PhotoRow[], locale: string) {
   const by = new Map<string, { id: string; name: string | null; count: number }>()
   for (const r of rows) if (r.guestId) { const g = by.get(r.guestId); by.set(r.guestId, { id: r.guestId, name: r.author, count: (g?.count ?? 0) + 1 }) }
-  return [...by.values()].sort((x, y) => y.count - x.count || (x.name ?? '').localeCompare(y.name ?? ''))
+  return sortGuests([...by.values()], locale)
 }
 function GuestFilter({ rows, value, onChange }: { rows: PhotoRow[]; value: string; onChange: (guestId: string) => void }) {
-  const t = useTranslations('studio'), l = useLocale(), guests = useMemo(() => guestsOf(rows), [rows])
+  const t = useTranslations('studio'), l = useLocale(), guests = useMemo(() => guestsOf(rows, l), [rows, l])
   // One guest leaves nothing to choose; a chosen guest keeps the control so it can be cleared.
   if (guests.length < 2 && !value) return null
   const labels = guestLabels(guests, t('guestNameless'), (n) => t('guestNamelessN', { n }))

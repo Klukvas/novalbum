@@ -3,7 +3,7 @@ import type { Album, Guest, Prisma } from '@prisma/client'
 import * as argon2 from 'argon2'
 import type { Response } from 'express'
 import { limits } from '@app/config'
-import { commentInput, guestName, guestStart, leadInput, moderateInput, pinTry, reactionInput, reportInput, selectInput, subscribeInput, type AlbumPublic, type CommentView, type GalleryItem, type GuestFilterItem, type Locale, type PhotoDetail } from '@app/shared'
+import { commentInput, guestName, guestStart, leadInput, moderateInput, nameKey, pinTry, reactionInput, reportInput, selectInput, subscribeInput, type AlbumPublic, type CommentView, type GalleryItem, type GuestFilterItem, type Locale, type PhotoDetail } from '@app/shared'
 import { hash, issueSigned, randomToken, safeEqual, verifySigned } from '../core/crypto'
 import { Db, isUnique } from '../core/db'
 import { env } from '../core/env'
@@ -152,6 +152,10 @@ export class GuestController {
     const known = signed ? await this.db.guest.findFirst({ where: { tokenHash: hash(signed), albumId: a.id } }) : null
     if (known && !name) { await this.db.guest.update({ where: { id: known.id }, data: { role: 'COUPLE' } }); return { name: known.name, animal: animalOf(known) } }
     const write = (f: NameFields) => (known ? this.db.guest.update({ where: { id: known.id }, data: { role: 'COUPLE', ...f } }) : this.createGuest(a, res, { role: 'COUPLE', ...f }))
+    // The couple on a second device is the same person: they share the name, not "Леся 2". The first row keeps the key,
+    // so a guest asking for that name is still numbered; a null key never clashes on the unique index.
+    const twin = name ? await this.db.guest.findFirst({ where: { albumId: a.id, role: 'COUPLE', nameKey: nameKey(name), ...(known ? { id: { not: known.id } } : {}) }, select: { name: true, animal: true } }) : null
+    if (twin?.name) { const fields: NameFields = { name: twin.name, nameKey: null, animal: animalOf(twin) }; await write(fields); return named(fields) }
     return named((await claimName(this.db, a, { name }, write, known?.id)).fields)
   }
 
@@ -172,7 +176,7 @@ export class GuestController {
     const rows = await this.db.photo.findMany({ where: { albumId: a.id, ...where, ...by }, orderBy, select: itemSelect, ...(Number(limit) > 0 ? { take: Math.min(200, Math.floor(Number(limit))) } : {}) })
     return { version: String(a.version), items: rows.map((p) => toItem(a, p, g?.id)) }
   }
-  /** Guests whose photos everyone can see, with how many. Hidden and pending photos are not counted. */
+  /** Guests whose photos everyone can see, with how many. Hidden and pending photos are not counted. Same order as the studio filter (web lib/guest-order.ts): most photos first, named before unnamed, then name, then id. */
   @Get('guests') @UseGuards(CoupleGuard)
   async guests(@AlbumParam() a: Album): Promise<GuestFilterItem[]> {
     const counts = await this.db.photo.groupBy({ by: ['guestId'], where: { albumId: a.id, source: 'GUEST', guestId: { not: null }, ...VISIBLE }, _count: true })
@@ -180,7 +184,7 @@ export class GuestController {
     const count = new Map(counts.map((c) => [c.guestId, c._count]))
     const collator = new Intl.Collator(a.locale)
     return people.map((p) => ({ id: p.id, name: p.name, animal: animalOf(p), count: count.get(p.id) ?? 0 }))
-      .sort((x, y) => (x.name === null ? 1 : 0) - (y.name === null ? 1 : 0) || collator.compare(x.name ?? '', y.name ?? '') || x.id.localeCompare(y.id))
+      .sort((x, y) => y.count - x.count || (x.name === null ? 1 : 0) - (y.name === null ? 1 : 0) || collator.compare(x.name ?? '', y.name ?? '') || x.id.localeCompare(y.id))
   }
   /** Favourites live on the device, so the page asks for the ids it remembers. */
   @Post('items') @HttpCode(200) @UseGuards(AlbumGuard)

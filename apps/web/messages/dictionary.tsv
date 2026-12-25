@@ -157,6 +157,7 @@ guest.notifyTitle	Повідомити, коли будуть фото	Powiadom,
 guest.notifyText	Один лист, коли фотограф додасть зйомку.	Jeden e-mail, gdy fotograf doda zdjęcia.	One email when the photographer adds the photos.
 guest.notifyButton	Залишити e-mail	Zostaw e-mail	Leave email
 guest.notifyConsent	Можна написати мені про фото з цього альбому. Відписатися можна одним натисканням.	Możecie napisać do mnie o zdjęciach z tego albumu. Wypisać się można jednym kliknięciem.	You may email me about photos in this album. One click unsubscribes.
+guest.notifyConsentNeeded	Поставте позначку, щоб ми могли вам написати.	Zaznacz zgodę, żebyśmy mogli do Ciebie napisać.	Tick the box so we may email you.
 guest.notifySend	Повідомити мене	Powiadom mnie	Notify me
 guest.notifyDone	Напишемо, щойно фото з’являться	Napiszemy, gdy tylko pojawią się zdjęcia	We will write as soon as the photos arrive
 guest.nameTitle	Як вас підписати?	Jak Cię podpisać?	What should we call you?
@@ -281,6 +282,7 @@ guest.leadDate	Дата	Data	Date
 guest.leadMessage	Повідомлення	Wiadomość	Message
 guest.leadPlaceholder	Місто, скільки гостей, що важливо	Miasto, liczba gości, co jest ważne	City, number of guests, what matters
 guest.leadConsent	Погоджуюсь передати ці контакти фотографу {studio}	Zgadzam się przekazać te dane fotografowi {studio}	I agree to share these contact details with {studio}
+guest.leadConsentNeeded	Поставте позначку, щоб передати контакти фотографу.	Zaznacz zgodę, żeby przekazać dane fotografowi.	Tick the box to share your details with the photographer.
 guest.leadSend	Надіслати заявку	Wyślij zapytanie	Send enquiry
 guest.leadDone	Заявку надіслано. {studio} напише вам.	Zapytanie wysłane. {studio} odezwie się do Ciebie.	Enquiry sent. {studio} will get back to you.
 guest.pinTitle	Код альбому	Kod albumu	Album code
@@ -324,6 +326,7 @@ auth.forgotSend	Надіслати посилання	Wyślij link	Send link
 auth.forgotDone	Якщо такий акаунт є, лист уже в дорозі. Перевірте й папку «Спам».	Jeśli takie konto istnieje, wiadomość jest już w drodze. Sprawdź też spam.	If the account exists, the email is on its way. Check the spam folder too.
 auth.resetSave	Зберегти пароль	Zapisz hasło	Save password
 auth.verifyDone	E-mail підтверджено	E-mail potwierdzony	Email confirmed
+auth.verifyFailed	Посилання не спрацювало	Link nie zadziałał	The link did not work
 auth.toStudio	До альбомів	Do albumów	To your albums
 auth.checking	Перевіряємо посилання	Sprawdzamy link	Checking the link
 auth.invitedText	Вас запрошує {studio}. Підтвердьте e-mail, і перший місяць тарифу Start буде безкоштовним.	Zaprasza Cię {studio}. Potwierdź e-mail, a pierwszy miesiąc planu Start będzie bezpłatny.	{studio} invited you. Confirm your email and the first month of the Start plan is free.
@@ -684,7 +687,7 @@ studio.guestFilter	Від кого	Od kogo	Shared by
 studio.guestFilterAll	Усі гості	Wszyscy goście	All guests
 studio.guestNameless	Гість без імені	Gość bez imienia	Guest without a name
 studio.guestNamelessN	Гість без імені {n}	Gość bez imienia {n}	Guest without a name {n}
-studio.stWishes	Побажання	Życzenia	Wishes
+studio.stWishes	побажань	życzeń	wishes
 studio.leadOFF	Не показувати	Nie pokazuj	Do not show
 studio.move	Перенести за посиланням	Przenieś z linku	Move in from a link
 studio.moveTitle	Перенести фото за посиланням	Przenieś zdjęcia z linku	Move photos in from a link
@@ -786,6 +789,9 @@ auth.agree	Створюючи акаунт, ви приймаєте <terms>ум�
 landing.metaTitle	QR-альбом для фото гостей: весілля, свята й корпоративи	Album QR na zdjęcia gości: wesela, przyjęcia i imprezy firmowe	QR album for guest photos: weddings, parties and company events
 landing.blog	Блог	Blog	Blog
 landing.home	Головна	Strona główna	Home
+landing.missingTitle	Такої сторінки немає	Nie ma takiej strony	This page does not exist
+landing.missingText	Можливо, в адресі помилка або сторінку перенесли. Почніть з головної чи загляньте в блог.	Może w adresie jest literówka albo stronę przeniesiono. Zacznij od strony głównej lub zajrzyj na blog.	The address may have a typo, or the page has moved. Start from the home page or have a look at the blog.
+landing.missingHome	На головну	Na stronę główną	To the home page
 landing.blogTitle	Про фото, гостей і свята	O zdjęciach, gościach i uroczystościach	On photos, guests and events
 landing.blogText	Поради для організаторів і фотографів: як зібрати кадри з весілля чи свята, віддати зйомку й не загубити жодного.	Porady dla organizatorów i fotografów: jak zebrać zdjęcia z wesela czy przyjęcia, oddać reportaż i niczego nie zgubić.	Advice for hosts and photographers: how to gather photos from a wedding or a party, deliver a shoot and lose nothing.
 landing.minutes	{n} хв читання	{n} min czytania	{n} min read

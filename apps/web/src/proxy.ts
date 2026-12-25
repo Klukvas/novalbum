@@ -16,6 +16,8 @@ export function proxy(req: NextRequest) {
   const headers = new Headers(req.headers)
   headers.set('x-nonce', nonce)
   headers.set('content-security-policy', csp)
+  // The not-found pages learn the address from here; a value sent by the client is overwritten.
+  headers.set('x-path', req.nextUrl.pathname)
   const res = NextResponse.next({ request: { headers } })
   res.headers.set('Content-Security-Policy', csp)
   res.headers.set('X-Content-Type-Options', 'nosniff')

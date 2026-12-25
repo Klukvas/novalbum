@@ -84,7 +84,7 @@ function IdentityForm({ rename, onDone }: { rename: boolean; onDone: (ok: boolea
       <div className="who">
         <Avatar name={name.trim() || null} animal={animal} nicknames={album.nicknames} size="lg" />
         <div className="grow">
-          <Field label={tc('name')} value={name} onChange={(e) => { setName(e.target.value); setAnimal(null); action.setError(null) }} maxLength={NAME_MAX} required={!album.nicknames} autoComplete="given-name" enterKeyHint="done" autoFocus={!album.nicknames || rename} error={action.error} hint={t(album.nicknames ? 'nameOwn' : 'nameRequired')} />
+          <Field label={tc('name')} value={name} onChange={(e) => { setName(e.target.value); setAnimal(null); action.setError(null) }} maxLength={NAME_MAX} required={!album.nicknames} autoComplete="given-name" enterKeyHint="done" data-autofocus={!album.nicknames || rename || undefined} error={action.error} hint={t(album.nicknames ? 'nameOwn' : 'nameRequired')} />
         </div>
       </div>
       {album.nicknames && <button type="button" className="btn quiet" style={{ justifySelf: 'start' }} disabled={action.busy} onClick={shuffle}><Shuffle size={20} strokeWidth={1.5} aria-hidden />{t('nameShuffle')}</button>}
