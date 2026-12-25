@@ -6,7 +6,7 @@ export const TIMING = {
   firstMs: 2000,
   /** How long a table rests once it has been laid. */
   holdMs: 3000,
-  /** The change itself (wipe, then objects); the rest is counted after it, so every table is seen whole for `holdMs`. */
+  /** The change itself (the next photo fading in over the last); the rest is counted after it, so every table is seen whole for `holdMs`. */
   changeMs: 620,
   /** Full rounds through every table before it stops on the first one. */
   cycles: 2,

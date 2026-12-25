@@ -12,8 +12,8 @@ export const italic = { i: (c: ReactNode) => <i>{c}</i> }
 export const FreeNote = ({ t, f }: { t: T; f: Facts }) => f.free && <p className="mute t-s num">{t('hero.free', f.free)}</p>
 
 /** Text and the button come first on phones, so the way in is above the fold at 360×780; the table follows. From 900 px
- * the text is a column beside the table. The table is drawn inline, so the hero makes no image request and the h1 stays
- * the largest paint. The EU/EEA face-search caveat lives in the face-search section and its FAQ answer. */
+ * the text is a column beside the table. The table is a photo, and only the first one loads with the page (high priority,
+ * small enough for the LCP budget, docs/QA.md); the others follow once it has loaded. The EU/EEA face-search caveat lives in the face-search section and its FAQ answer. */
 export function Hero({ t, f }: { t: T; f: Facts }) {
   // The shell preloads only the roman display face. The title's italic words would first be set in a fallback italic,
   // which breaks the Ukrainian title onto one more line and drops everything below by a line once Spectral arrives.

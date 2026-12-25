@@ -18,14 +18,15 @@ interface View {
   from: number | null
 }
 interface Change {
-  animations: Animation[]
-  end: () => void
+  /** Lands the change at once: an animation runs to its end; a photo still decoding is dropped, as the next change replaces it. */
+  settle: () => void
 }
 
 const never = () => () => {}
 const STILL = '(prefers-reduced-motion: reduce)'
-/** The objects follow the cloth by this much, and the name crossfades in --t-fast. */
-const ITEMS_DELAY_MS = 150, NAME_MS = 200
+/** The name crossfades in --t-fast. A photo is shown after this long even if it has not decoded, so a slow network
+ * never holds the table on the old one. */
+const NAME_MS = 200, DECODE_CAP_MS = 1500, IDLE_FALLBACK_MS = 500
 
 /** Puts the card on whole device pixels of the page. site.css rounds its size and its place inside the table, but the
  * table itself can start on a fraction (text above it, a 5fr column), and text or a QR code on a half pixel blurs.
@@ -39,41 +40,102 @@ function snap(card: HTMLElement) {
 }
 
 /** Ends a change at once: its layers land where they were going. */
-function settle(change: Change | null) {
-  if (!change) return
-  for (const a of change.animations) a.finish()
-  change.end()
+const settle = (change: Change | null) => change?.settle()
+
+/** Gives a hidden table's picture the addresses table.tsx kept in `data-*`: the sources first, so the browser picks
+ * among them once the image gets its own. */
+function arm(layer: Element) {
+  for (const el of layer.querySelectorAll<HTMLSourceElement | HTMLImageElement>('[data-srcset]')) {
+    el.srcset = el.dataset.srcset ?? ''
+    delete el.dataset.srcset
+  }
+  for (const img of layer.querySelectorAll<HTMLImageElement>('img[data-src]')) {
+    img.src = img.dataset.src ?? ''
+    delete img.dataset.src
+  }
 }
 
-/** Lays table `to` over the one showing: its layer wipes in from the left like a cloth pulled over, its objects fade in
- * as one group just behind, and the old layer goes once both are done. Only clip-path and opacity move; the card is a
- * separate layer and never does. Without `smooth` the swap is instant. */
+/** The table's photo, fetched now if it was waiting in a hidden layer and decoded, or the cap, whichever comes first. */
+function ready(layer: Element): Promise<void> {
+  const img = layer.querySelector('img')
+  if (!img) return Promise.resolve()
+  img.loading = 'eager'
+  arm(layer)
+  // A failed decode (a broken file, an aborted fetch) shows the layer as it is rather than never.
+  const decoded = img.decode().catch(() => undefined)
+  return Promise.race([decoded, new Promise<void>((done) => setTimeout(done, DECODE_CAP_MS))])
+}
+
+/** Lays table `to` over the one showing once its photo is ready: the new layer fades in on top and the old one goes when
+ * it is covered. Only opacity moves; the card is a separate layer and never does. Without `smooth` the swap is instant. */
 function lay(table: Element, to: number, smooth: boolean): Change | null {
-  const layers = Array.from(table.querySelectorAll<SVGSVGElement>('[data-scene]')), next = layers[to]
+  const layers = Array.from(table.querySelectorAll<HTMLElement>('[data-scene]')), next = layers[to]
   if (!next) return null
-  const leaving = layers.filter((l) => l !== next && l.hasAttribute('data-on'))
-  let ended = false
+  let ended = false, animation: Animation | null = null
+  const leaving = () => layers.filter((l) => l !== next && l.hasAttribute('data-on'))
   const end = () => {
     if (ended) return
     ended = true
-    for (const l of leaving) l.removeAttribute('data-on')
+    for (const l of leaving()) l.removeAttribute('data-on')
     next.removeAttribute('data-top')
   }
-  next.setAttribute('data-on', '')
-  if (!smooth || leaving.length === 0) {
-    end()
-    return null
+  const show = () => {
+    if (ended) return
+    const under = leaving()
+    next.setAttribute('data-on', '')
+    if (!smooth || under.length === 0) return end()
+    next.setAttribute('data-top', '')
+    const easing = getComputedStyle(table).getPropertyValue('--spring').trim() || 'ease-out'
+    animation = next.animate({ opacity: [0, 1] }, { duration: TIMING.changeMs, easing })
+    // A change cut short is finished by the next one, which also calls `end`; `end` runs once either way.
+    animation.finished.then(end, end)
   }
-  next.setAttribute('data-top', '')
-  const easing = getComputedStyle(table).getPropertyValue('--spring').trim() || 'ease-out'
-  const items = next.querySelector('[data-items]')
-  const animations = [
-    next.animate({ clipPath: ['inset(0 100% 0 0)', 'inset(0 0% 0 0)'] }, { duration: TIMING.changeMs - ITEMS_DELAY_MS, easing }),
-    ...(items ? [items.animate({ opacity: [0, 1] }, { duration: TIMING.changeMs - ITEMS_DELAY_MS, delay: ITEMS_DELAY_MS, easing, fill: 'backwards' })] : []),
-  ]
-  // A change cut short is finished by the next one, which also calls `end`; `end` runs once either way.
-  Promise.all(animations.map((a) => a.finished)).then(end, end)
-  return { animations, end }
+  void ready(next).then(show)
+  return {
+    settle: () => {
+      // Not shown yet: dropped, so the next change starts from the table still showing.
+      if (!animation) ended = true
+      else {
+        animation.finish()
+        end()
+      }
+    },
+  }
+}
+
+/** Fetches the hidden tables one by one once the page has loaded and the browser is idle, in the order they come up,
+ * so each is ready before its turn. Not with Save-Data (each table then loads when it comes up) and not while the tab
+ * is hidden. Returns a stop. */
+function warm(table: Element): () => void {
+  const data = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
+  if (data?.saveData) return () => {}
+  let stopped = false, cancel = () => {}
+  const run = async () => {
+    for (const layer of Array.from(table.querySelectorAll('[data-scene]:not([data-on])'))) {
+      if (stopped) return
+      await ready(layer)
+    }
+  }
+  const start = () => {
+    if (stopped) return
+    if (document.hidden) return document.addEventListener('visibilitychange', start, { once: true })
+    // Safari has no requestIdleCallback: a short wait after load stands in for it.
+    if (typeof requestIdleCallback === 'function') {
+      const id = requestIdleCallback(() => void run())
+      cancel = () => cancelIdleCallback(id)
+    } else {
+      const id = setTimeout(() => void run(), IDLE_FALLBACK_MS)
+      cancel = () => clearTimeout(id)
+    }
+  }
+  if (document.readyState === 'complete') start()
+  else addEventListener('load', start, { once: true })
+  return () => {
+    stopped = true
+    removeEventListener('load', start)
+    document.removeEventListener('visibilitychange', start)
+    cancel()
+  }
 }
 
 /** The event's name, and once awake the five table buttons and pause. Changes tables on a timer (timeline.ts) while the
@@ -131,6 +193,7 @@ export function TablePlay({ names, labels }: { names: readonly string[]; labels:
     table.addEventListener('pointerenter', over)
     table.addEventListener('pointerleave', over)
     tab()
+    const cool = warm(table)
     const card = table.querySelector<HTMLElement>('.site-tbl-card'), hero = table.closest('section')
     const sized = new ResizeObserver(() => card && snap(card))
     sized.observe(table)
@@ -146,6 +209,7 @@ export function TablePlay({ names, labels }: { names: readonly string[]; labels:
       document.removeEventListener('visibilitychange', tab)
       table.removeEventListener('pointerenter', over)
       table.removeEventListener('pointerleave', over)
+      cool()
       settle(change)
     }
   }, [names.length])

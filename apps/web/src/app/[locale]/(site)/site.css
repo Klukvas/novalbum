@@ -15,20 +15,28 @@
 .ld-pic img{width:100%;height:100%;object-fit:cover}
 /* A phone frame around a captured screen (390×780), as in the carousel. */
 .site-phone{aspect-ratio:1/2;border:1px solid var(--field);border-radius:24px;overflow:hidden;background:var(--bg)}.site-phone img{display:block;width:100%;height:100%;object-fit:cover}
-/* The hero's table (_landing/table). Full bleed, the scene cropped from its centre; the card is its own layer in the
-   exact centre, sized from the table's height (scenes.ts CARD_FIT mirrors 42cqh and 280px) and never moved. Its 1 px rim
-   and the neutral --e1 contact shadow lift it off white linen and marble alike. Nothing is written over the table. */
+/* The hero's table (_landing/table). Full bleed, a photo per event cut around its empty middle (photos.json); the card
+   is its own layer in the exact centre, sized from the table's height (scenes.ts CARD_FIT mirrors 30cqh and 204px) and
+   never moved. Its 1 px rim and a neutral shadow falling down-right, as the photos are lit from the upper left, lay it on
+   the cloth. Nothing is written over the table. */
 .site-tbl-wrap{margin-inline:calc(var(--margin)*-1)}
-.site-tbl{position:relative;overflow:hidden;aspect-ratio:4/3;container-type:size;background:var(--tbl-oak)}
-/* One layer per scene; the island (table/play.tsx) wipes the next one in on top with clip-path, then drops the old one. */
+.site-tbl{position:relative;overflow:hidden;aspect-ratio:4/3;container-type:size;background:var(--raised)}
+/* One layer per table; the island (table/play.tsx) fades the next one in on top once its photo is decoded, then drops the old one. */
 .site-tbl-scene{position:absolute;inset:0;isolation:isolate}
-.site-tbl-scene>svg{position:absolute;inset:0;display:block;width:100%;height:100%}.site-tbl-scene>.site-tbl-defs{width:0;height:0;overflow:hidden}
+.site-tbl-scene>[data-scene]{position:absolute;inset:0}.site-tbl-scene img{display:block;width:100%;height:100%;object-fit:cover}
 .site-tbl-scene>[data-scene]:not([data-on]){display:none}.site-tbl-scene>[data-top]{z-index:1}
-.site-tbl-card{--card-w:min(42cqh,280px);position:absolute;inset:0;margin:auto;display:block;width:var(--card-w);height:calc(var(--card-w)*1.40952);background:var(--tbl-paper);box-shadow:0 0 0 1px var(--tbl-rim),var(--e1)}
+.site-tbl-card{--card-w:min(30cqh,204px);position:absolute;inset:0;margin:auto;display:block;width:var(--card-w);height:calc(var(--card-w)*1.40952);background:var(--tbl-paper);box-shadow:0 0 0 1px var(--tbl-rim),var(--tbl-lay)}
 .site-tbl-paper{display:block;width:100%;height:100%}
+/* The code is its own layer on the card at the printed place (--qr-x, --qr-y and --qr-s as shares of the card's width,
+   --qr-n modules a side, from table.tsx). */
+.site-tbl-qr{position:absolute;left:calc(var(--card-w)*var(--qr-x));top:calc(var(--card-w)*var(--qr-y));width:calc(var(--card-w)*var(--qr-s));height:calc(var(--card-w)*var(--qr-s))}
 /* Whole pixels inside the table: an even width, a rounded height and rounded offsets, so text and code never sit on a half pixel.
-   The rounded width lives here too: a custom property never falls back, so outside this block round() would void the size. */
-@supports (left:round(down,50%,1px)){.site-tbl-card{--card-w:round(down,min(42cqh,280px),2px);--card-h:round(down,calc(var(--card-w)*1.40952),1px);inset:auto;margin:0;height:var(--card-h);left:round(down,calc(50% - var(--card-w)/2),1px);top:round(down,calc(50% - var(--card-h)/2),1px)}}
+   The rounded width lives here too: a custom property never falls back, so outside this block round() would void the size.
+   Each module of the code is a whole number of pixels, centred on its printed place: a module of 2.4 px draws as a mix of
+   2 and 3 px ones, and OpenCV's Aruco detector, like some phone cameras, then misses the code. --qr-grow lets the code run
+   up to 10 % past its printed square before a module drops a pixel; the quiet zone to the text keeps about two modules. */
+@supports (left:round(down,50%,1px)){.site-tbl-card{--card-w:round(down,min(30cqh,204px),2px);--card-h:round(down,calc(var(--card-w)*1.40952),1px);inset:auto;margin:0;height:var(--card-h);left:round(down,calc(50% - var(--card-w)/2),1px);top:round(down,calc(50% - var(--card-h)/2),1px)}
+  .site-tbl-qr{--qr-box:calc(var(--card-w)*var(--qr-s));--qr-grow:1.1;--qr-side:calc(max(1px,round(down,calc(var(--qr-box)*var(--qr-grow)/var(--qr-n)),1px))*var(--qr-n));width:var(--qr-side);height:var(--qr-side);left:round(nearest,calc(var(--card-w)*var(--qr-x) + (var(--qr-box) - var(--qr-side))/2),1px);top:round(nearest,calc(var(--card-w)*var(--qr-y) + (var(--qr-box) - var(--qr-side))/2),1px)}}
 /* Reserved for the event's name and, once the island wakes, its buttons: nothing shifts. Phones give the name its own line. */
 .site-tbl-bar{display:flex;align-items:center;gap:12px;min-height:44px;padding-inline:var(--margin)}
 /* The name crossfades in --t-fast when the table changes; both names share one cell. */
