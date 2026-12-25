@@ -1,6 +1,6 @@
 # Запуск
 
-План для владельца: что сделать руками, в каком порядке и как понять, что шаг готов. Ничего из этого ещё не сделано. Цены и правила сервисов проверены 23.12.2026.
+План для владельца: что сделать руками, в каком порядке и как понять, что шаг готов. **Шаги 1–5 выполнены 23–24.12.2026**, сайт работает (закрытый запуск); дальше шаги 6–8. Текущее состояние: [STATUS.md](STATUS.md). Цены и правила сервисов проверены 23.12.2026.
 
 Ключи не присылайте в чат и никуда не вставляйте. Их кладёт в GitHub (environment `production`) скрипт `scripts/github-env.sh` с вашего компьютера: он спрашивает значение скрыто и передаёт его в `gh`, не показывая.
 
@@ -58,7 +58,7 @@
 
 ### 2. Сервер netcup
 
-**Сервер куплен 23.12.2026:** `152.53.253.52`, Нюрнберг, Ubuntu 24.04. Вход для GitHub и записи DNS готовы. Осталось один раз запустить `infra/server-init.sh` от root (пункт 4): Docker, порты 80 и 443.
+**Готово 23.12.2026:** `152.53.253.52`, Нюрнберг, Ubuntu 24.04, `infra/server-init.sh` выполнен, вход для GitHub и записи DNS готовы.
 
 1. Закажите VPS 1000 G12.5, срок 1 месяц, «No preference Europe», без автобэкапа. После первого заказа netcup [просит подтвердить личность](https://netcup.com/en/helpcenter/documentation/general/identity-verification), на это 14 дней.
 2. Сервер приходит [с Debian](https://netcup.com/en/helpcenter/documentation/server/accessing-server). Поставьте Ubuntu: Server Control Panel → [Media → Images → Official Images](https://netcup.com/en/helpcenter/documentation/server/media) → Ubuntu 24.04 → Minimal → Install. В конце панель покажет новый пароль root.
