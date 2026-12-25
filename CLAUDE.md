@@ -9,7 +9,7 @@ Album service for event photographers: one QR, guests open the album in the brow
 - `services/faces` Python, ONNX Runtime, YuNet + SFace. Stateless.
 - `packages/shared` types, zod schemas, colour and layout maths. `config` brand and plans.
 - `infra` compose, Docker, Caddy, backups. `scripts` data generator, demo, load tests, deploy. `e2e` browser paths.
-- `docs/PLAN.md` decisions with reasons, `docs/QA.md` measurements, `docs/ARCHITECTURE.md`, `docs/API.md`, `docs/ENV.md`, `docs/RUNBOOK.md` how it works and runs, `docs/FEATURES.md` ideas, `docs/help` user guides (their quotes must match dictionary.tsv), `design/system/DESIGN.md` the source of truth for UI, `legal` drafts.
+- `docs/STATUS.md` what is live now and what is open (read first when picking up work), `docs/PLAN.md` decisions with reasons, `docs/QA.md` measurements, `docs/ARCHITECTURE.md`, `docs/API.md`, `docs/ENV.md`, `docs/RUNBOOK.md` how it works and runs, `docs/FEATURES.md` ideas, `docs/help` user guides (their quotes must match dictionary.tsv), `design/system/DESIGN.md` the source of truth for UI, `legal` drafts.
 
 ## Rules
 
@@ -28,7 +28,7 @@ Album service for event photographers: one QR, guests open the album in the brow
 
 ## Deploy
 
-The owner agreed on 23.12.2026 to roll out through GitHub Actions. Nothing has been deployed yet: `DEPLOY_ENABLED` stays unset until the server exists. Accounts, keys, domain, DNS and the first deploy are decisions of the owner. Publishing `legal/` and `FACES_EU_ENABLED=true` too. `scripts/deploy.sh` refuses to run until `DEPLOY_CONFIRMED=yes` is set.
+Live since 24.12.2026 at https://novalbum.com (netcup VPS `152.53.253.52`); repository variable `DEPLOY_ENABLED=yes`, so every push to `main` without `[skip ci]` rolls out. Current state, open owner decisions and branches in flight: `docs/STATUS.md`, keep it current. Accounts, keys, domain, DNS and paid plans are decisions of the owner. Publishing `legal/` and `FACES_EU_ENABLED=true` too. `scripts/deploy.sh` refuses to run until `DEPLOY_CONFIRMED=yes` is set.
 
 One server, `infra/docker-compose.prod.yml`. Settings and keys live in the GitHub environment `production`; every rollout and rollback writes `infra/.env.prod` from it (`scripts/env-render.py`, `scripts/github-env.sh`).
 
