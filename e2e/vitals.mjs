@@ -1,7 +1,7 @@
 /** LCP, CLS and INP on a throttled phone, cold cache.
  *   node e2e/vitals.mjs <album link> [runs]   an album
  *   node e2e/vitals.mjs home [runs]           the home page in uk, pl and en (APP_URL, default localhost:3000): LCP with
- *                                             its element (the h1 is expected), and CLS across ~20 s of the hero's
+ *                                             its element (the h1 or the first table photo), and CLS across ~20 s of the hero's
  *                                             table changes and a scroll to the end */
 import { chromium, devices, WEB } from './kit.mjs'
 const [, , link, runs = '3'] = process.argv, browser = await chromium.launch()

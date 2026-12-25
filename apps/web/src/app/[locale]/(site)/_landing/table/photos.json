@@ -1,0 +1,322 @@
+{
+  "wedding": {
+    "source": {
+      "name": "wedding.jpg",
+      "width": 1344,
+      "height": 756
+    },
+    "phone": {
+      "crop": {
+        "left": 194,
+        "top": 73,
+        "width": 807,
+        "height": 605
+      },
+      "avif": [
+        {
+          "width": 480,
+          "file": "wedding-phone-480-17f81497.avif",
+          "bytes": 13059
+        },
+        {
+          "width": 720,
+          "file": "wedding-phone-720-1d5f8be6.avif",
+          "bytes": 22967
+        },
+        {
+          "width": 807,
+          "file": "wedding-phone-807-a51ce8c4.avif",
+          "bytes": 18276
+        }
+      ],
+      "webp": [
+        {
+          "width": 720,
+          "file": "wedding-phone-720-98aea3b3.webp",
+          "bytes": 30698
+        }
+      ]
+    },
+    "wide": {
+      "crop": {
+        "left": 113,
+        "top": 73,
+        "width": 968,
+        "height": 605
+      },
+      "avif": [
+        {
+          "width": 968,
+          "file": "wedding-wide-968-a35f699b.avif",
+          "bytes": 25087
+        }
+      ],
+      "webp": [
+        {
+          "width": 968,
+          "file": "wedding-wide-968-920e0229.webp",
+          "bytes": 48918
+        }
+      ]
+    }
+  },
+  "kids": {
+    "source": {
+      "name": "kids.jpg",
+      "width": 1152,
+      "height": 864
+    },
+    "phone": {
+      "crop": {
+        "left": 0,
+        "top": 49,
+        "width": 1013,
+        "height": 760
+      },
+      "avif": [
+        {
+          "width": 480,
+          "file": "kids-phone-480-b92e5f90.avif",
+          "bytes": 16547
+        },
+        {
+          "width": 720,
+          "file": "kids-phone-720-215ff5db.avif",
+          "bytes": 30179
+        },
+        {
+          "width": 1013,
+          "file": "kids-phone-1013-22210f67.avif",
+          "bytes": 32439
+        }
+      ],
+      "webp": [
+        {
+          "width": 720,
+          "file": "kids-phone-720-f7f175f9.webp",
+          "bytes": 38356
+        }
+      ]
+    },
+    "wide": {
+      "crop": {
+        "left": 0,
+        "top": 49,
+        "width": 1152,
+        "height": 760
+      },
+      "avif": [
+        {
+          "width": 960,
+          "file": "kids-wide-960-e3f551df.avif",
+          "bytes": 28466
+        },
+        {
+          "width": 1152,
+          "file": "kids-wide-1152-085cdd98.avif",
+          "bytes": 36050
+        }
+      ],
+      "webp": [
+        {
+          "width": 1152,
+          "file": "kids-wide-1152-2d970644.webp",
+          "bytes": 74936
+        }
+      ]
+    }
+  },
+  "office": {
+    "source": {
+      "name": "office.jpg",
+      "width": 1152,
+      "height": 864
+    },
+    "phone": {
+      "crop": {
+        "left": 27,
+        "top": 18,
+        "width": 1125,
+        "height": 844
+      },
+      "avif": [
+        {
+          "width": 480,
+          "file": "office-phone-480-d6b309de.avif",
+          "bytes": 11668
+        },
+        {
+          "width": 720,
+          "file": "office-phone-720-932c0a0a.avif",
+          "bytes": 20916
+        },
+        {
+          "width": 960,
+          "file": "office-phone-960-ee71809b.avif",
+          "bytes": 20159
+        },
+        {
+          "width": 1125,
+          "file": "office-phone-1125-ab283d02.avif",
+          "bytes": 25471
+        }
+      ],
+      "webp": [
+        {
+          "width": 720,
+          "file": "office-phone-720-611f3a07.webp",
+          "bytes": 28278
+        }
+      ]
+    },
+    "wide": {
+      "crop": {
+        "left": 0,
+        "top": 60,
+        "width": 1152,
+        "height": 760
+      },
+      "avif": [
+        {
+          "width": 960,
+          "file": "office-wide-960-56ef76cb.avif",
+          "bytes": 19303
+        },
+        {
+          "width": 1152,
+          "file": "office-wide-1152-4b4845c9.avif",
+          "bytes": 24470
+        }
+      ],
+      "webp": [
+        {
+          "width": 1152,
+          "file": "office-wide-1152-aec4c0e5.webp",
+          "bytes": 57876
+        }
+      ]
+    }
+  },
+  "reception": {
+    "source": {
+      "name": "reception.jpg",
+      "width": 1152,
+      "height": 864
+    },
+    "phone": {
+      "crop": {
+        "left": 88,
+        "top": 49,
+        "width": 1023,
+        "height": 767
+      },
+      "avif": [
+        {
+          "width": 480,
+          "file": "reception-phone-480-854100c2.avif",
+          "bytes": 31726
+        },
+        {
+          "width": 720,
+          "file": "reception-phone-720-8d11e72c.avif",
+          "bytes": 62526
+        },
+        {
+          "width": 1023,
+          "file": "reception-phone-1023-24869254.avif",
+          "bytes": 67109
+        }
+      ],
+      "webp": [
+        {
+          "width": 720,
+          "file": "reception-phone-720-f34e8e4a.webp",
+          "bytes": 73158
+        }
+      ]
+    },
+    "wide": {
+      "crop": {
+        "left": 0,
+        "top": 49,
+        "width": 1152,
+        "height": 767
+      },
+      "avif": [
+        {
+          "width": 960,
+          "file": "reception-wide-960-982bb2c4.avif",
+          "bytes": 59014
+        },
+        {
+          "width": 1152,
+          "file": "reception-wide-1152-4d81926c.avif",
+          "bytes": 73779
+        }
+      ],
+      "webp": [
+        {
+          "width": 1152,
+          "file": "reception-wide-1152-71f11f23.webp",
+          "bytes": 140494
+        }
+      ]
+    }
+  },
+  "dinner": {
+    "source": {
+      "name": "dinner.jpg",
+      "width": 1344,
+      "height": 756
+    },
+    "phone": {
+      "crop": {
+        "left": 325,
+        "top": 138,
+        "width": 697,
+        "height": 523
+      },
+      "avif": [
+        {
+          "width": 480,
+          "file": "dinner-phone-480-c49a13a6.avif",
+          "bytes": 16151
+        },
+        {
+          "width": 697,
+          "file": "dinner-phone-697-de4d7d7e.avif",
+          "bytes": 28387
+        }
+      ],
+      "webp": [
+        {
+          "width": 697,
+          "file": "dinner-phone-697-5628e32b.webp",
+          "bytes": 37776
+        }
+      ]
+    },
+    "wide": {
+      "crop": {
+        "left": 255,
+        "top": 138,
+        "width": 837,
+        "height": 523
+      },
+      "avif": [
+        {
+          "width": 837,
+          "file": "dinner-wide-837-d95a6c6c.avif",
+          "bytes": 23446
+        }
+      ],
+      "webp": [
+        {
+          "width": 837,
+          "file": "dinner-wide-837-9c3ceeee.webp",
+          "bytes": 47394
+        }
+      ]
+    }
+  }
+}

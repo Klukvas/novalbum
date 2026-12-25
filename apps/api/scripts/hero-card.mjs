@@ -1,6 +1,6 @@
 // The landing hero shows the real journal card. The web server cannot measure fonts, so this lays the card out once per
 // language with pdfkit and the same font files as the printed PDF (src/studio/qr-card.ts) and writes the result next to
-// the scenes. Run it after changing `landing.hero.cardName` in the dictionary or the card layout:
+// the hero's tables. Run it after changing `landing.hero.cardName` in the dictionary or the card layout:
 //   node apps/api/scripts/hero-card.mjs
 // `hero-card.test.mjs` fails while the file is out of date.
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -16,7 +16,7 @@ export const OUT = join(here, '..', '..', 'web', 'src', 'app', '[locale]', '(sit
 export const LOCALES = ['uk', 'pl', 'en']
 const NAME_KEY = 'landing.hero.cardName'
 
-/** The card's own colours (`@app/shared` color.ts and card.ts) become the fixed `--tbl-*` tokens of the scenes. */
+/** The card's own colours (`@app/shared` color.ts and card.ts) become the fixed `--tbl-*` tokens of the hero's card. */
 const PAINT = { '#171513': 'var(--tbl-ink)', '#5E5952': 'var(--tbl-soft)', '#DBD7D0': 'var(--tbl-rim)', '#FCFBF9': 'var(--tbl-paper)' }
 
 /** `landing.hero.cardName` in each language, read straight from the dictionary. */
