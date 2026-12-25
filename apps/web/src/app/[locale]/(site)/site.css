@@ -1,20 +1,72 @@
 /* Public site: landing, blog, pages for each kind of visitor. Loaded by (site)/layout.tsx only. */
 
-/* Landing (_landing/). Text before pictures on phones, so the way in is above the fold at 360×780. */
-.ld-hero h1{font:var(--display-weight) clamp(42px,8.4vw,120px)/.95 var(--font-display),serif;letter-spacing:-.035em;padding:clamp(24px,5vh,56px) 0 clamp(24px,4vh,48px);max-width:13em}.ld-hero h1 i{font-weight:var(--display-m-weight)}
-.ld-hero-in{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:clamp(24px,6vw,96px);align-items:start}
+/* Landing (_landing/). Text before the table on phones, so the way in is above the fold at 360×780. */
+.ld-hero-in{display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(32px,5vh,48px)}
+/* The title's italic words start a line of their own: their face arrives after the roman one, and run on they would
+   rewrap the whole title when it does (one line less in uk, a 42 px shift of everything below). A forced break rather
+   than a block keeps the title one text block, so it stays the largest paint. */
+.ld-hero h1{font:var(--display-weight) clamp(42px,8.4vw,120px)/.95 var(--font-display),serif;letter-spacing:-.035em;padding:clamp(24px,5vh,56px) 0 clamp(0px,1vh,16px);max-width:13em}.ld-hero h1 i{font-weight:var(--display-m-weight)}.ld-hero h1 i::before{content:'\A';white-space:pre}
+.ld-hero-text>.t-l{max-width:40ch}
 .ld-who,.ld-links{display:flex;flex-wrap:wrap;gap:0 24px}.ld-who a,.ld-links a{min-height:44px;display:inline-flex;align-items:center}
-/* The stage's bottom padding is only room for the phone hanging below the photo. Nothing else is written over it. */
-.ld-hero-media{margin-right:calc(var(--margin)*-1)}.ld-hero-stage{position:relative;padding-bottom:clamp(56px,8vw,120px)}
-.ld-hero-photo{aspect-ratio:16/10;overflow:hidden;background:var(--raised)}.ld-hero-photo img,.ld-pic img{width:100%;height:100%;object-fit:cover}
-.ld-hero-phone{position:absolute;left:clamp(16px,3vw,40px);bottom:0;width:clamp(150px,15vw,220px);box-shadow:var(--e3)}
-/* A phone frame around a captured screen (390×780). Flat in rows; only the hero one floats over the photo. */
+.ld-pic img{width:100%;height:100%;object-fit:cover}
+/* A phone frame around a captured screen (390×780), as in the carousel. */
 .site-phone{aspect-ratio:1/2;border:1px solid var(--field);border-radius:24px;overflow:hidden;background:var(--bg)}.site-phone img{display:block;width:100%;height:100%;object-fit:cover}
+/* The hero's table (_landing/table). Full bleed, the scene cropped from its centre; the card is its own layer in the
+   exact centre, sized from the table's height (scenes.ts CARD_FIT mirrors 42cqh and 280px) and never moved. Its 1 px rim
+   and the neutral --e1 contact shadow lift it off white linen and marble alike. Nothing is written over the table. */
+.site-tbl-wrap{margin-inline:calc(var(--margin)*-1)}
+.site-tbl{position:relative;overflow:hidden;aspect-ratio:4/3;container-type:size;background:var(--tbl-oak)}
+/* One layer per scene; the island (table/play.tsx) wipes the next one in on top with clip-path, then drops the old one. */
+.site-tbl-scene{position:absolute;inset:0;isolation:isolate}
+.site-tbl-scene>svg{position:absolute;inset:0;display:block;width:100%;height:100%}.site-tbl-scene>.site-tbl-defs{width:0;height:0;overflow:hidden}
+.site-tbl-scene>[data-scene]:not([data-on]){display:none}.site-tbl-scene>[data-top]{z-index:1}
+.site-tbl-card{--card-w:min(42cqh,280px);position:absolute;inset:0;margin:auto;display:block;width:var(--card-w);height:calc(var(--card-w)*1.40952);background:var(--tbl-paper);box-shadow:0 0 0 1px var(--tbl-rim),var(--e1)}
+.site-tbl-paper{display:block;width:100%;height:100%}
+/* Whole pixels inside the table: an even width, a rounded height and rounded offsets, so text and code never sit on a half pixel.
+   The rounded width lives here too: a custom property never falls back, so outside this block round() would void the size. */
+@supports (left:round(down,50%,1px)){.site-tbl-card{--card-w:round(down,min(42cqh,280px),2px);--card-h:round(down,calc(var(--card-w)*1.40952),1px);inset:auto;margin:0;height:var(--card-h);left:round(down,calc(50% - var(--card-w)/2),1px);top:round(down,calc(50% - var(--card-h)/2),1px)}}
+/* Reserved for the event's name and, once the island wakes, its buttons: nothing shifts. Phones give the name its own line. */
+.site-tbl-bar{display:flex;align-items:center;gap:12px;min-height:44px;padding-inline:var(--margin)}
+/* The name crossfades in --t-fast when the table changes; both names share one cell. */
+.site-tbl-name{display:grid;align-items:center}.site-tbl-name>span{grid-area:1/1}
+.site-tbl-name>[data-in]{animation:tbl-name var(--t-fast) linear both}.site-tbl-name>[data-out]{animation:tbl-name var(--t-fast) linear reverse both}@keyframes tbl-name{from{opacity:0}}
+/* Five 44 px table buttons, each a short line (the current one longer and in ink), then pause / play. */
+.site-tbl-ctl{display:flex;align-items:center;margin-left:auto}
+.site-tbl-pick{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;background:none;color:var(--ink-2);cursor:pointer}.site-tbl-pick::before{content:'';width:16px;height:2px;background:currentColor}
+.site-tbl-pick[aria-pressed=true]{color:var(--ink)}.site-tbl-pick[aria-pressed=true]::before{width:24px;height:4px}.site-tbl-pick:focus-visible,.site-tbl-play:focus-visible{outline-offset:-4px}
+@media (hover:hover){.site-tbl-pick:hover{color:var(--ink)}.site-tbl-play:hover{background:var(--raised)}}
+@media (prefers-reduced-motion:reduce){.site-tbl-name>span{animation:none}}
+.site-tbl-hint{display:none}
+@media (max-width:639px){.site-tbl-bar{flex-direction:column;align-items:stretch;gap:0;min-height:88px}.site-tbl-name{min-height:44px}.site-tbl-ctl{margin-left:-12px}}
+/* From 900 px the text is a column beside the table, and the table fills the first screen under the header and its row. */
+@media (min-width:900px){
+  .ld-hero-in{grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(32px,4vw,72px);align-items:center}
+  .ld-hero h1{font-size:clamp(42px,5.4vw,84px);padding-top:0}
+  .site-tbl-wrap{margin-left:0}
+  .site-tbl{aspect-ratio:auto;height:max(420px,min(calc(100svh - 60px - 44px),680px))}
+  .site-tbl-bar{padding-inline:0 var(--margin)}
+}
+@media (min-width:1100px){.site-tbl-hint{display:block;padding-inline:0 var(--margin)}}
 .ld-sec{padding-block:clamp(72px,14vh,168px) 0}
 .ld-sec>h2,.ld-head>h2{font:var(--display-weight) clamp(34px,4.6vw,68px)/1 var(--font-display),serif;letter-spacing:-.03em;max-width:14em}.ld-sec>h2{margin-bottom:40px}
 .ld-head{display:grid;gap:20px;align-content:start;justify-items:start;margin-bottom:40px}.ld-note{font-weight:500;max-width:46ch}
 .ld-split{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:32px clamp(40px,6vw,96px);align-items:start}.ld-split>.ld-head{margin-bottom:0}
 .ld-facts>li{border-top:1px solid var(--line);padding:16px 0;font:var(--text-l)}.ld-facts>li:last-child{border-bottom:1px solid var(--line)}
+.ld-faces-side{display:grid;gap:40px;min-width:0}
+/* M2: the grid narrows to the selfie's face as the section scrolls through (DESIGN.md Motion). The narrowed grid is the
+   static state; the scroll timeline only plays the way there, so no-support and reduced motion get the result. */
+.ld-find{display:grid;gap:16px}.ld-find-cap{display:flex;align-items:center;gap:16px}
+.ld-find-selfie{flex:none;width:72px;height:72px;border-radius:50%;overflow:hidden;background:var(--raised)}.ld-find-selfie img{width:100%;height:100%;object-fit:cover;display:block}
+.ld-find-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;view-timeline:--ld-find block}
+.ld-find-tile{position:relative;aspect-ratio:1;overflow:hidden;background:var(--raised)}.ld-find-tile img{width:100%;height:100%;object-fit:cover;display:block}
+.ld-find-tile:not([data-match]) img{opacity:.22}
+.ld-find-tick{position:absolute;right:6px;bottom:6px;width:24px;height:24px;border-radius:50%;box-shadow:var(--e1)}.ld-find-tick circle{fill:var(--accent)}.ld-find-tick path{fill:none;stroke:var(--on-accent);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1}
+@media (min-width:768px){.ld-find-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@supports (animation-timeline:view()){@media (prefers-reduced-motion:no-preference){
+.ld-find-tile:not([data-match]) img{animation:ld-find-dim linear both;animation-timeline:--ld-find;animation-range:cover 25% cover 45%}
+.ld-find-tick{animation:ld-find-pop linear both;animation-timeline:--ld-find;animation-range:cover 40% cover 48%}
+.ld-find-tick path{animation:ld-find-draw linear both;animation-timeline:--ld-find;animation-range:cover 45% cover 55%}
+@keyframes ld-find-dim{from{opacity:1}to{opacity:.22}}@keyframes ld-find-pop{from{opacity:0;scale:.2}}@keyframes ld-find-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}}}
 .ld-prose{display:grid;gap:20px;max-width:60ch}
 .ld-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:32px 40px;counter-reset:step}
 .ld-steps>li{counter-increment:step;border-top:1px solid var(--line);padding-top:20px;display:grid;gap:10px;align-content:start}
@@ -38,10 +90,8 @@
 @media (hover:hover){.ld .link:hover,.foot .link:hover{text-underline-offset:5px}}
 .foot{border-top:1px solid var(--line);margin-top:clamp(72px,14vh,168px);padding-block:24px 40px;display:flex;gap:8px 28px;flex-wrap:wrap;align-items:center}
 @media (max-width:1099px){.ld-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:899px){.ld-hero-in,.ld-split{grid-template-columns:minmax(0,1fr)}.ld-hero-stage{padding-bottom:64px}.ld-hero-photo{margin-left:18%;aspect-ratio:3/2}.ld-hero-phone{left:0;width:min(42%,220px)}}
+@media (max-width:899px){.ld-split{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:639px){.ld-steps{grid-template-columns:minmax(0,1fr)}}
-/* Phones: the phone stands beside the photo instead of over it, so no screen text lands on the picture; the photo takes the phone's height. */
-@media (max-width:639px){.ld-hero-stage{display:grid;grid-template-columns:minmax(0,36fr) minmax(0,64fr);gap:12px;padding-bottom:0}.ld-hero-phone{position:static;grid-area:1/1;width:auto;box-shadow:none}.ld-hero-photo{grid-area:1/2;margin-left:0;aspect-ratio:auto}}
 
 /* Header. Below 1100 px (the studio's own breakpoint) only the brand, the language and Menu fit on one line. */
 .site-head{display:flex;align-items:center;gap:8px;min-height:60px}.site-head>.brand{margin-right:auto;flex:none}
@@ -77,7 +127,6 @@
 
 /* Only pictures and step rows marked .reveal come up as they are scrolled to; headings, prices and the FAQ never move.
    Without scroll timelines, or with reduced motion, everything is simply there. */
-@media (prefers-reduced-motion:no-preference){.ld-hero-photo img{animation:settle 1200ms var(--spring) both}@keyframes settle{from{transform:scale(1.045)}}}
 @supports (animation-timeline:view()){@media (prefers-reduced-motion:no-preference){.reveal{animation:come linear both;animation-timeline:view();animation-range:entry 0% entry 40%}@keyframes come{from{opacity:0;translate:0 16px}}}}
 
 /* Blog and articles. */

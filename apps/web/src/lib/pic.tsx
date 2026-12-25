@@ -4,6 +4,8 @@ export interface PicKind { avif: readonly number[]; webp: readonly number[]; wid
 export const PHOTO: PicKind = { avif: [640, 960, 1200], webp: [640, 1200], width: 1216, height: 832, fallback: (path) => `/demo/${path}.jpg` }
 /** Product screens, captured at 390×780 CSS pixels with DPR 2 (`e2e/site-screens.mjs`). */
 export const SCREEN: PicKind = { avif: [390, 780], webp: [780], width: 390, height: 780, fallback: (path) => `/demo/${path}-780.webp` }
+/** Square tiles of the face grid (`node scripts/site-pictures.mjs --thumbs`), under /demo/thumbs. */
+export const THUMB: PicKind = { avif: [240, 480], webp: [240], width: 480, height: 480, fallback: (path) => `/demo/${path}-240.webp` }
 
 const set = (path: string, format: 'avif' | 'webp', widths: readonly number[]) => widths.map((w) => `/demo/${path}-${w}.${format} ${w}w`).join(', ')
 /** AVIF first: it is a third of the weight on a phone. `path` is relative to /demo, e.g. `table` or `screens/uk/album`. */

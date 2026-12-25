@@ -818,7 +818,20 @@
    "audience": "Who it is for",
    "pros": "I’m a photographer",
    "hosts": "I’m organising an event",
-   "screen": "The album on a guest’s phone: the event’s name, date and cover"
+   "cardName": "Your event",
+   "sceneAlt": "A card with the album’s QR code lies in the middle of a laid table. The same card works for a dinner, a wedding, a kids’ party, a company event and a reception.",
+   "tablesLabel": "Choose an event",
+   "pause": "Pause the tables",
+   "play": "Play the tables",
+   "scanHint": "Point your phone camera at the card to open the demo album.",
+   "openDemo": "Open the demo album",
+   "tables": {
+    "dinner": "Dinner",
+    "wedding": "Wedding",
+    "kids": "Kids’ party",
+    "office": "Company event",
+    "reception": "Reception"
+   }
   },
   "how": {
    "cardTitle": "Create the album and print the card",
@@ -857,7 +870,9 @@
    "consent": "The guest consents before every selfie. The selfie is not stored: it is used for that one search only.",
    "erase": "When you turn search off, all face data of that album is deleted.",
    "age": "Guests who say they are under 16 cannot use it.",
-   "eu": "Not yet available for accounts in the EU/EEA."
+   "eu": "Not yet available for accounts in the EU/EEA.",
+   "gridCaption": "Selfie → the photos you are in",
+   "gridAlt": "A selfie and a grid of event photos: the photos with the same woman stay bright and get a tick, the rest fade."
   },
   "pros": {
    "title": "For photographers: your style in every album",
