@@ -40,8 +40,9 @@ export function useWindowed(boxes: Box[], el: React.RefObject<HTMLElement | null
   return [Math.min(range[0], boxes.length), Math.min(range[1], boxes.length)] as const
 }
 
-interface Props { items: GalleryItem[]; plain?: boolean; onOpen: (i: number) => void; picked?: Set<string> | null; onPick?: (id: string) => void; alt: string }
-export function Feed({ items, plain, onOpen, picked, onPick, alt }: Props) {
+/** `marks`: label the viewer's own photos. Off where every photo is theirs. */
+interface Props { items: GalleryItem[]; plain?: boolean; onOpen: (i: number) => void; picked?: Set<string> | null; onPick?: (id: string) => void; alt: string; marks?: boolean }
+export function Feed({ items, plain, onOpen, picked, onPick, alt, marks = true }: Props) {
   const [ref, width] = useWidth<HTMLDivElement>(), locale = useLocale(), t = useTranslations('guest')
   const layout = useMemo(() => (!width ? { boxes: [], height: 1200 } : plain ? (() => { const m = metrics(width); return rowsLayout(items.map((i) => i.r), width, m.wide ? 230 : 170, m.gap, m.margin) })() : journalLayout(items.map((i) => i.r), width)), [items, width, plain])
   const [from, to] = useWindowed(layout.boxes, ref), margin = width ? metrics(width).margin : 20
@@ -53,17 +54,18 @@ export function Feed({ items, plain, onOpen, picked, onPick, alt }: Props) {
   return (
     <div ref={ref} className="feed" role="list" style={{ height: layout.height }}>
       {items.slice(from, to).map((it, k) => {
-        const i = from + k, b = layout.boxes[i]!
-        return <Tile key={it.id} item={it} index={i} box={b} margin={margin} pick={picked ? picked.has(it.id) : null} onOpen={onOpen} onPick={onPick} label={`${it.v ? t('altVideo') : alt}${it.t ? `, ${clock(it.t, locale)}` : ''}`} time={b.spread && it.t ? clock(it.t, locale) : null} play={it.v ? duration(it.v) : null} />
+        const i = from + k, b = layout.boxes[i]!, own = marks && it.m === 1
+        return <Tile key={it.id} item={it} index={i} box={b} margin={margin} pick={picked ? picked.has(it.id) : null} onOpen={onOpen} onPick={onPick} label={`${it.v ? t('altVideo') : alt}${own ? `, ${t('yourPhoto')}` : ''}${it.t ? `, ${clock(it.t, locale)}` : ''}`} time={b.spread && it.t ? clock(it.t, locale) : null} play={it.v ? duration(it.v) : null} you={own ? t('you') : null} />
       })}
     </div>
   )
 }
-const Tile = memo(function Tile({ item, index, box, margin, pick, onOpen, onPick, label, time, play }: { item: GalleryItem; index: number; box: Box; margin: number; pick: boolean | null; onOpen: (i: number) => void; onPick?: (id: string) => void; label: string; time: string | null; play: string | null }) {
+const Tile = memo(function Tile({ item, index, box, margin, pick, onOpen, onPick, label, time, play, you }: { item: GalleryItem; index: number; box: Box; margin: number; pick: boolean | null; onOpen: (i: number) => void; onPick?: (id: string) => void; label: string; time: string | null; play: string | null; you: string | null }) {
   return (
     <div role="listitem">
       <button type="button" className="tile" data-id={item.id} aria-label={label} aria-pressed={pick ?? undefined} style={{ left: box.x, top: box.y, width: box.w, height: box.h }} onClick={() => (pick === null ? onOpen(index) : onPick?.(item.id))}>
         <Photo k={item.k} r={item.r} h={item.h} sizes={`${Math.ceil(box.w)}px`} use={box.spread ? ['t', 'g', 'l'] : ['t', 'g']} />
+        {you && <span className="you" aria-hidden>{you}</span>}
         {play && <span className="mark num"><Play size={12} fill="currentColor" aria-hidden />{play}</span>}
         {pick !== null && <span className="pick"><Check size={16} strokeWidth={2.5} aria-hidden /></span>}
       </button>

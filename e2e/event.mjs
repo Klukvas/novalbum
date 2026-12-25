@@ -18,7 +18,7 @@ const steps = {
     const s = await studio(), a = await s.album(); await s.add('a.jpg', await variant(21, { edge: 1500 })); await s.settle()
     const { c, p, bad } = await phone({ permissions: ['microphone'] }); await p.goto(a.link)
     await p.getByRole('button', { name: 'Додати фото' }).first().tap(); await shot(p, 'pick'); await p.getByRole('button', { name: 'Голосове побажання' }).tap()
-    await p.getByLabel(/ім/i).first().fill('Оля'); await p.getByRole('dialog').getByRole('button', { name: /Далі|Продовжити|Готово/ }).first().tap()
+    await p.getByRole('dialog', { name: 'Як вас підписати?' }).getByLabel('Ім’я', { exact: true }).fill('Оля'); await p.getByRole('dialog', { name: 'Як вас підписати?' }).getByRole('button', { name: 'Готово' }).tap()
     const rec = p.getByRole('button', { name: 'Записати', exact: true }); await rec.waitFor(); await p.waitForTimeout(500); await seen(p, 'rec-0'); await rec.tap()
     const stop = p.getByRole('button', { name: 'Зупинити запис' }); await stop.waitFor(); await p.waitForTimeout(3500); await shot(p, 'rec-1'); await stop.tap()
     await p.getByRole('button', { name: 'Слухати' }).first().tap(); await p.getByRole('button', { name: 'Пауза' }).waitFor(); await shot(p, 'rec-2')
@@ -34,7 +34,7 @@ const steps = {
   },
   async denied() {
     const s = await studio(), a = await s.album(), { p } = await phone(); await p.addInitScript(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new window.DOMException('no', 'NotAllowedError')) }); await p.goto(a.link)
-    await p.getByRole('button', { name: 'Додати фото' }).first().tap(); await p.getByRole('button', { name: 'Голосове побажання' }).tap(); await p.getByLabel(/ім/i).first().fill('Оля'); await p.getByRole('dialog').getByRole('button', { name: /Далі|Продовжити|Готово/ }).first().tap()
+    await p.getByRole('button', { name: 'Додати фото' }).first().tap(); await p.getByRole('button', { name: 'Голосове побажання' }).tap(); await p.getByRole('dialog', { name: 'Як вас підписати?' }).getByLabel('Ім’я', { exact: true }).fill('Оля'); await p.getByRole('dialog', { name: 'Як вас підписати?' }).getByRole('button', { name: 'Готово' }).tap()
     await p.getByRole('button', { name: 'Записати', exact: true }).tap(); await p.getByText('Браузер не дає доступу до мікрофона').waitFor(); await seen(p, 'denied'); ok(await p.getByRole('button', { name: 'Додати готовий запис' }).isVisible(), 'without a microphone there is a way to add a file')
   },
   async move() {

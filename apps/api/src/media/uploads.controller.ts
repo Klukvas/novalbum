@@ -4,6 +4,7 @@ import { partsInput, uploadInit, uploadStatusInput } from '@app/shared'
 import { AppError, parse, uuid } from '../core/errors'
 import { AlbumParam, GuestGuard, GuestParam, StudioGuard } from '../core/http'
 import { RedisService } from '../core/redis'
+import { requireName } from '../guest/claim-name'
 import { UploadService } from './upload.service'
 
 @Controller('api/studio/albums/:albumId/uploads')
@@ -24,6 +25,8 @@ export class GuestUploadsController {
   @Post() @HttpCode(200)
   async init(@AlbumParam() album: Album, @GuestParam() guest: Guest, @Body() b: unknown) {
     if (!album.guestUploads) throw new AppError(403, 'uploads_off')
+    // Only a new upload asks for a name; parts and complete of one already started go on.
+    requireName(album, guest)
     const { files } = parse(uploadInit, b)
     // Per token only: a venue's guests usually share one public IP.
     await this.redis.limit('upload', [guest.id], 400, 3600, files.length)

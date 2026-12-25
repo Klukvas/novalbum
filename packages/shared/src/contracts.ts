@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { PROFILE_MAX } from './slug'
-import { FONT_PAIRS, LEAD_CURRENCIES, LOCALES, REACTIONS, type Locale } from './constants'
+import { ANIMALS, FONT_PAIRS, LEAD_CURRENCIES, LOCALES, REACTIONS, type Animal, type Locale } from './constants'
+import { NAME_MAX, stripInvisible } from './identity'
 
 export const locale = z.enum(LOCALES)
 export const SECTIONS = ['photographer', 'guests', 'couple'] as const
@@ -54,14 +55,16 @@ export const albumUpdate = z.object({
   guestUploads: z.boolean(), premoderate: z.boolean(), comments: z.boolean(),
   download: z.enum(['OFF', 'WEB', 'ORIGINAL']), downloadScope: z.enum(['ALL', 'GUESTS']),
   watermark: z.boolean(), keepGps: z.boolean(), wishes: z.boolean(),
+  /** Off for formal events: guests get no ready-made name and must type one. */
+  nicknames: z.boolean(),
   selectionLimit: z.number().int().min(1).max(1000),
   guestAlbumGb: z.number().int().min(1).max(1000),
   videoSeconds: z.number().int().min(10).max(600),
   expiresAt: day.nullable(), coverId: z.uuid().nullable(),
 }).partial()
 /** What a template carries over. Names, dates, the code and face search belong to one event and stay out. */
-export const TEMPLATE_KEYS = ['locale', 'guestUploads', 'premoderate', 'comments', 'wishes', 'download', 'downloadScope', 'watermark', 'keepGps', 'selectionLimit', 'guestAlbumGb', 'videoSeconds'] as const
-export const templateInput = albumUpdate.pick({ guestUploads: true, premoderate: true, comments: true, wishes: true, download: true, downloadScope: true, watermark: true, keepGps: true, selectionLimit: true, guestAlbumGb: true, videoSeconds: true }).extend({ locale: locale.optional() })
+export const TEMPLATE_KEYS = ['locale', 'guestUploads', 'premoderate', 'comments', 'wishes', 'download', 'downloadScope', 'watermark', 'keepGps', 'selectionLimit', 'guestAlbumGb', 'videoSeconds', 'nicknames'] as const
+export const templateInput = albumUpdate.pick({ guestUploads: true, premoderate: true, comments: true, wishes: true, download: true, downloadScope: true, watermark: true, keepGps: true, selectionLimit: true, guestAlbumGb: true, videoSeconds: true, nicknames: true }).extend({ locale: locale.optional() })
 export type AlbumTemplate = z.infer<typeof templateInput> & { savedAt: string }
 export const CARD_DESIGNS = ['journal', 'classic', 'photo', 'colour'] as const
 /** `sheet` is A4 with four A6 cards, for a printer at home. */
@@ -90,7 +93,10 @@ export type UploadPlan =
   | { id: string; photoId: string; action: 'done'; duplicate: boolean }
   | { id: string; action: 'rejected'; reason: string }
 
-export const guestName = z.object({ name: optionalText(40), under16: z.boolean().optional() })
+/** Invisible characters go first, so the profanity filter and the uniqueness key see what a reader sees. */
+const personName = z.string().transform((v) => stripInvisible(v).replace(/\s+/gu, ' ').trim()).pipe(z.string().max(NAME_MAX)).nullish().transform((v) => v || null)
+/** `animal`: the avatar of a ready-made name, dropped by the client as soon as the guest edits the text. */
+export const guestName = z.object({ name: personName, animal: z.enum(ANIMALS).nullish(), under16: z.boolean().optional() })
 export const guestStart = guestName.extend({ turnstile: z.string().max(4000).nullish() })
 export const pinTry = z.object({ pin: z.string().regex(/^\d{4,8}$/) })
 export const commentInput = z.object({ body: text(500), parentId: z.uuid().nullish() })
@@ -122,6 +128,8 @@ export interface GalleryItem {
   v?: number
   /** has HLS */
   s?: 1
+  /** added by the viewer; never set on the projector */
+  m?: 1
 }
 export interface StudioPublic { name: string; about: string | null; logo: string | null; link: string | null; accent: string | null; fontPair: (typeof FONT_PAIRS)[number]; theme: 'light' | 'dark'; leadMode: 'FORM' | 'LINK' | 'OFF'; leadUrl: string | null }
 /** Everything the public page knows. No album, no couple, no photo id. */
@@ -134,14 +142,18 @@ export interface AlbumPublic {
   guestUploads: boolean; comments: boolean; download: 'OFF' | 'WEB' | 'ORIGINAL'; downloadScope: 'ALL' | 'GUESTS'
   faces: boolean; premoderate: boolean; readOnly: boolean; videoSeconds: number
   counts: { photographer: number; guests: number }; version: string; pinRequired: boolean
-  viewer: { role: 'GUEST' | 'COUPLE' | null; name: string | null; started: boolean; under16: boolean; /** How many more files this guest may add. */ filesLeft: number }
+  viewer: { role: 'GUEST' | 'COUPLE' | null; name: string | null; animal: Animal | null; started: boolean; under16: boolean; /** How many more files this guest may add. */ filesLeft: number }
   selection: { limit: number; count: number; sentAt: string | null } | null
   /** `on`: guests may record. The number is for the couple only. */
   wishes: { on: boolean; count: number }
+  /** Guests start with a ready-made name; off means a name must be typed. */
+  nicknames: boolean
 }
-export interface WishView { id: string; author: string | null; mine: boolean; status: 'PROCESSING' | 'READY' | 'FAILED'; seconds: number; peaks: number[]; at: string }
+export interface WishView { id: string; author: string | null; animal: Animal | null; mine: boolean; status: 'PROCESSING' | 'READY' | 'FAILED'; seconds: number; peaks: number[]; at: string }
 export interface PhotoDetail {
-  id: string; section: 'photographer' | 'guests'; author: string | null; takenAt: string | null; mine: boolean; canDownload: boolean
+  id: string; section: 'photographer' | 'guests'; author: string | null; authorAnimal: Animal | null; takenAt: string | null; mine: boolean; canDownload: boolean
   reactions: Record<string, number>; myReaction: string | null; comments: CommentView[]; selected: boolean; note: string | null
 }
-export interface CommentView { id: string; parentId: string | null; author: string | null; role: 'GUEST' | 'COUPLE' | 'PHOTOGRAPHER'; body: string; at: string; mine: boolean }
+export interface CommentView { id: string; parentId: string | null; author: string | null; animal: Animal | null; role: 'GUEST' | 'COUPLE' | 'PHOTOGRAPHER'; body: string; at: string; mine: boolean }
+/** One guest in the couple's "shared by" filter. Hidden photos are not counted. */
+export interface GuestFilterItem { id: string; name: string | null; animal: Animal | null; count: number }

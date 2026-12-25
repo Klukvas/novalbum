@@ -1,12 +1,14 @@
+import { latinToCyr, stripInvisible } from '@app/shared'
+
 /** Stems, matched after normalising look-alike characters and repeats. Owner-editable. */
 const stems = {
   slavic: ['хуй', 'хуе', 'хуё', 'хуя', 'пизд', 'пізд', 'ебат', 'ебан', 'єбан', 'їбан', 'ебал', 'єбат', 'бляд', 'блят', 'мудак', 'мудил', 'підар', 'пидор', 'пидар', 'гандон', 'курва', 'залуп', 'шлюх'],
   polish: ['kurw', 'chuj', 'huj', 'pierdol', 'jeban', 'jebac', 'spierd', 'skurw', 'cipa', 'pizd', 'dziwka'],
   english: ['fuck', 'cunt', 'motherf', 'nigger', 'faggot', 'whore'],
 }
-const latinToCyr: Record<string, string> = { a: 'а', e: 'е', o: 'о', p: 'р', c: 'с', y: 'у', x: 'х', k: 'к', m: 'м', t: 'т', b: 'б', i: 'і', 0: 'о', 3: 'з', 6: 'б', '@': 'а' }
 const fold = (s: string) => s.replace(/(.)\1+/gu, '$1')
-const words = (s: string) => s.toLowerCase().normalize('NFKC').replace(/[*_.-]/g, '').split(/[^\p{L}\p{N}@]+/u).filter(Boolean)
+// Invisible characters would otherwise split a word in two ("х\u200Bуй") and hide it.
+const words = (s: string) => stripInvisible(s).toLowerCase().normalize('NFKC').replace(/[*_.-]/g, '').split(/[^\p{L}\p{N}@]+/u).filter(Boolean)
 
 export function isProfane(text: string): boolean {
   return words(text).some((w) => {

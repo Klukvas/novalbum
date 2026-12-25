@@ -56,6 +56,27 @@ scripts/rollback.sh <tag>
 
 Перезапускает `web`, `api`, `worker`, `faces`. База не откатывается.
 
+### Имена гостей после отката через 0008
+
+Версия до миграции `0008_guest_identity` меняет имя гостя, не трогая `nameKey`, поэтому после отката и новой выкатки ключ может не совпадать с именем и мешать другому гостю взять свободное имя. После возврата на новую версию выполнить в psql (см. «Как подключиться к командам»). Повторный запуск ничего не меняет:
+
+```sql
+BEGIN;
+CREATE TEMP TABLE k ON COMMIT DROP AS
+SELECT id, "albumId", "createdAt", CASE WHEN c ~ '[а-яёіїєґ]' THEN translate(c, 'aeopcyxkmtbi', 'аеорсухкмтбі') ELSE c END AS key
+FROM (SELECT id, "albumId", "createdAt", nullif(lower(btrim(regexp_replace(
+  translate(normalize(regexp_replace(name, E'[\\x01-\\x08\\x0E-\\x1F\\x7F-\\x9F\\u00AD\\u061C\\u180E\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u2064\\u2066-\\u206F\\uFEFF]', '', 'g'), NFKC), '''ʼ‘`', '’’’’'),
+  '\s+', ' ', 'g'))), '') AS c FROM "Guest") s;
+UPDATE "Guest" g SET "nameKey" = NULL, animal = NULL FROM k WHERE g.id = k.id AND g."nameKey" IS DISTINCT FROM k.key AND g."nameKey" IS NOT NULL;
+UPDATE "Guest" g SET "nameKey" = r.key
+FROM (SELECT k.id, k."albumId", k.key, row_number() OVER (PARTITION BY k."albumId", k.key ORDER BY k."createdAt", k.id) AS n
+      FROM k JOIN "Guest" x ON x.id = k.id WHERE x."nameKey" IS NULL AND k.key IS NOT NULL) r
+WHERE g.id = r.id AND r.n = 1 AND NOT EXISTS (SELECT 1 FROM "Guest" o WHERE o."albumId" = r."albumId" AND o."nameKey" = r.key);
+COMMIT;
+```
+
+Устаревший ключ сбрасывается вместе с `animal` (имя, скорее всего, набрано вручную). Ключ получает самый ранний владелец свободного имени; совпадающие имена остаются без ключа, пока гость их не сменит. Проверка: `SELECT count(*) FROM "Guest" WHERE name IS NULL AND "nameKey" IS NOT NULL` даёт 0.
+
 ## Восстановление
 
 | Задача | Действие |

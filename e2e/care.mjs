@@ -17,14 +17,14 @@ const steps = {
   },
   async review() {
     const s = await studio(), a = await s.album(); await s.me('PUT', s.base, { premoderate: true }); const { p } = await phone(), other = await phone()
-    await p.goto(a.link); await p.getByRole('button', { name: 'Додати фото' }).first().tap(); await p.getByTestId('gallery').setInputFiles({ name: 'a.jpg', mimeType: 'image/jpeg', buffer: await variant(901, { edge: 1600 }) }); await p.getByRole('button', { name: 'Залишитись гостем' }).tap()
+    await p.goto(a.link); await p.getByRole('button', { name: 'Додати фото' }).first().tap(); await p.getByTestId('gallery').setInputFiles({ name: 'a.jpg', mimeType: 'image/jpeg', buffer: await variant(901, { edge: 1600 }) }); await p.getByRole('dialog', { name: 'Як вас підписати?' }).getByRole('button', { name: 'Готово' }).tap()
     await s.settle(); for (let i = 0; i < 20 && (await s.me('GET', `${s.base}/photos?filter=pending`)).length < 1; i++) await p.waitForTimeout(500)
     await other.p.goto(a.link); await other.p.getByRole('tab', { name: 'Гості' }).tap(); await other.p.getByText('Станьте першим').waitFor(); ok(true, 'other guests do not see a photo that waits for review')
     const o = await login(s.email); await o.goto(`${WEB}/uk/studio/albums/${s.id}?tab=pending`); await o.locator('.gt').first().waitFor(); await shot(o, 'review')
     const [ph] = (await s.me('GET', `${s.base}/photos?filter=pending`)); await s.me('POST', `${s.base}/moderate`, { target: 'PHOTO', ids: [ph.id], action: 'APPROVE' })
     await other.p.locator('.tile').first().waitFor({ timeout: 40_000 }); ok(true, 'after approval it appears without a reload')
     await other.p.locator('.tile').first().tap(); await other.p.getByRole('button', { name: 'Інші дії' }).or(other.p.locator('.side .icon').last()).first().tap(); await other.p.getByRole('dialog').getByRole('button', { name: 'Поскаржитися' }).tap()
-    await other.p.getByText('Тут я, і я проти публікації').tap(); await other.p.getByRole('button', { name: 'Надіслати скаргу' }).tap(); const stay = other.p.getByRole('button', { name: 'Залишитись гостем' }); await Promise.race([stay.waitFor().then(() => stay.tap()).catch(() => {}), other.p.getByText('Дякуємо, фотограф це перегляне').waitFor()])
+    await other.p.getByText('Тут я, і я проти публікації').tap(); await other.p.getByRole('button', { name: 'Надіслати скаргу' }).tap(); const stay = other.p.getByRole('dialog', { name: 'Як вас підписати?' }).getByRole('button', { name: 'Готово' }); await Promise.race([stay.waitFor().then(() => stay.tap()).catch(() => {}), other.p.getByText('Дякуємо, фотограф це перегляне').waitFor()])
     await other.p.getByText('Дякуємо, фотограф це перегляне').waitFor(); await o.goto(`${WEB}/uk/studio/albums/${s.id}?tab=reports`); await o.getByRole('button', { name: 'Залишити в альбомі' }).first().waitFor(); await shot(o, 'report'); ok(!other.bad.length, `a report reaches the photographer ${other.bad}`)
   },
   async hide() {

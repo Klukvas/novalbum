@@ -10,7 +10,7 @@ const base = await Promise.all([0, 1, 2, 3].map((i) => variant(300 + i, { edge: 
 const ctx = await browser.newContext({ ...devices['Pixel 7'], locale: 'uk-UA' }), page = await ctx.newPage(), net = await throttle(page, { down: 20, up: 16, latency: 60 }), t0 = Date.now(), t = () => Math.round((Date.now() - t0) / 1000)
 const state = () => page.evaluate(async (k) => (await (await fetch(`/api/g/${k}/items?section=uploads`)).json()).items.length, token)
 await page.goto(link); await page.getByRole('button', { name: 'Додати фото' }).first().tap(); await page.getByTestId('gallery').setInputFiles(files)
-await page.getByRole('button', { name: 'Залишитись гостем' }).tap(); await page.locator('.up-cell').first().waitFor()
+await page.getByRole('dialog', { name: 'Як вас підписати?' }).getByRole('button', { name: 'Готово' }).tap(); await page.locator('.up-cell').first().waitFor()
 await page.waitForTimeout(12_000); console.log(`${t()} s  network off`); await net.send('Network.emulateNetworkConditions', { offline: true, downloadThroughput: 0, uploadThroughput: 0, latency: 0 })
 await page.waitForTimeout(6000); await page.screenshot({ path: join(DIR, 'shots', 'resume-1-offline.png') })
 await net.send('Network.emulateNetworkConditions', { offline: false, downloadThroughput: 2.5e6, uploadThroughput: 2e6, latency: 60 }); console.log(`${t()} s  network on`)

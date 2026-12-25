@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type Poin
 import type { WishView } from '@app/shared'
 import { api, ApiError } from '@/lib/api'
 import { dayText, title } from '@/lib/format'
+import { Avatar } from '@/ui/avatar'
 import { Alert, Confirm, useAction, useErrorText, useToast } from '@/ui/controls'
 import { Sheet } from '@/ui/sheet'
 import { useAlbum } from './context'
@@ -114,5 +115,5 @@ export function Wishes() {
   if (!rows.length) return <div className="page"><div className="empty"><h2 className="d-l">{t('wishEmpty')}</h2><p className="t-l mute">{t('wishEmptyText')}</p></div></div>
   const remove = (id: string) => void api('DELETE', `${base}/wishes/${id}`).then(() => { setRows((r) => r!.filter((w) => w.id !== id)); setAlbum((x) => ({ ...x, wishes: { ...x.wishes, count: x.wishes.count - 1 } })); toast(t('deleted')) }, (e) => toast(text(e)))
   return <div className="page wishes"><div className="row between wrap" style={{ padding: '12px 0 28px', gap: 20 }}><div className="stack-s"><h2 className="d-l num">{t.rich('wishCount', { n: rows.length, i: (c) => <i>{c}</i> })}</h2><p className="mute">{t('wishCoupleText')}</p></div><a className="btn quiet" href={`/api${base}/wishes/all.zip`} download><Download size={20} strokeWidth={1.5} />{t('wishAll')}</a></div>
-    <ul>{rows.map((w) => <li key={w.id}><div className="row between"><p><b className="d-m">{w.author ?? tc('guest')}</b> <span className="mute t-s num" style={{ marginLeft: 6 }}>{dayText(w.at, l)}</span></p><span className="row" style={{ gap: 0, marginRight: -10 }}><a className="icon" href={`/api${base}/wishes/${w.id}/audio`} download aria-label={`${tc('download')}, ${w.author ?? tc('guest')}`}><Download size={20} strokeWidth={1.5} /></a><Confirm className="icon rec-x" ask={tc('sure')} onConfirm={() => remove(w.id)}><Trash2 size={20} strokeWidth={1.5} aria-label={tc('delete')} /></Confirm></span></div><Player src={`/api${base}/wishes/${w.id}/audio`} seconds={w.seconds} peaks={w.peaks} /></li>)}</ul></div>
+    <ul>{rows.map((w) => <li key={w.id}><div className="row between"><p className="byline"><Avatar name={w.author} animal={w.animal} nicknames={album.nicknames} /><b className="d-m">{w.author ?? tc('guest')}</b> <span className="mute t-s num">{dayText(w.at, l)}</span></p><span className="row" style={{ gap: 0, marginRight: -10 }}><a className="icon" href={`/api${base}/wishes/${w.id}/audio`} download aria-label={`${tc('download')}, ${w.author ?? tc('guest')}`}><Download size={20} strokeWidth={1.5} /></a><Confirm className="icon rec-x" ask={tc('sure')} onConfirm={() => remove(w.id)}><Trash2 size={20} strokeWidth={1.5} aria-label={tc('delete')} /></Confirm></span></div><Player src={`/api${base}/wishes/${w.id}/audio`} seconds={w.seconds} peaks={w.peaks} /></li>)}</ul></div>
 }

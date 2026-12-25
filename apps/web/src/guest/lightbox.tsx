@@ -1,12 +1,13 @@
 'use client'
 import { ArrowLeft, ArrowRight, BookmarkCheck, BookmarkPlus, Download, EllipsisVertical, Heart, Play, Share, SmilePlus, X } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as PE } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as PE, type ReactNode } from 'react'
 import { REACTIONS } from '@app/shared/dist/constants'
 import type { CommentView, GalleryItem, PhotoDetail } from '@app/shared'
 import { api } from '@/lib/api'
 import { imageUrl, srcSet, useConfig } from '@/lib/config'
 import { localClock } from '@/lib/format'
+import { Avatar } from '@/ui/avatar'
 import { Alert, Area, Check, Confirm, useAction, useErrorText, useToast } from '@/ui/controls'
 import { Sheet } from '@/ui/sheet'
 import { placeholder } from '@/ui/tile'
@@ -182,7 +183,7 @@ function Panel({ item, index, total, tall, setTall, lead, onLead, onRemoved, onR
   const roots = d?.comments.filter((c) => !c.parentId) ?? [], hearts = d?.reactions.heart ?? 0
   const line = (c: CommentView, root: CommentView) => (
     <div key={c.id}>
-      <p><b className="t-b">{c.author ?? (c.role === 'COUPLE' ? t('coupleRole') : tc('guest'))}</b> <span className="mute num t-s">{localClock(c.at, locale)}</span></p>
+      <Byline name={c.author} label={c.author ?? (c.role === 'COUPLE' ? t('coupleRole') : tc('guest'))} animal={c.animal} mine={c.mine}><span className="mute num t-s">{localClock(c.at, locale)}</span></Byline>
       <p>{c.body}</p>
       <div className="row t-s mute" style={{ gap: 16 }}><button type="button" className="link" onClick={() => { setReply(root); setTall(true); box.current?.focus() }}>{t('reply')}</button>
         {c.mine || couple ? <Confirm className="link" ask={tc('sure')} onConfirm={() => void remove(c)}>{tc('delete')}</Confirm> : <button type="button" className="link" onClick={() => setReport({ target: 'COMMENT', id: c.id })}>{t('report')}</button>}</div>
@@ -212,7 +213,7 @@ function Panel({ item, index, total, tall, setTall, lead, onLead, onRemoved, onR
         )}
       </div>
       <div className="talk" aria-label={t('comments')} role="region" tabIndex={0}>
-        {d?.author && <p className="t-s mute">{d.author}</p>}
+        {d?.author && <Byline name={d.author} label={d.author} animal={d.authorAnimal} mine={d.mine} quiet />}
         {!d && <p className="sk" aria-hidden>&nbsp;</p>}
         {album.comments && d && !roots.length && <p className="mute">{t('noComments')}</p>}
         {roots.map((c) => <div key={c.id} className="stack-s">{line(c, c)}{d!.comments.filter((r) => r.parentId === c.id).map((r) => <div className="reply" key={r.id}>{line(r, c)}</div>)}</div>)}
@@ -253,5 +254,18 @@ function ReportSheet({ what, onClose }: { what: { target: 'PHOTO' | 'COMMENT'; i
         <button className="btn full" aria-busy={a.busy}>{t('reportSend')}</button>
       </form>
     </Sheet>
+  )
+}
+
+/** A name with its avatar, and "You" on the viewer's own words and photos. */
+function Byline({ name, label, animal, mine, quiet, children }: { name: string | null; label: string; animal: CommentView['animal']; mine: boolean; quiet?: boolean; children?: ReactNode }) {
+  const { album } = useAlbum(), t = useTranslations('guest')
+  return (
+    <p className={`byline${quiet ? ' t-s mute' : ''}`}>
+      <Avatar name={name} animal={animal} nicknames={album.nicknames} size="sm" />
+      {quiet ? <span>{label}</span> : <b className="t-b">{label}</b>}
+      {mine && <span className="you">{t('you')}</span>}
+      {children}
+    </p>
   )
 }

@@ -1,6 +1,6 @@
 # HTTP API
 
-Составлено по декораторам в `apps/api/src`. Всего 96 эндпоинтов. Схемы тел: `packages/shared/src/contracts.ts`. Контекст: [ARCHITECTURE.md](ARCHITECTURE.md).
+Составлено по декораторам в `apps/api/src`. Всего 97 эндпоинтов. Схемы тел: `packages/shared/src/contracts.ts`. Контекст: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Общее
 
@@ -67,8 +67,8 @@
 
 | Метод и путь | Тело | Заметки |
 | --- | --- | --- |
-| GET `.../photos?filter=photographer\|guests\|pending\|hidden\|quarantine` | - | без пагинации |
-| GET `.../comments` | - | последние 500 |
+| GET `.../photos?filter=photographer\|guests\|pending\|hidden\|quarantine` | - | без пагинации; в строке `author`, `animal`, `guestId` (фильтр по гостю считает клиент) |
+| GET `.../comments` | - | последние 500; `author`, `animal` |
 | GET `.../reports` | - | нерешённые |
 | GET `.../decisions` | - | последние 200 |
 | POST `.../moderate` | `moderateInput` | |
@@ -112,7 +112,7 @@
 | POST `/api/studio/albums/:albumId/uploads/:id/parts` | Studio | `partsInput` | 404, 409 `upload_restart` |
 | POST `/api/studio/albums/:albumId/uploads/:id/complete` | Studio | - | 404, 409 `parts_missing`, `upload_restart`, `size_mismatch` |
 | DELETE `/api/studio/albums/:albumId/uploads/:id` | Studio | - | 404 |
-| POST `/api/g/:token/uploads` | Guest | `uploadInit` | 403 `uploads_off`, 402 `read_only`; 400 файлов/час на гостя |
+| POST `/api/g/:token/uploads` | Guest | `uploadInit` | 403 `uploads_off`, 400 `name_required`, 402 `read_only`; 400 файлов/час на гостя. Parts и complete начатой загрузки имени не требуют |
 | POST `/api/g/:token/uploads/status` | Guest | `uploadStatusInput` | |
 | POST `/api/g/:token/uploads/:id/parts` | Guest | `partsInput` | 404, 409 `upload_restart` |
 | POST `/api/g/:token/uploads/:id/complete` | Guest | - | 404, 409 `parts_missing`, `upload_restart`, `size_mismatch` |
@@ -135,8 +135,8 @@ Init отвечает 200 со списком планов (`UploadPlan`). От�
 
 | Метод и путь | Guard | Тело | Ошибки, лимит |
 | --- | --- | --- | --- |
-| GET `` | Guest | - | паре все, гостю только свои |
-| POST `` | Guest | `application/octet-stream`, до 8 МБ | 400 `wish_broken`, 403 `wishes_off`, 409 `wish_limit` |
+| GET `` | Guest | - | паре все, гостю только свои; `author`, `animal` |
+| POST `` | Guest | `application/octet-stream`, до 8 МБ | 400 `wish_broken`, `name_required`, 403 `wishes_off`, 409 `wish_limit` |
 | GET `/:id/audio` | Guest | - | 302 на временную ссылку; 404 чужому |
 | GET `/all.zip` | пара | - | 403, 404 |
 | DELETE `/:id` | автор или пара | - | 404 |
@@ -145,22 +145,25 @@ Init отвечает 200 со списком планов (`UploadPlan`). От�
 
 Префикс `/api/g/:token`.
 
+Имя гостя уникально в альбоме без учёта регистра, пробелов и похожих латинских букв (`nameKey` в `packages/shared/src/identity.ts`). Все записи имени идут через `claimName` (`guest/claim-name.ts`): при совпадении «Оля» становится «Оля 2», «Оля 2» становится «Оля 3»; после 10 попыток 409 `name_busy`. Клиент сравнивает ответ с тем, что отправил. `animal` хранится только у готовых имён и сбрасывается, если фотограф выключил `nicknames`. При выключенных `nicknames` гость или пара без имени получают 400 `name_required` на комментарий, начало загрузки и пожелание. Проектор (`/api/live/:token`) пометку `m` не получает.
+
 | Метод и путь | Guard | Тело | Ошибки, лимит |
 | --- | --- | --- | --- |
-| GET `/api/g/:token` | нет | - | 404; при PIN отдаёт только имена и студию |
+| GET `/api/g/:token` | нет | - | 404; при PIN отдаёт только имена и студию. `nicknames`, `viewer.animal` |
 | GET `.../version` | нет | - | 404 |
 | POST `.../pin` | нет | `pinTry` | 403 `wrong_pin`, `pin_locked`; 429 `pin_locked`; 5/15 мин на IP и альбом |
 | POST `.../view` | Album | - | |
-| POST `.../session` | Album | `guestStart` | 400 `rude`, 403 `robot`; 400 новых/час на IP и альбом |
-| PUT `.../name` | Guest | `guestName` | 400 `rude` |
-| POST `.../join` | нет | `{ invite, name? }` без схемы | 400 `link_expired`; 20/15 мин на IP |
-| GET `.../items?section=&limit=` | Album | - | разделы `photographer`, `guests`, `mine`, `uploads`, `selection`, `pending`; 404 на прочее или без прав; `limit` до 200 |
-| POST `.../items` | Album | `{ ids }` без схемы, до 2000 | избранное |
-| GET `.../photos/:id` | Album | - | 404 |
+| POST `.../session` | Album | `guestStart` | 400 `rude`, 403 `robot`, 409 `name_busy`; 400 новых/час на IP и альбом. Ответ `{ name, animal }`; без имени сессия есть, имя прежнее |
+| PUT `.../name` | Guest | `guestName` | 400 `rude`, 409 `name_busy`; 10/час на гостя. Ответ `{ name, animal }` |
+| POST `.../join` | нет | `{ invite, name? }`, имя по `guestName` | 400 `link_expired`, `rude`, 409 `name_busy`; 20/15 мин на IP. Ответ `{ name, animal }` |
+| GET `.../items?section=&limit=&guest=` | Album | - | разделы `photographer`, `guests`, `mine`, `uploads`, `selection`, `pending`; 404 на прочее или без прав; `limit` до 200. `guest=<uuid>` только для пары в `guests` и `pending` (иначе не учитывается, кривой id: 404). Своё помечено `m: 1` |
+| GET `.../guests` | Couple | - | `GuestFilterItem[]`: гости с видимыми фото и их число; скрытые и на модерации не считаются |
+| POST `.../items` | Album | `{ ids }` без схемы, до 2000 | избранное; своё помечено `m: 1` |
+| GET `.../photos/:id` | Album | - | 404; `authorAnimal`, у комментариев `animal` |
 | GET `.../photos/:id/download` | Album | - | 302 на presigned URL; 403 `download_off` |
 | DELETE `.../photos/:id` | Guest | - | только своё; 404 |
 | PUT `.../photos/:id/reaction` | Guest | `reactionInput` | 120/мин на гостя |
-| POST `.../photos/:id/comments` | Guest | `commentInput` | 403 `comments_off`, 400 `rude`; 20/мин на гостя, 200/мин на IP и альбом |
+| POST `.../photos/:id/comments` | Guest | `commentInput` | 403 `comments_off`, 400 `rude`, `name_required`; 20/мин на гостя, 200/мин на IP и альбом |
 | DELETE `.../comments/:id` | Guest | - | своё (404) или любое для пары |
 | POST `.../reports` | Guest | `reportInput` | 404; 20/час на гостя |
 | POST `.../subscribe` | Album | `subscribeInput` | 200/час на IP и альбом |

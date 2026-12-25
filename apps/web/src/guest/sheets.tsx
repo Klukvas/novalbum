@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation'
 import { useRef, useState } from 'react'
 import { LOCALES } from '@app/shared/dist/constants'
 import { api, ApiError } from '@/lib/api'
-import { flag, setCookie, shrinkSelfie } from '@/lib/prefs'
+import { setCookie, shrinkSelfie } from '@/lib/prefs'
 import { Alert, Check, Field, Select, Switch, useAction, useToast } from '@/ui/controls'
 import { Sheet } from '@/ui/sheet'
 import { useAlbum } from './context'
@@ -13,12 +13,12 @@ import { LeadForm } from './lead'
 type P = { open: boolean; onClose: () => void }
 export const LANG: Record<string, string> = { uk: 'Українська', pl: 'Polski', en: 'English' }
 
-export function LeadSheet(p: P) { const { album, base } = useAlbum(); return <LeadForm {...p} studio={album.studio.name} path={`${base}/leads`} name={album.viewer.name ?? ''} /> }
+// A ready-made name ("Cheerful otter") has no place in a booking request.
+export function LeadSheet(p: P) { const { album, base } = useAlbum(); return <LeadForm {...p} studio={album.studio.name} path={`${base}/leads`} name={album.viewer.animal ? '' : (album.viewer.name ?? '')} /> }
 
-export const subscribedKey = (token: string) => `subscribed:${token}`
-export function NotifySheet({ open, onClose, onDone }: P & { onDone: () => void }) {
-  const { album, base } = useAlbum(), t = useTranslations('guest'), tc = useTranslations('common'), a = useAction(), toast = useToast()
-  const send = (email: string) => a.run(async () => { await api('POST', `${base}/subscribe`, { email, consent: true }); flag.set(subscribedKey(album.token)); toast(t('notifyDone')); onDone(); onClose() })
+export function NotifySheet({ open, onClose }: P) {
+  const { base, markSubscribed } = useAlbum(), t = useTranslations('guest'), tc = useTranslations('common'), a = useAction(), toast = useToast()
+  const send = (email: string) => a.run(async () => { await api('POST', `${base}/subscribe`, { email, consent: true }); markSubscribed(); toast(t('notifyDone')); onClose() })
   return (
     <Sheet open={open} onClose={onClose} label={t('notifyTitle')}>
       <form className="stack" onSubmit={(e) => { e.preventDefault(); void send(String(new FormData(e.currentTarget).get('email'))) }}>

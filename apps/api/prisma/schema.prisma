@@ -333,6 +333,8 @@ model Album {
   passBytes        BigInt?
   passNoticeAt     DateTime?      @db.Timestamptz
   wishes           Boolean        @default(true)
+  /// Guests start with a ready-made name such as "Весела видра". Off for formal events: a name must be typed.
+  nicknames        Boolean        @default(true)
   deletedAt        DateTime?      @db.Timestamptz
   createdAt        DateTime       @default(now()) @db.Timestamptz
   photos           Photo[]
@@ -358,6 +360,10 @@ model Guest {
   album      Album      @relation(fields: [albumId], references: [id], onDelete: Cascade)
   role       Role       @default(GUEST)
   name       String?
+  /// `name` as compared for uniqueness (see nameKey in @app/shared). Null when there is no name.
+  nameKey    String?
+  /// Animal of a ready-made name, drawn as the avatar. Null for typed names.
+  animal     String?
   tokenHash  String     @unique
   bytes      BigInt     @default(0)
   files      Int        @default(0)
@@ -369,6 +375,7 @@ model Guest {
   matches    FaceMatch[]
   faceRejects FaceReject[]
   wishes     Wish[]
+  @@unique([albumId, nameKey])
   @@index([albumId])
 }
 
@@ -415,6 +422,7 @@ model Photo {
   @@unique([albumId, sha256])
   @@index([albumId, source, status, visibility, sortAt, id])
   @@index([status, createdAt])
+  @@index([albumId, guestId])
 }
 
 model Reaction {
