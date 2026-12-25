@@ -3,6 +3,7 @@ import { useLocale, useTranslations } from 'next-intl'
 import { useEffect, useState } from 'react'
 import type { GuestFilterItem } from '@app/shared'
 import { api } from '@/lib/api'
+import { sortGuests } from '@/lib/guest-order'
 import { Select } from '@/ui/controls'
 import { useAlbum } from './context'
 
@@ -36,7 +37,7 @@ export function GuestFilter({ value, onChange }: { value: string; onChange: (gue
     <div className="page filter">
       <Select label={t('filterLabel')} value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="">{t('filterAll')}</option>
-        {guests.map((g) => <option key={g.id} value={g.id}>{`${labels.get(g.id)} (${count.format(g.count)})`}</option>)}
+        {sortGuests(guests, locale).map((g) => <option key={g.id} value={g.id}>{`${labels.get(g.id)} (${count.format(g.count)})`}</option>)}
       </Select>
     </div>
   )

@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic'
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { AlbumPublic, GalleryItem, PhotoDetail } from '@app/shared'
 import { api } from '@/lib/api'
+import { intoView } from '@/lib/into-view'
 import { flag } from '@/lib/prefs'
 import { Confirm, useAction, useErrorText, useToast } from '@/ui/controls'
 import { AlbumProvider, useAlbum } from './context'
@@ -36,6 +37,8 @@ function Inner({ first, hero, brand, tab: wanted, photo }: { first: { section: '
   const [picked, setPicked] = useState<Set<string> | null>(null)
   const [sheet, setSheet] = useState<'menu' | 'lead' | 'notify' | 'share' | 'wish' | null>(null), [send, setSend] = useState<GalleryItem[] | null>(null), [face, setFace] = useState<'find' | 'hide' | null>(null), [zip, setZip] = useState<{ scope?: Scope; ids?: string[] } | null>(null)
   const [searched, setSearched] = useState(false)
+  // A tab whose first load failed: its error replaces the skeleton, so an offline album never looks empty.
+  const [failed, setFailed] = useState<Partial<Record<Section, string>>>({})
   // The couple's "shared by" choice. A ref too, so a refresh started in the same tick already asks for it.
   const [by, setBy] = useState(''), byRef = useRef(by)
   const bar = useRef<HTMLDivElement>(null), dataRef = useRef(data); dataRef.current = data
@@ -51,7 +54,7 @@ function Inner({ first, hero, brand, tab: wanted, photo }: { first: { section: '
   const refresh = useCallback(async (s: Section, quiet = false) => {
     try {
       const next = await fetchSection(s), now = dataRef.current[s]
-      full.current.add(s)
+      full.current.add(s); setFailed((f) => (f[s] ? { ...f, [s]: undefined } : f))
       if (quiet && now && window.scrollY > innerHeight) {
         // Reading position matters more than freshness, except that hidden photos leave at once.
         const have = new Set(now.map((i) => i.id)), keep = new Set(next.map((i) => i.id))
@@ -59,7 +62,7 @@ function Inner({ first, hero, brand, tab: wanted, photo }: { first: { section: '
         if (next.some((i) => !have.has(i.id))) { setHeld((h) => ({ ...h, [s]: next })); return }
       }
       setHeld((h) => ({ ...h, [s]: undefined })); setData((d) => ({ ...d, [s]: next }))
-    } catch (e) { if (!quiet) { setData((d) => ({ ...d, [s]: d[s] ?? [] })); toast(text(e)) } }
+    } catch (e) { if (quiet) return; if (dataRef.current[s]) toast(text(e)); else setFailed((f) => ({ ...f, [s]: text(e) })) }
   }, [fetchSection, toast, text])
 
   useEffect(() => { if (!full.current.has(tab)) void refresh(tab, !!data[tab]); if (tab === 'mine') void refresh('uploads') }, [tab]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -82,14 +85,32 @@ function Inner({ first, hero, brand, tab: wanted, photo }: { first: { section: '
   useEffect(() => {
     setSearched(flag.get(`searched:${album.token}`))
     void api('POST', `${base}/view`).catch(() => {})
-    const warm = setTimeout(() => void loadLightbox(), 1500)
-    if (photo) api<PhotoDetail>('GET', `${base}/photos/${photo}`).then(async (d) => { await refresh(d.section, true); if (dataRef.current[d.section] || d) { setTab(d.section); setOpen({ section: d.section, id: d.id }) } }, () => {})
+    // A failed warm-up is no loss: the tap loads the chunk again and tells the guest if it cannot.
+    const warm = setTimeout(() => void loadLightbox().catch(() => {}), 1500)
+    if (photo) api<PhotoDetail>('GET', `${base}/photos/${photo}`).then(async (d) => {
+      await refresh(d.section, true)
+      if (!(await lightboxReady())) return
+      setTab(d.section); setOpen({ section: d.section, id: d.id })
+    }, () => {})
     return () => clearTimeout(warm)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // --- lightbox in the address bar, so Back closes it and the link can be shared
   const url = (p: string | null, tb: Tab = tab) => { const q = new URLSearchParams(); if (tb !== first.section) q.set('tab', tb); if (p) q.set('p', p); return `/a/${album.token}${q.size ? `?${q}` : ''}` }
-  const show = (section: Section) => (i: number) => { const id = dataRef.current[section]![i]!.id; pushed.current = true; history.pushState(null, '', url(id)); setOpen({ section, id }) }
+  // A failed chunk load would replace the album with the crash screen, so the photo opens only once the lightbox is here.
+  const lightboxReady = () => loadLightbox().then(() => true, () => { toast(text('offline')); return false })
+  const tabRef = useRef(tab), opening = useRef(false); tabRef.current = tab
+  const openPhoto = async (section: Section, i: number) => {
+    const id = dataRef.current[section]?.[i]?.id, from = tabRef.current
+    if (!id || opening.current) return
+    opening.current = true
+    try {
+      // The guest may have switched tabs or the photo may have gone while the chunk loaded.
+      if (!(await lightboxReady()) || tabRef.current !== from || !dataRef.current[section]?.some((x) => x.id === id)) return
+      pushed.current = true; history.pushState(null, '', url(id, from)); setOpen({ section, id })
+    } finally { opening.current = false }
+  }
+  const show = (section: Section) => (i: number) => void openPhoto(section, i)
   const close = useCallback(() => { setOpen(null); if (pushed.current) { pushed.current = false; history.back() } else history.replaceState(null, '', url(null)) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const on = () => { pushed.current = false; if (!new URLSearchParams(location.search).get('p')) setOpen(null) }; addEventListener('popstate', on); return () => removeEventListener('popstate', on) }, [])
   const go = (tb: Tab) => {
@@ -122,6 +143,10 @@ function Inner({ first, hero, brand, tab: wanted, photo }: { first: { section: '
   const addButton = album.guestUploads && <button type="button" className="btn" onClick={up.ask}><Plus size={20} strokeWidth={1.5} />{t('add')}</button>
   const notify = !subscribed && album.stage !== 'FULL' && <div className="row between notice" style={{ gap: 20 }}><div><p className="t-b">{t('notifyTitle')}</p><p className="mute t-s">{t('notifyText')}</p></div><button type="button" className="btn quiet" style={{ flex: 'none' }} onClick={() => setSheet('notify')}>{t('notifyButton')}</button></div>
   const list = open ? data[open.section] ?? EMPTY : EMPTY, at = open ? list.findIndex((i) => i.id === open.id) : -1
+  const fail = failed[tab] ?? (tab === 'mine' ? failed.uploads : undefined)
+  const retry = () => { setFailed((f) => ({ ...f, [tab]: undefined, uploads: undefined })); void refresh(tab); if (tab === 'mine') void refresh('uploads') }
+  // The empty state below already has its own add button, so the floating one would cover it.
+  const emptyAdds = !!items && !items.length && (tab === 'photographer' || tab === 'guests' || (tab === 'mine' && !album.faces && data.uploads?.length === 0))
   const lead = () => { if (album.studio.leadMode === 'LINK' && album.studio.leadUrl) window.open(album.studio.leadUrl, '_blank', 'noopener'); else setSheet('lead') }
 
   return (
@@ -130,13 +155,13 @@ function Inner({ first, hero, brand, tab: wanted, photo }: { first: { section: '
       <header className="page top" style={{ alignItems: 'center' }}>{brand}<span className="row" style={{ gap: 0, marginRight: -10, flex: 'none' }}><button type="button" className="icon" aria-label={t('shareAlbum')} onClick={() => setSheet('share')}><Share strokeWidth={1.5} size={22} /></button><button type="button" className="icon" aria-label={t('menu')} onClick={() => setSheet('menu')}><Menu strokeWidth={1.5} /></button></span></header>
       <main>
         {hero}
-        {album.faces && <div className="page faces">{tab !== 'mine' && album.counts.photographer + album.counts.guests > 0 && <button type="button" className="btn quiet" onClick={() => { go('mine'); if (!searched) setFace('find') }}><ScanFace size={20} strokeWidth={1.5} />{t(searched ? 'tabMine' : 'findButton')}</button>}<p className="t-s mute">{t('facesNotice')} <button type="button" className="link" style={{ minHeight: 24 }} onClick={() => setFace('hide')}>{t('facesNoticeMore')}</button></p></div>}
+        {album.faces && <div className="page faces">{tab !== 'mine' && album.counts.photographer + album.counts.guests > 0 && <button type="button" className="btn quiet" onClick={() => { go('mine'); if (!searched) setFace('find') }}><ScanFace size={20} strokeWidth={1.5} />{t(searched ? 'tabMine' : 'findButton')}</button>}<p className="t-s mute">{t('facesNotice')} <button type="button" className="link" onClick={() => setFace('hide')}>{t('facesNoticeMore')}</button></p></div>}
         <div className="sticky page" ref={bar}>
-          <div className="tabs" role="tablist" onKeyDown={keys}>{tabs.map((x) => <button type="button" role="tab" className="tab" key={x} id={`t-${x}`} aria-selected={tab === x} aria-controls="feed" tabIndex={tab === x ? 0 : -1} onClick={() => go(x)}>{t(({ photographer: 'tabPhotographer', guests: 'tabGuests', mine: 'tabMine', favourites: 'tabFavourites', selection: 'tabSelection', pending: 'tabPending', wishes: 'tabWishes' } as const)[x])}</button>)}</div>
+          <div className="tabs" role="tablist" onKeyDown={keys}>{tabs.map((x) => <button type="button" role="tab" className="tab" key={x} id={`t-${x}`} aria-selected={tab === x} ref={tab === x ? intoView : undefined} aria-controls="feed" tabIndex={tab === x ? 0 : -1} onClick={() => go(x)}>{t(({ photographer: 'tabPhotographer', guests: 'tabGuests', mine: 'tabMine', favourites: 'tabFavourites', selection: 'tabSelection', pending: 'tabPending', wishes: 'tabWishes' } as const)[x])}</button>)}</div>
         </div>
         <div id="feed" role="tabpanel" aria-labelledby={`t-${tab}`} style={{ paddingTop: 20, minHeight: '70svh' }}>
           {tab === 'guests' && couple && <GuestFilter value={by} onChange={pickGuest} />}
-          {!items && tab !== 'wishes' && <Skeleton />}
+          {(!items || (tab === 'mine' && !data.uploads)) && tab !== 'wishes' && (fail ? <div className="page"><div className="empty"><p className="t-l mute" role="alert">{fail}</p><button type="button" className="btn quiet" onClick={retry}>{tc('retry')}</button></div></div> : <Skeleton />)}
           {tab === 'guests' && album.wishes.on && !couple && !!items?.length && <div className="page band"><div><p className="t-b">{t('wishBand')}</p><p className="mute t-s">{t('wishText')}</p></div><button type="button" className="btn quiet" style={{ flex: 'none' }} onClick={() => void wish()}><Mic size={20} strokeWidth={1.5} />{t('wishRecord')}</button></div>}
           {tab === 'wishes' ? <Wishes /> : tab === 'mine' ? mine() : items && (items.length ? <>
             {tab === 'selection' && album.selection && <div className="page stack" style={{ padding: '12px var(--margin) 28px' }}><h2 className="d-l num">{t.rich('pickCount', { n: album.selection.count, limit: album.selection.limit, i: (c) => <i>{c}</i> })}</h2>{album.selection.sentAt ? <p className="mute">{t('pickSent')}</p> : <SendSelection />}</div>}
@@ -161,7 +186,7 @@ function Inner({ first, hero, brand, tab: wanted, photo }: { first: { section: '
           {canSend && tab !== 'pending' && <button type="button" className="btn quiet" onClick={() => setSend(chosen)}><Send size={20} strokeWidth={1.5} />{tc('send')}</button>}
           {canDownload && tab !== 'pending' && <button type="button" className="btn" disabled={!picked.size} onClick={() => setZip({ scope: 'SELECTED', ids: [...picked] })}><Download size={20} strokeWidth={1.5} />{tc('download')}</button>}
         </div>
-      ) : album.guestUploads && tab !== 'pending' && tab !== 'selection' && tab !== 'wishes' && (up.busy || !(items && !items.length && (tab === 'photographer' || tab === 'guests'))) && <button type="button" className={`fab num${resting && !up.busy && (tab === 'photographer' || tab === 'guests') ? ' wide' : ''}`} aria-label={up.busy ? `${t('add')}, ${Math.floor(up.share * 100)}%` : t('add')} onClick={up.busy ? up.show : up.ask}>{up.busy ? <><svg className="ring" viewBox="0 0 52 52" aria-hidden><circle cx="26" cy="26" r="23" /><circle cx="26" cy="26" r="23" pathLength={100} style={{ strokeDashoffset: 100 - up.share * 100 }} /></svg><small className="t-xs">{Math.floor(up.share * 100)}%</small></> : <><Plus strokeWidth={1.5} size={28} aria-hidden /><span aria-hidden><b>{t('add')}</b></span></>}</button>}
+      ) : album.guestUploads && tab !== 'pending' && tab !== 'selection' && tab !== 'wishes' && (up.busy || (!fail && !emptyAdds)) && <button type="button" className={`fab num${resting && !up.busy && (tab === 'photographer' || tab === 'guests') ? ' wide' : ''}`} aria-label={up.busy ? `${t('add')}, ${Math.floor(up.share * 100)}%` : t('add')} onClick={up.busy ? up.show : up.ask}>{up.busy ? <><svg className="ring" viewBox="0 0 52 52" aria-hidden><circle cx="26" cy="26" r="23" /><circle cx="26" cy="26" r="23" pathLength={100} style={{ strokeDashoffset: 100 - up.share * 100 }} /></svg><small className="t-xs">{Math.floor(up.share * 100)}%</small></> : <><Plus strokeWidth={1.5} size={28} aria-hidden /><span aria-hidden><b>{t('add')}</b></span></>}</button>}
       {up.ui}
       {open && at >= 0 && <Lightbox items={list} index={at} onIndex={(i) => { const id = list[i]!.id; history.replaceState(null, '', url(id)); setOpen({ section: open.section, id }) }} onClose={close} onLead={hosts ? undefined : () => { close(); lead() }} onReject={open.section === 'mine' ? reject : undefined}
         onRemoved={(id) => { const next = list[at + 1] ?? list[at - 1]; removed([id]); if (next) setOpen({ section: open.section, id: next.id }); else close() }} />}

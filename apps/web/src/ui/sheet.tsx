@@ -6,7 +6,8 @@ import { useTranslations } from 'next-intl'
 /** Native dialog: the browser traps focus, returns it to the trigger and handles Escape. */
 export function Sheet({ open, onClose, label, children }: { open: boolean; onClose: () => void; label: string; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null), drag = useRef<{ y: number; t: number } | null>(null), t = useTranslations('common')
-  useEffect(() => { const d = ref.current!; if (open && !d.open) d.showModal(); if (!open && d.open) d.close() }, [open])
+  // showModal() focuses the first button (the handle), so a field that asks for focus gets it afterwards.
+  useEffect(() => { const d = ref.current!; if (open && !d.open) { d.showModal(); d.querySelector<HTMLElement>('[data-autofocus]')?.focus() } if (!open && d.open) d.close() }, [open])
   const move = (e: PointerEvent) => { if (drag.current) { const d = ref.current!; d.style.transition = 'none'; d.style.transform = `translateY(${Math.max(0, e.clientY - drag.current.y)}px)` } }
   const up = (e: PointerEvent) => {
     if (!drag.current) return

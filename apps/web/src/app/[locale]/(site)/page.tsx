@@ -1,6 +1,7 @@
 import { getTranslations } from 'next-intl/server'
 import type { Metadata } from 'next'
 import type { Locale } from '@app/shared/dist/constants'
+import { isLocale } from '@/i18n'
 import { runtimeConfig } from '@/lib/server'
 import { JsonLd, organization, pageMeta, site } from '@/lib/seo'
 import type { PlanRow } from '@/studio/types'
@@ -35,7 +36,10 @@ function structuredData(t: T, f: Facts, trialName: string) {
 }
 
 export default async function Landing({ params }: P) {
-  const locale = (await params).locale as Locale, t = await getTranslations({ locale, namespace: 'landing' }), tc = await getTranslations({ locale, namespace: 'common' }), f = await facts(locale)
+  const segment = (await params).locale
+  // The layout redirects a locale-less address; rendering the landing for it meanwhile would only log a missing card.
+  if (!isLocale(segment)) return null
+  const locale: Locale = segment, t = await getTranslations({ locale, namespace: 'landing' }), tc = await getTranslations({ locale, namespace: 'common' }), f = await facts(locale)
   const sections = { t, f }
   return <div className="ld page">
     <JsonLd data={structuredData(t, f, tc('trial'))} />

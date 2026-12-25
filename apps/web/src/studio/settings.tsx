@@ -1,7 +1,7 @@
 'use client'
 import { useLocale, useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { api } from '@/lib/api'
 import { dayText } from '@/lib/format'
 import { Alert, Check, Confirm, Field, Select, Switch, useAction, useToast } from '@/ui/controls'
@@ -14,11 +14,13 @@ export function AlbumSettings({ a, onChange }: { a: AlbumFull; onChange: () => P
   const { me, refresh } = useStudio()
   const t = useTranslations('studio'), tc = useTranslations('common'), l = useLocale(), r = useRouter(), act = useAction(), toast = useToast(), path = `/studio/albums/${a.id}`, [couple, setCouple] = useState(false), [told, setTold] = useState(false)
   // Every control saves on its own, so there is no button to forget.
-  const save = (body: Record<string, unknown>) => void act.run(async () => { await api('PUT', path, body); toast(tc('saved')); await onChange() })
+  // The last change is kept, so a save that failed offline can be sent again from the error.
+  const last = useRef<Record<string, unknown> | null>(null)
+  const save = (body: Record<string, unknown>) => { last.current = body; void act.run(async () => { await api('PUT', path, body); last.current = null; toast(tc('saved')); await onChange() }) }
   const text = (k: 'nameA' | 'nameB' | 'eventDate' | 'expiresAt', label: string, p = {}) => <div className="in"><Field label={label} defaultValue={k === 'eventDate' || k === 'expiresAt' ? a[k]?.slice(0, 10) : a[k] ?? ''} onBlur={(e) => { const v = e.target.value.trim(), was = (k === 'eventDate' || k === 'expiresAt' ? a[k]?.slice(0, 10) : a[k]) ?? ''; if (v !== was && (v || k === 'nameB' || k === 'expiresAt')) save({ [k]: v || null }) }} {...p} /></div>
   const number = (k: 'selectionLimit' | 'guestAlbumGb' | 'videoSeconds', label: string, min: number, max: number) => <div className="in"><Field label={label} type="number" min={min} max={max} defaultValue={a[k]} onBlur={(e) => { const v = Number(e.target.value); if (v !== a[k] && v >= min && v <= max) save({ [k]: v }) }} /></div>
   const flip = (k: 'guestUploads' | 'premoderate' | 'comments' | 'watermark' | 'keepGps' | 'wishes' | 'nicknames', label: string, hint?: string) => <Switch label={label} hint={hint} checked={a[k]} disabled={act.busy} onChange={(e) => save({ [k]: e.target.checked })} />
-  return <div className="set">{act.error && <div style={{ paddingBottom: 16 }}><Alert>{act.error}</Alert></div>}
+  return <div className="set">{act.error && <div style={{ paddingBottom: 16 }}><Alert>{act.error}{last.current && <> <button type="button" className="link" onClick={() => last.current && save(last.current)}>{tc('retry')}</button></>}</Alert></div>}
     <section><h2 className="d-m">{t('setBasics')}</h2>{text('nameA', t('nameA'), { maxLength: 40 })}{text('nameB', t('nameB'), { maxLength: 40 })}{text('eventDate', t('date'), { type: 'date' })}{number('selectionLimit', t('selectionLimit'), 1, 1000)}</section>
     <section><h2 className="d-m">{t('setGuests')}</h2>{flip('guestUploads', t('guestUploads'))}{flip('premoderate', t('premoderate'), t('premoderateHint'))}{flip('comments', t('allowComments'))}{flip('wishes', t('wishesOn'), t('wishesHint'))}{flip('nicknames', t('nicknames'), t('nicknamesHint'))}{number('guestAlbumGb', t('guestAlbumGb'), 1, 1000)}{number('videoSeconds', t('videoSeconds'), 10, 600)}</section>
     <section><h2 className="d-m">{t('setDownload')}</h2><div className="in"><Select label={t('download')} value={a.download} onChange={(e) => save({ download: e.target.value })}>{(['OFF', 'WEB', 'ORIGINAL'] as const).map((x) => <option key={x} value={x}>{t(`dl${x}`)}</option>)}</Select></div>{a.download !== 'OFF' && <div className="in"><Select label={t('scope')} value={a.downloadScope} onChange={(e) => save({ downloadScope: e.target.value })}>{(['ALL', 'GUESTS'] as const).map((x) => <option key={x} value={x}>{t(`scope${x}`)}</option>)}</Select></div>}{flip('watermark', t('watermark'), t('watermarkHint'))}</section>
@@ -32,6 +34,6 @@ export function AccountSettings() {
   return <><div className="st-title"><h1 className="d-l">{t('settings')}</h1></div><div className="set">
     <section><h2 className="d-m">{t('setAccount')}</h2><p className="mute" style={{ paddingBottom: 12 }}>{me.email}</p><div className="stack"><Language /><Countries value={me.country} onChange={(country) => void a.run(async () => { await api('PUT', '/auth/me', { country }); toast(tc('saved')); refresh() })} /><div><button type="button" className="btn quiet" onClick={() => void api('POST', '/auth/logout').finally(() => { location.href = `/${l}` })}>{t('signOut')}</button></div></div></section>
     <section><h2 className="d-m">{t('setNotify')}</h2>{([['firstUpload', 'nFirst'], ['digest', 'nDigest'], ['reports', 'nReports'], ['leads', 'nLeads'], ['quota', 'nQuota']] as const).map(([k, label]) => <Switch key={k} label={t(label)} checked={n[k]} onChange={(e) => { const v = { ...n, [k]: e.target.checked }; setN(v); void a.run(() => api('PUT', '/auth/me', { notify: v })) }} />)}<p className="t-s mute" style={{ paddingTop: 12 }}>{t('nAlways')}</p></section>
-    {me.brand.leadMode !== 'OFF' && <Lightroom />}
+    <Lightroom />
     {!me.deleteAfter && <section><h2 className="d-m">{t('deleteAccount')}</h2><form className="stack" onSubmit={(e) => { e.preventDefault(); const password = String(new FormData(e.currentTarget).get('password')); void a.run(async () => { await api('DELETE', '/auth/me', { password }); refresh() }) }}><p className="mute">{t('deleteAccountText')}</p><Field label={t('deletePassword')} name="password" type="password" autoComplete="current-password" required error={a.error} /><div><button className="btn danger" aria-busy={a.busy}>{t('deleteAccount')}</button></div></form></section>}</div></>
 }

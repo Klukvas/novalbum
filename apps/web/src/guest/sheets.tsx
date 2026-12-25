@@ -17,14 +17,21 @@ export const LANG: Record<string, string> = { uk: 'Українська', pl: 'P
 export function LeadSheet(p: P) { const { album, base } = useAlbum(); return <LeadForm {...p} studio={album.studio.name} path={`${base}/leads`} name={album.viewer.animal ? '' : (album.viewer.name ?? '')} /> }
 
 export function NotifySheet({ open, onClose }: P) {
-  const { base, markSubscribed } = useAlbum(), t = useTranslations('guest'), tc = useTranslations('common'), a = useAction(), toast = useToast()
+  const { base, markSubscribed } = useAlbum(), t = useTranslations('guest'), tc = useTranslations('common'), te = useTranslations('errors'), a = useAction(), toast = useToast(), [bad, setBad] = useState<'email' | 'consent' | null>(null)
+  // Checked here rather than by the browser, so the error reads like every other one in the album.
+  const submit = (f: FormData) => {
+    const email = String(f.get('email') ?? '').trim(), problem = !/^\S+@\S+\.\S+$/.test(email) ? 'email' : !f.get('consent') ? 'consent' : null
+    setBad(problem)
+    if (!problem) void send(email)
+  }
   const send = (email: string) => a.run(async () => { await api('POST', `${base}/subscribe`, { email, consent: true }); markSubscribed(); toast(t('notifyDone')); onClose() })
   return (
     <Sheet open={open} onClose={onClose} label={t('notifyTitle')}>
-      <form className="stack" onSubmit={(e) => { e.preventDefault(); void send(String(new FormData(e.currentTarget).get('email'))) }}>
+      <form className="stack" noValidate onSubmit={(e) => { e.preventDefault(); submit(new FormData(e.currentTarget)) }}>
         <h2 className="d-m">{t('notifyTitle')}</h2>
-        <Field label={tc('email')} name="email" type="email" required autoComplete="email" inputMode="email" error={a.error} hint={t('notifyText')} />
-        <Check required>{t('notifyConsent')}</Check>
+        <Field label={tc('email')} name="email" type="email" required autoComplete="email" inputMode="email" error={bad === 'email' ? te('email') : a.error} hint={t('notifyText')} />
+        <Check name="consent" required aria-invalid={bad === 'consent'} onChange={() => { if (bad === 'consent') setBad(null) }}>{t('notifyConsent')}</Check>
+        {bad === 'consent' && <Alert>{t('notifyConsentNeeded')}</Alert>}
         <button className="btn full" aria-busy={a.busy}>{t('notifySend')}</button>
       </form>
     </Sheet>

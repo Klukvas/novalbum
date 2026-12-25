@@ -1,8 +1,10 @@
 import '../base.css'
 import '@/studio/studio.css'
-import { notFound } from 'next/navigation'
+import { headers } from 'next/headers'
+import { redirect } from 'next/navigation'
 import type { ReactNode } from 'react'
-import { isLocale } from '@/i18n'
+import { detectLocale, isLocale } from '@/i18n'
+import { localeRedirect } from '@/lib/path-locale'
 import { site } from '@/lib/seo'
 import { runtimeConfig } from '@/lib/server'
 import { Shell } from '@/ui/shell'
@@ -12,6 +14,8 @@ const google = () => process.env.GOOGLE_SITE_VERIFICATION, bing = () => process.
 export const generateMetadata = () => ({ title: runtimeConfig().brand.name, metadataBase: new URL(site()), verification: { ...(google() ? { google: google() } : {}), ...(bing() ? { other: { 'msvalidate.01': bing()! } } : {}) } })
 export default async function Layout({ children, params }: { children: ReactNode; params: Promise<{ locale: string }> }) {
   const { locale } = await params
-  if (!isLocale(locale)) notFound()
+  // A locale-less address (/no-such-page) lands here; under a real locale it reaches the localized 404 with its status.
+  // notFound() here would show Next's bare page: the root layout has no boundary above it.
+  if (!isLocale(locale)) redirect(localeRedirect((await headers()).get('x-path'), locale, await detectLocale()))
   return <Shell locale={locale} ns={['auth', 'notice']}>{children}</Shell>
 }
