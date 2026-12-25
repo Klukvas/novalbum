@@ -18,6 +18,21 @@
 [data-theme=dark]{ --bg:#141210; --surface:#1D1A17; --raised:#282420; --ink:#F2EEE8; --ink-2:#A69E93; --line:#38332D; --field:#7D766C; --danger:#F08A7C;
   --e1:0 1px 2px rgb(0 0 0/.4); --e2:0 2px 4px rgb(0 0 0/.4),0 10px 22px -6px rgb(0 0 0/.7); --e3:0 0 0 1px rgb(255 255 255/.07),0 24px 56px -12px rgb(0 0 0/.85); --edge:inset 0 1px 0 rgb(255 255 255/.06) }
 @media (prefers-reduced-motion:reduce){ :root{ --t-fast:0ms; --t-move:0ms } }
+/* Landing table scenes only (_landing/table), never on interface elements. Like a photo, they keep one set of values in
+   both themes, so the dark theme has no overrides: the printed card stays dark on light and its QR code stays readable. */
+:root{
+  --tbl-paper:#FCFBF9; --tbl-ink:#171513; --tbl-soft:#5E5952; --tbl-rim:#DBD7D0;
+  --tbl-oak:#A88E71; --tbl-oak-grain:#977C60; --tbl-oak-seam:#7F6750;
+  --tbl-linen:#EAE6DF; --tbl-linen-line:#DCD6CC;
+  --tbl-kraft:#CDBB9D; --tbl-speck:#B19E80;
+  --tbl-laminate:#C9CBCB; --tbl-laminate-line:#B6B8B8;
+  --tbl-marble:#EEECE8; --tbl-vein:#C7C2BA;
+  --tbl-china:#FAF8F4; --tbl-china-2:#EAE5DD; --tbl-metal:#B3ADA4; --tbl-metal-2:#9D978E; --tbl-glass:rgb(255 255 255/.42);
+  --tbl-dark:#34302B; --tbl-dark-2:#4D4741; --tbl-board:#C9AD88; --tbl-crust:#A97E55; --tbl-crust-2:#BD946A; --tbl-crumb:#EBDCC2;
+  --tbl-wax:#F5F1E7; --tbl-flame:#FFF9EC; --tbl-leaf:#A3A790; --tbl-leaf-2:#858A73; --tbl-petal:#F7F2EB; --tbl-petal-2:#E8DED1;
+  --tbl-wine:#6E5250; --tbl-rose:#C9A9A2; --tbl-coffee:#5A4637; --tbl-crema:#B99B7B; --tbl-cream:#F4ECDF; --tbl-champagne:#E6D7B4; --tbl-ice:#E7EAEA;
+  --tbl-detail:rgb(23 21 19/.22); --tbl-detail-on-dark:rgb(255 255 255/.2);
+}
 /* Four pairs a studio can choose from. Spectral 200 needs large sizes, the others carry their own display weight. */
 :root{ --display-weight:200; --display-m-weight:300; --margin:20px; --font-and:'Spectral And' }
 [data-font=classic]{ --font-display:'EB Garamond'; --font-and:'EB Garamond And'; --font-ui:'Golos Text'; --display-weight:400; --display-m-weight:400 }

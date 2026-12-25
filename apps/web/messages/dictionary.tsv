@@ -759,7 +759,18 @@ landing.hero.free	Безкоштовно: {albums, plural, one {# альбом} 
 landing.hero.audience	Для кого	Dla kogo	Who it is for
 landing.hero.pros	Я фотограф	Robię zdjęcia zawodowo	I’m a photographer
 landing.hero.hosts	Я організовую подію	Organizuję wydarzenie	I’m organising an event
-landing.hero.screen	Альбом на телефоні гостя: назва події, дата й обкладинка	Album na telefonie gościa: nazwa wydarzenia, data i okładka	The album on a guest’s phone: the event’s name, date and cover
+landing.hero.cardName	Ваша подія	Twoje wydarzenie	Your event
+landing.hero.sceneAlt	Картка з QR-кодом альбому лежить посеред накритого столу. Та сама картка підходить для вечері, весілля, дитячого свята, корпоративу й фуршету.	Karta z kodem QR albumu leży na środku nakrytego stołu. Ta sama karta pasuje na kolację, wesele, urodziny dziecka, imprezę firmową i bankiet.	A card with the album’s QR code lies in the middle of a laid table. The same card works for a dinner, a wedding, a kids’ party, a company event and a reception.
+landing.hero.tablesLabel	Оберіть подію	Wybierz wydarzenie	Choose an event
+landing.hero.pause	Зупинити зміну столів	Wstrzymaj zmianę stołów	Pause the tables
+landing.hero.play	Продовжити зміну столів	Wznów zmianę stołów	Play the tables
+landing.hero.scanHint	Наведіть камеру телефона на картку, і відкриється демо-альбом.	Skieruj aparat telefonu na kartę, a otworzy się album demo.	Point your phone camera at the card to open the demo album.
+landing.hero.openDemo	Відкрити демо-альбом	Otwórz album demo	Open the demo album
+landing.hero.tables.dinner	Вечеря	Kolacja	Dinner
+landing.hero.tables.wedding	Весілля	Wesele	Wedding
+landing.hero.tables.kids	Дитяче свято	Urodziny dziecka	Kids’ party
+landing.hero.tables.office	Корпоратив	Impreza firmowa	Company event
+landing.hero.tables.reception	Фуршет	Bankiet	Reception
 landing.how.cardTitle	Створіть альбом і надрукуйте картку	Utwórz album i wydrukuj kartę	Create the album and print the card
 landing.how.cardText	{designs, plural, one {# дизайн} few {# дизайни} many {# дизайнів} other {# дизайну}} картки: {sizes}. На картці QR вашого альбому.	{designs, plural, one {# wzór} few {# wzory} many {# wzorów} other {# wzoru}} karty: {sizes}. Na karcie jest kod QR Twojego albumu.	{designs, plural, one {# card design} other {# card designs}}: {sizes}. The card carries your album’s QR code.
 landing.how.sheet	аркуш A4 на чотири картки	arkusz A4 na cztery karty	an A4 sheet of four cards
@@ -793,6 +804,8 @@ landing.faces.consent	Гість дає згоду перед кожним се�
 landing.faces.erase	Коли ви вимикаєте пошук, усі дані облич цього альбому видаляються.	Gdy wyłączysz wyszukiwanie, wszystkie dane twarzy z tego albumu są usuwane.	When you turn search off, all face data of that album is deleted.
 landing.faces.age	Гостям, які вказали, що їм немає 16, пошук недоступний.	Goście, którzy zaznaczą, że nie mają 16 lat, nie mogą z niego korzystać.	Guests who say they are under 16 cannot use it.
 landing.faces.eu	Поки що недоступно для акаунтів у країнах ЄС/ЄЕЗ.	Na razie niedostępne dla kont z krajów UE/EOG.	Not yet available for accounts in the EU/EEA.
+landing.faces.gridCaption	Селфі → кадри, де ви є	Selfie → zdjęcia, na których jesteś	Selfie → the photos you are in
+landing.faces.gridAlt	Селфі і сітка фото з події: кадри з тією самою жінкою лишаються яскравими й отримують галочку, решта бліднуть.	Selfie i siatka zdjęć z wydarzenia: zdjęcia z tą samą kobietą zostają jasne i dostają znaczek, reszta blednie.	A selfie and a grid of event photos: the photos with the same woman stay bright and get a tick, the rest fade.
 landing.pros.title	Фотографам: ваш стиль у кожному альбомі	Dla fotografów: Twój styl w każdym albumie	For photographers: your style in every album
 landing.pros.text	Ваше ім’я вгорі кожного альбому, а ваші кадри на першій вкладці.	Twoje nazwisko na górze każdego albumu, a Twoje kadry w pierwszej zakładce.	Your name at the top of every album, and your photos on the first tab.
 landing.pros.brand	Ваш логотип, колір, шрифти й тема.	Twoje logo, kolor, czcionki i motyw.	Your logo, colour, fonts and theme.

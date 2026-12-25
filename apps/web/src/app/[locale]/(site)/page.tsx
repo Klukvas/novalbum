@@ -1,8 +1,6 @@
 import { getTranslations } from 'next-intl/server'
 import type { Metadata } from 'next'
-import { preload } from 'react-dom'
 import type { Locale } from '@app/shared/dist/constants'
-import { avif, SCREEN } from '@/lib/pic'
 import { runtimeConfig } from '@/lib/server'
 import { JsonLd, organization, pageMeta, site } from '@/lib/seo'
 import type { PlanRow } from '@/studio/types'
@@ -10,7 +8,7 @@ import { End } from './_landing/end'
 import { Faces } from './_landing/faces'
 import { facts, type Facts, type T } from './_landing/facts'
 import { Faq } from './_landing/faq'
-import { Hero, HERO_SIZES, PHONE_SIZES } from './_landing/hero'
+import { Hero } from './_landing/hero'
 import { Hosts } from './_landing/hosts'
 import { How } from './_landing/how'
 import { Inside } from './_landing/inside'
@@ -38,8 +36,6 @@ function structuredData(t: T, f: Facts, trialName: string) {
 
 export default async function Landing({ params }: P) {
   const locale = (await params).locale as Locale, t = await getTranslations({ locale, namespace: 'landing' }), tc = await getTranslations({ locale, namespace: 'common' }), f = await facts(locale)
-  preload('/demo/table-960.avif', { as: 'image', type: 'image/avif', imageSrcSet: avif('table'), imageSizes: HERO_SIZES, fetchPriority: 'high' })
-  preload(`/demo/screens/${locale}/album-390.avif`, { as: 'image', type: 'image/avif', imageSrcSet: avif(`screens/${locale}/album`, SCREEN), imageSizes: PHONE_SIZES })
   const sections = { t, f }
   return <div className="ld page">
     <JsonLd data={structuredData(t, f, tc('trial'))} />

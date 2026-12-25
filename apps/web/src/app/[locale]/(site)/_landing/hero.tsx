@@ -1,36 +1,54 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
-import { Pic, SCREEN } from '@/lib/pic'
 import type { Facts, T } from './facts'
+import { HeroTable } from './table/table'
+
+/** The journal pair's italic at --display-m-weight, the face of the title's `<i>` (site.css `.ld-hero h1 i`). */
+const HERO_ITALIC = '/fonts/Spectral-300i-core.woff2'
 
 export const italic = { i: (c: ReactNode) => <i>{c}</i> }
-/** Shared with the page's preload, so the browser fetches exactly the file the hero shows. */
-export const HERO_SIZES = '(min-width:900px) 62vw, (min-width:640px) 82vw, 62vw'
-export const PHONE_SIZES = '(min-width:900px) 220px, (min-width:640px) min(42vw, 220px), 36vw'
 
 /** "Free: 1 album with 10 GB, no card". Absent while the API is away, rather than a sentence with a hole in it. */
 export const FreeNote = ({ t, f }: { t: T; f: Facts }) => f.free && <p className="mute t-s num">{t('hero.free', f.free)}</p>
 
-/** Text and the button come first on phones, so the way in is above the fold at 360×780; the picture follows.
- * Nothing is written over the photo: the EU/EEA face-search caveat lives in the face-search section and its FAQ answer. */
+/** Text and the button come first on phones, so the way in is above the fold at 360×780; the table follows. From 900 px
+ * the text is a column beside the table. The table is drawn inline, so the hero makes no image request and the h1 stays
+ * the largest paint. The EU/EEA face-search caveat lives in the face-search section and its FAQ answer. */
 export function Hero({ t, f }: { t: T; f: Facts }) {
-  return <section className="ld-hero" aria-labelledby="ld-title">
-    <h1 id="ld-title">{t.rich('hero.title', italic)}</h1>
-    <div className="ld-hero-in">
-      <div className="stack">
-        <p className="t-l">{t('hero.lead')}</p>
-        <div className="stack-s">
-          <div className="row wrap" style={{ gap: 12 }}><Link className="btn" href={f.start}>{t('start')}</Link>{f.demo && <a className="btn quiet" href={`/a/${f.demo}`}>{t('demo')}</a>}</div>
-          <FreeNote t={t} f={f} />
+  // The shell preloads only the roman display face. The title's italic words would first be set in a fallback italic,
+  // which breaks the Ukrainian title onto one more line and drops everything below by a line once Spectral arrives.
+  // React hoists this <link> into the head; `preload()` here would only reach the flight data, read after the JS.
+  return (
+    <section className="ld-hero" aria-labelledby="ld-title">
+      <link rel="preload" as="font" type="font/woff2" href={HERO_ITALIC} crossOrigin="anonymous" />
+      <div className="ld-hero-in">
+        <div className="ld-hero-text stack">
+          <h1 id="ld-title">{t.rich('hero.title', italic)}</h1>
+          <p className="t-l">{t('hero.lead')}</p>
+          <div className="stack-s">
+            <div className="row wrap" style={{ gap: 12 }}>
+              <Link className="btn" href={f.start}>
+                {t('start')}
+              </Link>
+              {f.demo && (
+                <a className="btn quiet" href={`/a/${f.demo}`}>
+                  {t('demo')}
+                </a>
+              )}
+            </div>
+            <FreeNote t={t} f={f} />
+          </div>
+          <nav className="ld-who" aria-label={t('hero.audience')}>
+            <a className="link" href="#photographers">
+              {t('hero.pros')}
+            </a>
+            <a className="link" href="#events">
+              {t('hero.hosts')}
+            </a>
+          </nav>
         </div>
-        <nav className="ld-who" aria-label={t('hero.audience')}><a className="link" href="#photographers">{t('hero.pros')}</a><a className="link" href="#events">{t('hero.hosts')}</a></nav>
+        <HeroTable t={t} f={f} />
       </div>
-      <div className="ld-hero-media">
-        <div className="ld-hero-stage">
-          <div className="ld-hero-photo"><Pic n="table" sizes={HERO_SIZES} eager /></div>
-          <div className="ld-hero-phone site-phone"><Pic n={`screens/${f.locale}/album`} kind={SCREEN} sizes={PHONE_SIZES} alt={t('hero.screen')} eager /></div>
-        </div>
-      </div>
-    </div>
-  </section>
+    </section>
+  )
 }

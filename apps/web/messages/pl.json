@@ -818,7 +818,20 @@
    "audience": "Dla kogo",
    "pros": "Robię zdjęcia zawodowo",
    "hosts": "Organizuję wydarzenie",
-   "screen": "Album na telefonie gościa: nazwa wydarzenia, data i okładka"
+   "cardName": "Twoje wydarzenie",
+   "sceneAlt": "Karta z kodem QR albumu leży na środku nakrytego stołu. Ta sama karta pasuje na kolację, wesele, urodziny dziecka, imprezę firmową i bankiet.",
+   "tablesLabel": "Wybierz wydarzenie",
+   "pause": "Wstrzymaj zmianę stołów",
+   "play": "Wznów zmianę stołów",
+   "scanHint": "Skieruj aparat telefonu na kartę, a otworzy się album demo.",
+   "openDemo": "Otwórz album demo",
+   "tables": {
+    "dinner": "Kolacja",
+    "wedding": "Wesele",
+    "kids": "Urodziny dziecka",
+    "office": "Impreza firmowa",
+    "reception": "Bankiet"
+   }
   },
   "how": {
    "cardTitle": "Utwórz album i wydrukuj kartę",
@@ -857,7 +870,9 @@
    "consent": "Gość wyraża zgodę przed każdym selfie. Selfie nie jest zapisywane: służy tylko do jednego wyszukiwania.",
    "erase": "Gdy wyłączysz wyszukiwanie, wszystkie dane twarzy z tego albumu są usuwane.",
    "age": "Goście, którzy zaznaczą, że nie mają 16 lat, nie mogą z niego korzystać.",
-   "eu": "Na razie niedostępne dla kont z krajów UE/EOG."
+   "eu": "Na razie niedostępne dla kont z krajów UE/EOG.",
+   "gridCaption": "Selfie → zdjęcia, na których jesteś",
+   "gridAlt": "Selfie i siatka zdjęć z wydarzenia: zdjęcia z tą samą kobietą zostają jasne i dostają znaczek, reszta blednie."
   },
   "pros": {
    "title": "Dla fotografów: Twój styl w każdym albumie",
