@@ -172,9 +172,9 @@ export class AlbumsController {
   @Delete(':albumId/couple/:guestId')
   async revoke(@AlbumParam() a: Album, @Param('guestId') id: string) {
     await this.db.$transaction(async (tx) => {
+      await tx.album.update({ where: { id: a.id }, data: { inviteToken: randomToken(24) } })
       const r = await tx.guest.updateMany({ where: { id: uuid(id), albumId: a.id, role: 'COUPLE' }, data: { role: 'GUEST' } })
       if (!r.count) throw notFound()
-      await tx.album.update({ where: { id: a.id }, data: { inviteToken: randomToken(24) } })
     })
   }
 

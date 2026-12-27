@@ -144,6 +144,8 @@ describe('voice wishes', () => {
     const s = await studio(), a = await album(s), g = await guest(a.token), h = await guest(a.token), base = `/g/${a.token}/wishes`, ok = sound('c.ogg', 1.5, ['-c:a', 'libopus'])
     const five = await Promise.all(Array.from({ length: 5 }, () => g.post(base, ok)))
     expect(five.map((r) => r.status).sort()).toEqual([201, 201, 201, 409, 409])
+    await w.db.guest.updateMany({ where: { albumId: a.id, wishes: { some: {} } }, data: { files: 300 } })
+    expect((await g.post(base, ok)).body.error).toBe('wish_limit')
     const junk = await h.post(base, Buffer.alloc(5000, 7)), short = await h.post(base, sound('d.wav', 0.3, []))
     const list = await h.post(base, Buffer.from(`#EXTM3U\n#EXT-X-TARGETDURATION:5\n#EXTINF:5,\nfile:///etc/passwd\n#EXT-X-ENDLIST\n${' '.repeat(600)}`))
     for (const r of [junk, short, list]) expect((await heard(r.body.id)).status).toBe('FAILED')

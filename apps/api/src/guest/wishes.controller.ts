@@ -36,6 +36,7 @@ export class WishesController {
     await this.redis.limit('wish', [g.id], 20, 3600)
     const wish = await this.db.$transaction(async (tx) => {
       // Two taps on "Send" must not slip past the limit together.
+      await tx.$executeRaw`SELECT 1 FROM "Album" WHERE id = ${a.id}::uuid FOR NO KEY UPDATE`
       await tx.$executeRaw`SELECT 1 FROM "Guest" WHERE id = ${g.id}::uuid FOR UPDATE`
       if ((await tx.wish.count({ where: { guestId: g.id, status: { not: 'FAILED' } } })) >= limits.wishesPerGuest) throw new AppError(409, 'wish_limit')
       await this.quota.reserve(tx, a, room, BigInt(body.length), g.id)

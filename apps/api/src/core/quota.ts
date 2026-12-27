@@ -94,9 +94,10 @@ export class Quota {
   async reserve(tx: Tx, album: Album, room: { bytes: bigint }, size: bigint, guestId: string | null) {
     let row: Album | undefined
     if (guestId) {
+      // Lock Album before Guest, but report the guest's own limit first if both are full.
+      ;[row] = await tx.album.updateManyAndReturn({ where: { id: album.id, guestUsedBytes: { lte: album.guestAlbumBytes - size } }, data: { guestUsedBytes: { increment: size }, usedBytes: { increment: size } } })
       const g = await tx.guest.updateMany({ where: { id: guestId, bytes: { lte: BigInt(limits.guestBytes) - size }, files: { lt: limits.guestFiles } }, data: { bytes: { increment: size }, files: { increment: 1 } } })
       if (!g.count) throw new AppError(409, 'guest_limit')
-      ;[row] = await tx.album.updateManyAndReturn({ where: { id: album.id, guestUsedBytes: { lte: album.guestAlbumBytes - size } }, data: { guestUsedBytes: { increment: size }, usedBytes: { increment: size } } })
       if (!row) throw new AppError(409, 'album_guest_limit')
     } else row = await tx.album.update({ where: { id: album.id }, data: { usedBytes: { increment: size } } })
     // The row that was just locked decides where the bytes count: a payment may have landed a moment ago.
