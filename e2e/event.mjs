@@ -14,6 +14,67 @@ const login = async (s) => { const d = await desk(); await d.p.goto(`${WEB}/uk/l
 const { shot, seen } = looker('event')
 const flat = (p) => p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
 const steps = {
+  async wishSelection() {
+    const s = await studio(), a = await s.album()
+    await s.add('photo.jpg', await variant(21, { edge: 800 })); await s.settle()
+    const { c, p, bad } = await phone({ viewport: { width: 360, height: 800 } })
+    await c.request.post(`${WEB}/api/g/${a.token}/session`, { data: { name: 'Оля' } })
+    await p.goto(a.link)
+    const menu = p.getByRole('button', { name: 'Меню альбому' })
+    await menu.click(); await p.getByRole('button', { name: 'Вибрати кілька' }).click()
+    const tile = p.locator('.tile[aria-pressed]')
+    await tile.click()
+    await menu.click(); await p.getByRole('dialog').getByRole('button', { name: 'Голосове побажання' }).click()
+    await p.getByRole('dialog').getByRole('button', { name: 'Записати', exact: true }).waitFor({ timeout: 5000 })
+    await p.keyboard.press('Escape'); await p.getByRole('dialog').waitFor({ state: 'hidden' })
+    ok(await tile.getAttribute('aria-pressed') === 'true' && await flat(p) && !bad.length, `opening a wish from the menu preserves the selection ${bad}`)
+    await c.close()
+  },
+  async wishOffline() {
+    const s = await studio(), a = await s.album()
+    const menu = (p) => p.getByRole('button', { name: 'Меню альбому' })
+    const choose = async (p) => { await menu(p).click(); await p.getByRole('button', { name: 'Голосове побажання' }).click() }
+    const record = (p) => p.getByRole('dialog').getByRole('button', { name: 'Записати', exact: true })
+    // Discover the built recorder independently of its filename and the lightbox warm-up.
+    const probe = await phone(), scripts = []
+    probe.p.on('response', (r) => { if (r.request().resourceType() === 'script') scripts.push(r) })
+    await probe.c.request.post(`${WEB}/api/g/${a.token}/session`, { data: { name: 'Ірина' } })
+    await probe.p.goto(a.link); await choose(probe.p); await record(probe.p).waitFor()
+    const chunks = (await Promise.all(scripts.map(async (r) => (await r.text()).includes('MediaRecorder') ? r.url() : null))).filter(Boolean)
+    ok(chunks.length === 1, 'identified the recorder chunk'); await probe.c.close()
+    const { c, p, bad } = await phone({ permissions: ['microphone'], reducedMotion: 'reduce', viewport: { width: 360, height: 800 } })
+    await p.addInitScript(() => {
+      const media = navigator.mediaDevices, get = media.getUserMedia.bind(media)
+      media.getUserMedia = async (o) => { const stream = await get(o); window.tracks = stream.getTracks(); return stream }
+    })
+    let requests = 0, offline = true
+    const release = Promise.withResolvers()
+    await p.route(chunks[0], async (r) => { requests++; if (offline) return r.abort(); await release.promise; await r.continue() })
+    await p.goto(a.link); await p.getByRole('tablist').waitFor()
+    ok(requests === 0, 'closed recorder makes no request')
+    const who = p.getByRole('dialog', { name: 'Як вас підписати?' })
+    await choose(p); await who.waitFor(); await p.keyboard.press('Escape'); await who.waitFor({ state: 'hidden' })
+    ok(requests === 0, 'canceling identity skips the recorder')
+    await choose(p); await who.getByLabel('Ім’я', { exact: true }).fill('Оля'); await who.getByRole('button', { name: 'Готово' }).click()
+    await p.getByText('Немає зв’язку. Перевірте інтернет і спробуйте ще раз.').waitFor()
+    ok(requests > 0 && await p.locator('[role=tablist]').isVisible(), 'offline error stays in the album')
+    offline = false
+    const retry = p.waitForRequest(chunks[0], { timeout: 5000 })
+    await p.getByRole('button', { name: 'Спробувати ще раз' }).click(); await retry
+    await menu(p).click()
+    const loaded = p.waitForResponse(chunks[0]); release.resolve(); await (await loaded).finished()
+    // The menu becomes hidden before its native close event reaches React. Wait before reopening it.
+    await p.getByRole('dialog', { name: 'Меню альбому' }).evaluate((d) => {
+      d.addEventListener('close', () => { window.menuClosed = true }, { once: true })
+    })
+    await p.keyboard.press('Escape'); await p.waitForFunction(() => window.menuClosed, null, { timeout: 3000 })
+    ok(!(await record(p).isVisible()), 'late import leaves the newer sheet in control')
+    await menu(p).focus(); await p.keyboard.press('Enter'); await p.getByRole('button', { name: 'Голосове побажання' }).press('Enter')
+    await record(p).click(); await p.getByRole('button', { name: 'Зупинити запис' }).waitFor()
+    await p.keyboard.press('Escape'); await p.waitForFunction(() => window.tracks?.every((t) => t.readyState === 'ended'))
+    ok(await menu(p).evaluate((b) => document.activeElement === b) && await flat(p) && !bad.length, `retry records, Escape stops the mic and restores focus ${bad}`)
+    await c.close()
+  },
   async wish() {
     const s = await studio(), a = await s.album(); await s.add('a.jpg', await variant(21, { edge: 1500 })); await s.settle()
     const { c, p, bad } = await phone({ permissions: ['microphone'] }); await p.goto(a.link)
@@ -64,6 +125,7 @@ const steps = {
     const g = await phone(); await g.p.goto(link); await g.p.getByRole('tablist').waitFor(); await g.p.waitForTimeout(600); await seen(g.p, 'own-guest'); ok(!(await g.p.getByRole('tab', { name: 'Фотограф' }).count()) && !(await g.p.locator('.lead').count()), `no photographer, no enquiry button ${bad}`)
   },
 }
+if (only && !Object.hasOwn(steps, only)) { await browser.close(); throw new Error(`Unknown event step: ${only}`) }
 let failed = 0
 await Promise.all(Object.entries(steps).filter(([n]) => !only || n === only).map(async ([n, f]) => { try { await f(); console.log(`${n} passed`) } catch (e) { failed++; console.log(`${n} FAILED: ${String(e).slice(0, 700)}`) } }))
 await browser.close(); process.exit(failed ? 1 : 0)

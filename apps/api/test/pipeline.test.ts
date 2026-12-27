@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import exifr from 'exifr'
 import sharp from 'sharp'
-import { afterAll, beforeAll, describe, expect, test } from 'vitest'
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
+import { RedisService } from '../src/core/redis'
 import { Storage } from '../src/core/storage'
 import { splitParts, uniqueNames } from '../src/media/exports'
 import { album, Client, guest, jpeg, photoFile, start, studio, until, upload } from './world'
@@ -129,6 +130,33 @@ describe('faces', () => {
     await g.post(`/g/${a.token}/session`, { under16: true })
     expect((await g.get(`/g/${a.token}`)).body.faces).toBe(false)
     expect((await search(g, a.token)).status).toBe(403)
+  })
+  test.each(['session', 'session with name', 'rename'])('under 16 stays set through %s', async (route) => {
+    const s = await studio(), a = await album(s), base = `/g/${a.token}`, g = new Client()
+    await s.put(`/studio/albums/${a.id}/faces`, { enabled: true, coupleAgreed: true, guestsNotified: true })
+    expect((await g.post(`${base}/session`, { name: 'Оля', under16: true })).status).toBe(200)
+    const name = route === 'session' ? undefined : 'Леся'
+    for (const under16 of [false, undefined]) {
+      const r = route === 'rename' ? await g.put(`${base}/name`, { name, under16 }) : await g.post(`${base}/session`, { name, under16 })
+      expect(r).toMatchObject({ status: 200, body: { name: name ?? 'Оля' } })
+      expect(await w.db.guest.findFirst({ where: { albumId: a.id } })).toMatchObject({ under16: true, name: name ?? 'Оля' })
+    }
+    expect((await g.post(`${base}/join`, { invite: a.invite })).status).toBe(200)
+    expect((await g.get(base)).body).toMatchObject({ faces: false, viewer: { role: 'COUPLE', under16: true } })
+    expect(await search(g, a.token)).toMatchObject({ status: 403, body: { error: 'faces_off' } })
+    expect((await (await guest(a.token)).get(base)).body).toMatchObject({ faces: true, viewer: { under16: false } })
+  })
+  test('under 16 survives a concurrent rename with a stale guest', async () => {
+    const a = await album(await studio()), g = await guest(a.token), base = `/g/${a.token}`
+    const redis = w.app.get(RedisService), limit = redis.limit.bind(redis)
+    const gate = vi.spyOn(redis, 'limit').mockImplementationOnce(async (...args) => {
+      await limit(...args)
+      expect((await g.post(`${base}/session`, { under16: true })).status).toBe(200)
+    })
+    try {
+      expect((await g.put(`${base}/name`, { name: 'Ірина', under16: false })).status).toBe(200)
+      expect((await g.get(base)).body.viewer).toMatchObject({ name: 'Ірина', under16: true })
+    } finally { gate.mockRestore() }
   })
 })
 

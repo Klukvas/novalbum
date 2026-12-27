@@ -2,8 +2,9 @@ import { execFileSync } from 'node:child_process'
 import { writeFileSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, beforeAll, expect, test } from 'vitest'
-import { album, Client, guest, jpeg, start, studio, until, upload } from './world'
+import { afterAll, beforeAll, expect, test, vi } from 'vitest'
+import { RedisService } from '../src/core/redis'
+import { album, Client, describeFile, guest, jpeg, start, studio, until, upload } from './world'
 
 let w: Awaited<ReturnType<typeof start>>
 beforeAll(async () => { w = await start({ workers: true }) })
@@ -33,9 +34,11 @@ test('taking the access from one of the couple leaves the other one in and kills
   expect((await s.del(`${path}/couple/${list[1].id}`)).status).toBe(200)
   expect([await role(one), await role(two)]).toEqual(['COUPLE', 'GUEST'])
   expect((await two.post(`/g/${a.token}/join`, { invite: a.invite })).status).toBe(400)
+  const rotated = (await s.get(path)).body.invite
   expect((await s.del(`${path}/couple/${list[1].id}`)).status).toBe(404) // already a guest
   const g = await guest(a.token, 'Гість'), row = await w.db.guest.findFirstOrThrow({ where: { albumId: a.id, name: 'Гість' } })
   expect((await s.del(`${path}/couple/${row.id}`)).status).toBe(404); expect(await role(g)).toBe('GUEST')
+  expect((await s.get(path)).body.invite).toBe(rotated)
 })
 test('the guest knows in advance how many files are left', async () => {
   const s = await studio(), a = await album(s), g = await guest(a.token), left = async () => (await g.get(`/g/${a.token}`)).body.viewer.filesLeft
@@ -58,4 +61,68 @@ test('every card opens as one page of its size and the code on it is readable', 
     if (size === 'A6') { execFileSync('pdftoppm', ['-png', '-singlefile', '-r', '200', `${f}.pdf`, f]); expect(read(`${f}.png`), design).toContain(link.token) }
   }
   expect((await s.get(`/studio/albums/${a.id}/card.pdf?size=huge&design=none`)).status).toBe(200)
+})
+
+test.each(['reset', 'revoke'])('join rechecks the invitation after %s commits', async (action) => {
+  const s = await studio(), a = await album(s), path = `/studio/albums/${a.id}`, base = `/g/${a.token}`
+  const target = new Client(), other = new Client()
+  for (const c of [target, other]) expect((await c.post(`${base}/join`, { invite: a.invite })).status).toBe(200)
+  const [first] = (await s.get(`${path}/couple`)).body
+  const joining = action === 'reset' ? new Client() : target
+  const redis = w.app.get(RedisService), limit = redis.limit.bind(redis)
+  const gate = vi.spyOn(redis, 'limit').mockImplementationOnce(async (...args) => {
+    await limit(...args)
+    const r = action === 'reset' ? await s.post(`${path}/invite/reset`) : await s.del(`${path}/couple/${first.id}`)
+    expect(r.status).toBe(200)
+  })
+  try {
+    const r = await joining.post(`${base}/join`, { invite: a.invite, name: action === 'reset' ? 'Леся' : null })
+    expect(r).toMatchObject({ status: 400, body: { error: 'link_expired' } })
+    expect(r.headers.getSetCookie()).toEqual([])
+    expect(await w.db.guest.count({ where: { albumId: a.id } })).toBe(2)
+    expect((await target.get(base)).body.viewer.role).toBe('GUEST')
+    expect((await other.get(base)).body.viewer.role).toBe(action === 'reset' ? 'GUEST' : 'COUPLE')
+  } finally { gate.mockRestore() }
+})
+
+const blocked = async (table: string, count: number) => until(async () => {
+  const rows = await w.db.$queryRaw<{ query: string }[]>`SELECT query FROM pg_stat_activity
+    WHERE datname = current_database() AND cardinality(pg_blocking_pids(pid)) > 0`
+  return rows.filter((r) => r.query.includes(`"${table}"`)).length === count
+}, 3000)
+
+test.each(['Леся', 'Тарас'])('ordinary session for %s can commit while join claims Леся on the same album', async (name) => {
+  const a = await album(await studio()), base = `/g/${a.token}`, joining = await guest(a.token), ordinary = new Client()
+  const pending: ReturnType<Client['post']>[] = []
+  try {
+    await w.db.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT 1 FROM "Guest" WHERE "albumId" = ${a.id}::uuid FOR UPDATE`
+      pending.push(joining.post(`${base}/join`, { invite: a.invite, name: 'Леся' }))
+      await blocked('Guest', 1)
+      // The new session's foreign-key check must pass while join still holds Album.
+      pending.push(ordinary.post(`${base}/session`, { name }))
+      await until(() => w.db.guest.findFirst({ where: { albumId: a.id, name } }), 3000)
+    })
+  } finally { await Promise.all(pending) }
+  const joined = name === 'Леся' ? 'Леся 2' : 'Леся'
+  expect(await Promise.all(pending)).toMatchObject([{ status: 200, body: { name: joined } }, { status: 200, body: { name } }])
+  expect((await joining.get(base)).body.viewer).toMatchObject({ role: 'COUPLE', name: joined })
+  expect((await ordinary.get(base)).body.viewer).toMatchObject({ role: 'GUEST', name })
+})
+
+test('join holds Album ahead of reset, uploads and wishes while waiting for Guest', async () => {
+  const s = await studio(), a = await album(s), g = await guest(a.token), base = `/g/${a.token}`, path = `/studio/albums/${a.id}`
+  const file = describeFile(await jpeg()), pending: ReturnType<Client['post']>[] = []
+  try {
+    await w.db.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT 1 FROM "Guest" WHERE "albumId" = ${a.id}::uuid FOR UPDATE`
+      pending.push(g.post(`${base}/join`, { invite: a.invite }))
+      await blocked('Guest', 1)
+      pending.push(s.post(`${path}/invite/reset`), g.post(`${base}/uploads`, { files: [file] }), g.post(`${base}/wishes`, Buffer.alloc(1000)))
+      await blocked('Album', 3)
+    })
+  } finally { await Promise.all(pending) }
+  expect((await Promise.all(pending)).map((r) => r.status)).toEqual([200, 200, 200, 201])
+  await s.put(`${path}/pin`, { pin: '4821' })
+  expect((await g.get(base)).body).toMatchObject({ pinRequired: true, viewer: { role: 'GUEST', name: 'Оля' } })
 })

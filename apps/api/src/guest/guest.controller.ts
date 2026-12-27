@@ -5,7 +5,7 @@ import type { Response } from 'express'
 import { limits } from '@app/config'
 import { commentInput, guestName, guestStart, leadInput, moderateInput, nameKey, pinTry, reactionInput, reportInput, selectInput, subscribeInput, type AlbumPublic, type CommentView, type GalleryItem, type GuestFilterItem, type Locale, type PhotoDetail } from '@app/shared'
 import { hash, issueSigned, randomToken, safeEqual, verifySigned } from '../core/crypto'
-import { Db, isUnique } from '../core/db'
+import { Db, isUnique, type Tx } from '../core/db'
 import { env } from '../core/env'
 import { AppError, badRequest, forbidden, notFound, parse, uuid } from '../core/errors'
 import { AlbumGuard, AlbumParam, AppRequest, cookie, CoupleGuard, expired, guestCookie, GuestGuard, GuestParam, pinCookie, pinProof } from '../core/http'
@@ -22,6 +22,7 @@ import { isProfane } from './profanity'
 import { animalOf, claimName, requireName, type NameFields } from './claim-name'
 
 const DAYS = 365
+const ageRestriction = (under16?: boolean) => under16 === true ? { under16: true } : {}
 const VISIBLE: Prisma.PhotoWhereInput = { status: 'READY', visibility: 'VISIBLE', faceHidden: false }
 const itemSelect = { id: true, secret: true, width: true, height: true, thumbhash: true, takenAt: true, kind: true, durationMs: true, hls: true, guestId: true } as const
 type ItemRow = Prisma.PhotoGetPayload<{ select: typeof itemSelect }>
@@ -107,7 +108,7 @@ export class GuestController {
   async start(@AlbumParam() a: Album, @Body() body: unknown, @Req() req: AppRequest, @Res({ passthrough: true }) res: Response) {
     const v = parse(guestStart, body)
     if (v.name && isProfane(v.name)) throw badRequest('rude')
-    const under16 = v.under16 !== undefined ? { under16: v.under16 } : {}
+    const under16 = ageRestriction(v.under16)
     if (req.guest) {
       const g = req.guest
       // No name keeps the one the guest has: begin() starts a nameless session for reactions and faces.
@@ -119,13 +120,14 @@ export class GuestController {
     // Generous per IP: a whole wedding can sit behind one router.
     await this.redis.limit('session', [`${a.id}:${req.ip}`], 400, 3600)
     await this.turnstile(v.turnstile, req.ip)
-    return named((await claimName(this.db, a, v, (f) => this.createGuest(a, res, { ...f, under16: v.under16 ?? false }))).fields)
+    const { result } = await claimName(this.db, a, v, (f) => this.createGuest(this.db, a, { ...f, under16: v.under16 ?? false }))
+    res.cookie(guestCookie(a), result.token, cookie(DAYS))
+    return { name: result.guest.name, animal: animalOf(result.guest) }
   }
-  private async createGuest(a: Album, res: Response, data: Partial<NameFields> & { under16?: boolean; role?: 'GUEST' | 'COUPLE' }) {
+  private async createGuest(db: Tx, a: Album, data: NameFields & { under16?: boolean; role?: 'COUPLE' }) {
     const token = issueSigned()
-    const guest = await this.db.guest.create({ data: { albumId: a.id, tokenHash: hash(token), ...data } })
-    res.cookie(guestCookie(a), token, cookie(DAYS))
-    return guest
+    const guest = await db.guest.create({ data: { albumId: a.id, tokenHash: hash(token), ...data } })
+    return { guest, token }
   }
   private async turnstile(token: string | null | undefined, ip?: string) {
     if (!env.TURNSTILE_SECRET) return
@@ -137,7 +139,7 @@ export class GuestController {
     const v = parse(guestName, body)
     await this.redis.limit('name', [g.id], 10, 3600)
     if (v.name && isProfane(v.name)) throw badRequest('rude')
-    const under16 = v.under16 !== undefined ? { under16: v.under16 } : {}
+    const under16 = ageRestriction(v.under16)
     return named((await claimName(this.db, a, v, (f) => this.db.guest.update({ where: { id: g.id }, data: { ...f, ...under16 } }), g.id)).fields)
   }
 
@@ -149,14 +151,23 @@ export class GuestController {
     if (typeof body?.invite !== 'string' || !safeEqual(body.invite, a.inviteToken)) throw badRequest('link_expired')
     const { name } = parse(guestName, { name: body.name }), signed = req.cookies?.[guestCookie(a)] as string | undefined
     if (name && isProfane(name)) throw badRequest('rude')
-    const known = signed ? await this.db.guest.findFirst({ where: { tokenHash: hash(signed), albumId: a.id } }) : null
-    if (known && !name) { await this.db.guest.update({ where: { id: known.id }, data: { role: 'COUPLE' } }); return { name: known.name, animal: animalOf(known) } }
-    const write = (f: NameFields) => (known ? this.db.guest.update({ where: { id: known.id }, data: { role: 'COUPLE', ...f } }) : this.createGuest(a, res, { role: 'COUPLE', ...f }))
-    // The couple on a second device is the same person: they share the name, not "Леся 2". The first row keeps the key,
-    // so a guest asking for that name is still numbered; a null key never clashes on the unique index.
-    const twin = name ? await this.db.guest.findFirst({ where: { albumId: a.id, role: 'COUPLE', nameKey: nameKey(name), ...(known ? { id: { not: known.id } } : {}) }, select: { name: true, animal: true } }) : null
-    if (twin?.name) { const fields: NameFields = { name: twin.name, nameKey: null, animal: animalOf(twin) }; await write(fields); return named(fields) }
-    return named((await claimName(this.db, a, { name }, write, known?.id)).fields)
+    const identity = signed ? { tokenHash: hash(signed), albumId: a.id } : null
+    const hint = identity && name ? await this.db.guest.findFirst({ where: identity, select: { id: true } }) : null
+    // Each name collision rolls back the whole attempt. Recheck the invitation under the same lock on every retry.
+    const { result } = await claimName(this.db, a, { name }, (fields) => this.db.$transaction(async (tx) => {
+      const [current] = await tx.$queryRaw<Pick<Album, 'deletedAt' | 'inviteToken'>[]>`SELECT "deletedAt", "inviteToken" FROM "Album" WHERE token = ${token} FOR NO KEY UPDATE`
+      if (!current || current.deletedAt) throw notFound()
+      if (!safeEqual(body.invite!, current.inviteToken)) throw badRequest('link_expired')
+      const known = identity ? await tx.guest.findFirst({ where: identity }) : null
+      // Only the requested name can be shared on a second device. The first device keeps the unique key.
+      const twin = name ? await tx.guest.findFirst({ where: { albumId: a.id, role: 'COUPLE', nameKey: nameKey(name), ...(known ? { id: { not: known.id } } : {}) }, select: { name: true, animal: true } }) : null
+      const chosen = twin?.name ? { name: twin.name, nameKey: null, animal: animalOf(twin) } : fields
+      if (!known) return this.createGuest(tx, a, { role: 'COUPLE', ...chosen })
+      const guest = await tx.guest.update({ where: { id: known.id }, data: { role: 'COUPLE', ...(name ? chosen : {}) } })
+      return { guest, token: null }
+    }, { isolationLevel: 'ReadCommitted' }), hint?.id)
+    if (result.token) res.cookie(guestCookie(a), result.token, cookie(DAYS))
+    return { name: result.guest.name, animal: animalOf(result.guest) }
   }
 
   @Get('items') @UseGuards(AlbumGuard)
