@@ -1,6 +1,6 @@
 # HTTP API
 
-Составлено по декораторам в `apps/api/src`. Всего 97 эндпоинтов. Схемы тел: `packages/shared/src/contracts.ts`. Контекст: [ARCHITECTURE.md](ARCHITECTURE.md).
+Составлено по декораторам в `apps/api/src`. Всего 121 эндпоинт. Схемы тел: `packages/shared/src/contracts.ts`. Контекст: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Общее
 
@@ -96,11 +96,11 @@
 | Метод и путь | Guard | Тело | Ошибки, лимит |
 | --- | --- | --- | --- |
 | GET `/api/studio/profile` | Studio | - | выбор, адрес, предложенный адрес, альбомы с числом подходящих фото |
-| PUT `/api/studio/profile` | Studio | `profileInput` | 400 `slug_format`, `slug_reserved`, `profile_few`, `profile_consent`; 409 `slug_taken`, `profile_photos` |
+| PUT `/api/studio/profile` | Studio | `profileInput` | 400 `slug_format`, `slug_reserved`, `profile_few`, `profile_consent`, `profile_email` (включение без подтверждённой почты); 409 `slug_taken`, `profile_photos` |
 | GET `/api/studio/profile/albums/:albumId/photos` | Studio | - | 404 чужому; только фото, которые можно показать |
 | GET `/api/studio/profile/preview` | Studio | - | сохранённый черновик в виде `ProfilePublic` |
 | GET `/api/s/:slug` | нет | - | `ProfilePublic`; 404, если страница выключена |
-| POST `/api/s/:slug/leads` | нет | `leadInput` | 404, если форма выключена; 5/час на IP, 60/час на студию |
+| POST `/api/s/:slug/leads` | нет | `leadInput` | 404, если форма выключена; 5/час на IP для каждой студии, 60/час на студию |
 | GET `/api/profiles?page=` | нет | - | для sitemap: `{ items: [{ slug, locale, updatedAt }], next }`, по 1000, `next` это номер следующей страницы или `null`; только включённые и с 6 фото; кэш 5 минут |
 
 ## Загрузки (`media/uploads.controller.ts`)
@@ -118,7 +118,7 @@
 | POST `/api/g/:token/uploads/:id/complete` | Guest | - | 404, 409 `parts_missing`, `upload_restart`, `size_mismatch` |
 | DELETE `/api/g/:token/uploads/:id` | Guest | - | 404 |
 
-Init отвечает 200 со списком планов (`UploadPlan`). Отказ по файлу приходит внутри: `action: "rejected"`, `reason`: `unsupported_type`, `photo_too_large`, `video_too_large`, `id_conflict`, `blocked`, `uploading_elsewhere`, `guest_limit`, `album_guest_limit`, `album_full`, `quota_exceeded`.
+Init отвечает 200 со списком планов (`UploadPlan`). Отказ по файлу приходит внутри: `action: "rejected"`, `reason`: `unsupported_type`, `photo_too_large`, `video_too_large`, `id_conflict`, `blocked`, `uploading_elsewhere`, `guest_limit`, `album_guest_limit`, `album_full`, `pass_full`, `quota_exceeded`.
 
 Поле `id` повторяет значение из запроса, а для частей, завершения, отмены и статусов используйте `photoId` из плана — случайный UUID, который сервер назначает каждому новому фото.
 
@@ -130,7 +130,7 @@ Init отвечает 200 со списком планов (`UploadPlan`). От�
 
 | Метод и путь | Guard | Тело | Ошибки, лимит |
 | --- | --- | --- | --- |
-| POST `/api/studio/albums/:albumId/imports` | Studio | `importInput` | 400 `import_link`, `import_drive_off`; 402 `read_only`; 409 `import_busy` |
+| POST `/api/studio/albums/:albumId/imports` | Studio | `importInput` | 400 `import_link`, `import_drive_off`; 402 `read_only`; 409 `import_busy`; 30/час на фотографа |
 | DELETE `/api/studio/albums/:albumId/imports/active` | Studio | - | останавливает; добавленное остаётся |
 
 Ход работы приходит в `GET /api/studio/albums/:albumId`, поле `import`. Сама ссылка не возвращается.
@@ -141,8 +141,8 @@ Init отвечает 200 со списком планов (`UploadPlan`). От�
 
 | Метод и путь | Guard | Тело | Ошибки, лимит |
 | --- | --- | --- | --- |
-| GET `` | Guest | - | паре все, гостю только свои; `author`, `animal` |
-| POST `` | Guest | `application/octet-stream`, до 8 МБ | 400 `wish_broken`, `name_required`, 403 `wishes_off`, 409 `wish_limit` |
+| GET `` | Guest | - | паре готовые и свои, гостю только свои; `author`, `animal` |
+| POST `` | Guest | `application/octet-stream`, до 8 МБ | 400 `wish_broken`, `name_required`, 402 `read_only`, 403 `wishes_off`, 409 `wish_limit`; 20/час на гостя |
 | GET `/:id/audio` | Guest | - | 302 на временную ссылку; 404 чужому |
 | GET `/all.zip` | пара | - | 403, 404 |
 | DELETE `/:id` | автор или пара | - | 404 |
@@ -161,7 +161,7 @@ Init отвечает 200 со списком планов (`UploadPlan`). От�
 | POST `.../view` | Album | - | |
 | POST `.../session` | Album | `guestStart` | 400 `rude`, 403 `robot`, 409 `name_busy`; 400 новых/час на IP и альбом. Ответ `{ name, animal }`; без имени сессия есть, имя прежнее |
 | PUT `.../name` | Guest | `guestName` | 400 `rude`, 409 `name_busy`; 10/час на гостя. Ответ `{ name, animal }` |
-| POST `.../join` | нет | `{ invite, name? }`, имя по `guestName` | 400 `link_expired`, `rude`, 409 `name_busy`; 20/15 мин на IP. Ответ `{ name, animal }` |
+| POST `.../join` | нет | `{ invite, name? }`, имя по `guestName` | 404, 400 `link_expired`, `rude`, 409 `name_busy`; 20/15 мин на IP. Ответ `{ name, animal }` |
 | GET `.../items?section=&limit=&guest=` | Album | - | разделы `photographer`, `guests`, `mine`, `uploads`, `selection`, `pending`; 404 на прочее или без прав; `limit` до 200. `guest=<uuid>` только для пары в `guests` и `pending` (иначе не учитывается, кривой id: 404). Своё помечено `m: 1` |
 | GET `.../guests` | Couple | - | `GuestFilterItem[]`: гости с видимыми фото и их число; скрытые и на модерации не считаются |
 | POST `.../items` | Album | `{ ids }` без схемы, до 2000 | избранное; своё помечено `m: 1` |
@@ -187,7 +187,7 @@ Init отвечает 200 со списком планов (`UploadPlan`). От�
 | POST `/api/g/:token/faces/search` | 403 `faces_off`, 400 `faces_consent`, `unsupported_file`, `no_face`, `many_faces`, 409 `face_hidden`, 503 `faces_busy`; 10/час на гостя, 300/час на IP и альбом |
 | POST `/api/g/:token/faces/hide` | то же без `face_hidden`; лимиты общие с search |
 | DELETE `/api/g/:token/faces/matches/:id` | «это не я»: фото уходит из результатов гостя и не вернётся при новом поиске |
-| DELETE `/api/g/:token/faces` | удаляет результаты поиска гостя |
+| DELETE `/api/g/:token/faces` | удаляет результаты поиска гостя и его отметки «это не я» |
 
 ## Архивы (`media/exports.ts`)
 
@@ -240,6 +240,6 @@ Init отвечает 200 со списком планов (`UploadPlan`). От�
 | Метод и путь | Тело, ответ |
 | --- | --- |
 | GET `/api/lightroom` | `{ studio, albums: [{ id, title, date }] }` |
-| POST `/api/lightroom/albums/:albumId/photos?name=&replace=` | multipart `file`, JPEG до 100 МБ; `{ id, url }`; 402 `read_only`; 409 `quota_exceeded`, `pass_full`, `photo_busy`, `photo_archived`, `duplicate_photo`, `blocked` |
+| POST `/api/lightroom/albums/:albumId/photos?name=&replace=` | multipart `file`, JPEG до 100 МБ; `{ id, url }`; 400 `invalid_input` (нет файла или параметров), `unsupported_type` (не JPEG); 402 `read_only`; 409 `quota_exceeded`, `pass_full`, `photo_busy`, `photo_archived`, `duplicate_photo`, `blocked` |
 | POST `/api/lightroom/albums/:albumId/photos/delete` | `{ ids }`; только фото фотографа |
 | GET `/api/lightroom/albums/:albumId/selection` | `{ title, sent, items: [{ id, name, note, takenAt }] }` |
