@@ -55,6 +55,7 @@
   "broken_file": "The file is damaged. Save it again and add it once more.",
   "processing_failed": "We could not process the file. Add it once more.",
   "unreadable": "The phone did not hand over the file. Open it in your gallery and add it again.",
+  "hash_failed": "We could not prepare the file for upload. Try again.",
   "interrupted": "The connection dropped. Press “Try again”.",
   "upload_restart": "The upload expired. Add the file once more.",
   "size_mismatch": "The file arrived incomplete. Try again.",

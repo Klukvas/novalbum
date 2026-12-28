@@ -45,6 +45,9 @@
 .up>.icon{align-self:flex-start}.up-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px}.up-cell{position:relative;aspect-ratio:1;border-radius:3px;background:var(--raised);overflow:hidden}.up-cell img,.up-cell video{width:100%;height:100%;object-fit:cover;transition:opacity var(--t-fast)}
 .up-cell.wait img,.up-cell.wait video{opacity:.45}.up-cell .ok{box-shadow:var(--e1);animation:tick 420ms var(--pop);position:absolute;right:7px;bottom:7px;width:24px;height:24px;border-radius:50%;background:var(--accent);color:var(--on-accent);display:grid;place-items:center}.up-cell .bar{position:absolute;left:8px;right:8px;bottom:10px;background:#FCFBF9}
 .up-done{width:64px;height:64px;color:var(--accent);margin-top:8px}.up-done *{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;animation:draw 700ms var(--spring) both}.up-done path{animation-delay:320ms;animation-duration:420ms}@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.up:has(.up-fail){overflow-wrap:anywhere}.up:has(.up-fail) .up-done{flex:none}
+.up:has(.up-fail) .up-foot{position:static}.up:has(.up-fail) .up-foot>.row{flex-wrap:wrap}.up:has(.up-fail) .btn{flex-basis:10em}
+.up-fail{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:var(--s3)}.up-fail>.icon{grid-area:1/2}.up-fail>.link{justify-self:start;min-width:44px}
 .up-foot{position:sticky;bottom:0;background:var(--bg);margin-top:auto;padding:20px 0 calc(20px + env(safe-area-inset-bottom));display:grid;gap:14px}
 @media (prefers-reduced-motion:reduce){.pill,.up{animation:none}}
 .faces{display:grid;gap:14px;padding-block:20px 4px}@media (min-width:640px){.faces{grid-template-columns:auto minmax(0,1fr);gap:20px;align-items:center}}

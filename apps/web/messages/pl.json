@@ -55,6 +55,7 @@
   "broken_file": "Plik jest uszkodzony. Zapisz go ponownie i dodaj jeszcze raz.",
   "processing_failed": "Nie udało się przetworzyć pliku. Dodaj go jeszcze raz.",
   "unreadable": "Telefon nie udostępnił pliku. Otwórz go w galerii i dodaj ponownie.",
+  "hash_failed": "Nie udało się przygotować pliku do przesłania. Spróbuj ponownie.",
   "interrupted": "Połączenie zostało przerwane. Naciśnij „Spróbuj ponownie”.",
   "upload_restart": "Przesyłanie wygasło. Dodaj plik jeszcze raz.",
   "size_mismatch": "Plik dotarł niekompletny. Spróbuj ponownie.",
