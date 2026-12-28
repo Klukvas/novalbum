@@ -40,34 +40,31 @@ for path in sys.argv[1:]:
         sys.exit(\"unsafe release installation\")
 " "$@"
     }
-    verify .
+    if [ "$bootstrap" != yes ]; then verify .; fi
     if [ -e release ] || [ -L release ]; then verify release; fi
     if [ -e .release.tools ] || [ -L .release.tools ]; then verify .release.tools; fi
 '
 on() {
   ssh -i "$dir/key" -o IdentitiesOnly=yes -o UserKnownHostsFile="$dir/hosts" -o StrictHostKeyChecking=yes \
-    -o ConnectTimeout=15 -o ServerAliveInterval=30 -o ServerAliveCountMax=2 "deploy@$HOST" "set -eu; test ! -L /opt/qr-album; cd /opt/qr-album; export RELEASE_UNTIL=$until_epoch; $guard $1"
+    -o ConnectTimeout=15 -o ServerAliveInterval=30 -o ServerAliveCountMax=2 "deploy@$HOST" "set -eu; test ! -L /opt/qr-album || { echo '/opt/qr-album: symlink' >&2; exit 1; }; cd /opt/qr-album; export RELEASE_UNTIL=$until_epoch; bootstrap=${2:-no}; $guard $1"
 }
 
-# Install the permanent driver and its operational helpers once, without touching live scripts.
+# Send the installer over the pinned connection before trusting the destination.
+installer=$(python3 -I -c 'import pathlib, shlex
+print(shlex.quote(pathlib.Path("scripts/release_checks.py").read_text() + """
+try:
+    install_tools()
+except Stop as error:
+    sys.exit(str(error))
+except Exception as error:
+    sys.exit("release installation failed: " + type(error).__name__)
+"""))')
 COPYFILE_DISABLE=1 tar cf - scripts/{release-driver.py,release_checks.py,deploy.sh,rollback.sh,clean-images.sh,_prod.sh,preflight.sh,creem-products.sh,restore-check.sh} |
-  on 'umask 077
-    d=$(mktemp -d .incoming.XXXXXXXX)
-    trap '\''rm -rf "$d"'\'' EXIT
-    tar xf - -C "$d"
-    python3 -I -c "import os,sys
-src = sys.argv[1] + \"/scripts\"
-if not os.path.lexists(\".release.tools\"):
-    os.rename(src, \".release.tools\")
-" "$d"
-    verify .release.tools .release.tools/release-driver.py .release.tools/release_checks.py
-    python3 -I -c "import os
-if not os.path.lexists(\"release\"):
-    os.link(\".release.tools/release-driver.py\", \"release\")
-"
+  on "umask 077
+    python3 -I -c $installer
     verify release
     test -x release
-    ./release recover </dev/null'
+    ./release recover </dev/null" yes
 
 TAG=${TAG:-}
 [[ -z $TAG || $TAG =~ ^[0-9a-f]{12}$ ]] || exit 1

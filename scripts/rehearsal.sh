@@ -114,29 +114,41 @@ docker run --rm --pull never --entrypoint sh "${IMAGE_PREFIX}qr-album-migrate:$T
   test -f /app/.env.example
   test -z "$(find /app -name node_modules -prune -o \( -name ".env*" ! -path /app/.env.example -o -name .releases -o -name ".incoming.*" \) -print -quit)"'
 step "legacy installation"
-for name in web api faces migrate; do
-  ref="${IMAGE_PREFIX}qr-album-$name:$legacy_tag"
-  if docker image inspect "$ref" >/dev/null 2>&1; then exit 1; fi
-  docker tag "${IMAGE_PREFIX}qr-album-$name:$TAG" "$ref"
-  aliases="$aliases $ref"
+earlier_tag=$(openssl rand -hex 6)
+legacy_tags=$legacy_tag
+if [ "${REHEARSAL_SSH:-}" = yes ]; then legacy_tags="$earlier_tag $legacy_tag"; fi
+for alias in $legacy_tags; do
+  for name in web api faces migrate; do
+    ref="${IMAGE_PREFIX}qr-album-$name:$alias"
+    if docker image inspect "$ref" >/dev/null 2>&1; then exit 1; fi
+    docker tag "${IMAGE_PREFIX}qr-album-$name:$TAG" "$ref"
+    aliases="$aliases $ref"
+  done
 done
 TAG=$legacy_tag
-dc up -d --no-build s3 s3media tls mailpit redis
+dc up -d --no-build s3 s3media tls mailpit
 bucket() { dc run --rm --no-deps -T --entrypoint node api -e "const {S3Client,CreateBucketCommand,PutBucketPolicyCommand}=require('@aws-sdk/client-s3');(async()=>{const c=(e,k,s,r='eu-central')=>new S3Client({endpoint:e,region:r,forcePathStyle:true,maxAttempts:10,credentials:{accessKeyId:k,secretAccessKey:s}});await c('http://s3:9000','rehearsal','rehearsal-secret').send(new CreateBucketCommand({Bucket:'backups'}));const m=c('http://s3media:9000','rehearsal-media','rehearsal-media-secret','auto');await m.send(new CreateBucketCommand({Bucket:'media'}));await m.send(new PutBucketPolicyCommand({Bucket:'media',Policy:JSON.stringify({Version:'2012-10-17',Statement:[{Effect:'Allow',Principal:{AWS:['*']},Action:['s3:GetObject'],Resource:['arn:aws:s3:::media/*']}]})}))})().catch(e=>{console.error(e);process.exit(1)})"; }
 bucket
-dc up -d --no-build --wait postgres
-dc --profile tools run --rm --no-deps -T migrate
-dc up -d --no-build --wait --wait-timeout 180
-# Wait for the startup backup to finish before issuing another backup command.
-for _ in $(seq 120); do
-  if dc exec -T backup pgbackrest --stanza=main --output=json info | grep -q '"type":"full"'; then break; fi
-  sleep 2
-done
-dc exec -T backup pgbackrest --stanza=main --output=json info | grep -q '"type":"full"'
-step "initial full backup complete"
-printf '%s\n' "$TAG" > "$tmp/infra/.current"
-cp "$tmp/infra/.current" "$tmp/infra/.candidate"
-printf 'IMAGE_PREFIX=%s\nPG_TAG=%s\n' "$IMAGE_PREFIX" "$PG_TAG" > "$tmp/infra/.images"
+restore="$tmp/scripts/restore-check.sh"
+if [ "${REHEARSAL_SSH:-}" = yes ]; then
+  step "two SSH releases under umask 0002, first driver, upgraded driver"
+  python3 scripts/test_release.py --ssh-legacy "$tmp" "$RELEASE_PROJECT" "$IMAGE_PREFIX" "$PG_TAG" "$earlier_tag" "$legacy_tag"
+  restore="$tmp/local/scripts/restore-check.sh"
+else
+  dc up -d --no-build --wait postgres redis
+  dc --profile tools run --rm --no-deps -T migrate
+  dc up -d --no-build --wait --wait-timeout 180
+  # Wait for the startup backup to finish before issuing another backup command.
+  for _ in $(seq 120); do
+    if dc exec -T backup pgbackrest --stanza=main --output=json info | grep -q '"type":"full"'; then break; fi
+    sleep 2
+  done
+  dc exec -T backup pgbackrest --stanza=main --output=json info | grep -q '"type":"full"'
+  step "initial full backup complete"
+  printf '%s\n' "$TAG" > "$tmp/infra/.current"
+  cp "$tmp/infra/.current" "$tmp/infra/.candidate"
+  printf 'IMAGE_PREFIX=%s\nPG_TAG=%s\n' "$IMAGE_PREFIX" "$PG_TAG" > "$tmp/infra/.images"
+fi
 TAG=$published_tag
 release() { python3 scripts/release-driver.py --rehearsal "$tmp" "$RELEASE_PROJECT" "$RELEASE_OVERLAY" "$@"; }
 stage() {
@@ -177,9 +189,9 @@ dc exec -T backup backup.sh once | tail -2
 count=$(dc exec -T postgres psql -U app -d app -Atc 'select count(*) from "Photo"')
 [ "$count" -gt 0 ]
 dc exec -T postgres psql -U app -d app -Atc "select pg_switch_wal()" >/dev/null; sleep 3
-EXPECTED_PHOTOS="$count" "$tmp/scripts/restore-check.sh"
+EXPECTED_PHOTOS="$count" "$restore"
 step "point-in-time restore before guest upload"
-EXPECTED_PHOTOS=0 "$tmp/scripts/restore-check.sh" "$historical"
+EXPECTED_PHOTOS=0 "$restore" "$historical"
 step "saved rollback and same-tag refresh"
 if [ "${REHEARSAL_SSH:-}" = yes ]; then
   python3 scripts/test_release.py --ssh-rollback "$tmp" "$RELEASE_PROJECT"
@@ -191,6 +203,10 @@ step "repeat imported release and roll back by tag"
 cp "$tmp/.releases/state.json" "$tmp/restored"
 dc ps -q | sort > "$tmp/containers"
 stage
+if [ -d "$tmp/replay" ]; then
+  cp -R "$tmp/replay/." "$candidate/scripts/"
+  find "$candidate/scripts" -type f -exec chmod go-rwx {} +
+fi
 cp "$tmp/infra/"{docker-compose.prod.yml,Caddyfile} "$candidate/infra/"
 cp "$APP_ENV_FILE" "$candidate/settings"
 release activate "$legacy_tag" "$IMAGE_PREFIX" "$PG_TAG" "${candidate##*/}" | grep 'already published'

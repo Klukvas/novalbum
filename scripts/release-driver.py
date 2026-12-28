@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Single-server release protocol. The installed copy outlives individual generations."""
 import base64
-import fcntl
 import json
 import os
 import re
@@ -17,6 +16,7 @@ from pathlib import Path
 
 ROOT = Path("/opt/qr-album")
 PROJECT = "qr-album"
+TOOLS = ".release.tools"
 OVERLAY = None
 PATH = "/usr/local/bin:/usr/bin:/bin"
 APPS = ("web", "api", "worker", "faces")
@@ -34,7 +34,7 @@ PROBE_TIMEOUT = 60
 def load_checks():
     here = Path(__file__).absolute().parent
     if Path(__file__).name == "release":
-        here = here / ".release.tools"
+        here = here / TOOLS
     path = here / "release_checks.py"
     for item in (here, path):
         info = item.lstat()
@@ -57,12 +57,7 @@ def check(path, directory=False, mode=None):
     return path
 
 
-def sync(path):
-    fd = os.open(path, os.O_RDONLY)
-    try:
-        os.fsync(fd)
-    finally:
-        os.close(fd)
+sync = checks["sync"]
 
 
 def atomic(path, data, mode=0o600):
@@ -378,7 +373,7 @@ def snapshot(source, dest, data):
     for item in (source / "scripts").iterdir():
         if item.is_file() or item.is_symlink():
             check(item)
-            atomic(dest / "scripts" / item.name, item.read_bytes(), 0o700 if os.access(item, os.X_OK) else 0o600)
+            atomic(dest / "scripts" / item.name, item.read_bytes(), 0o700 if checks["executable"](item) else 0o600)
     atomic(dest / "infra/.env.prod", data)
     sync(dest)
 
@@ -404,7 +399,7 @@ def read_state():
 def install_helpers(dest):
     dest.mkdir(exist_ok=True)
     check(dest, True)
-    source = check(ROOT / ".release.tools", True)
+    source = check(ROOT / TOOLS, True)
     for name in ("deploy", "rollback", "clean-images", "_prod", "restore-check", "preflight", "creem-products"):
         file = name + ".sh"
         data = check(source / file).read_bytes()
@@ -721,10 +716,11 @@ def bounded(seconds, function, *args):
 
 
 def supervise(args, token):
+    fd = checks["lock"](ROOT)
+    # Only the installed entry point can normalize a legacy deployment.
+    if Path(__file__).name == "release" and not os.path.lexists(STORE):
+        checks["legacy_permissions"](ROOT)
     check(ROOT, True)
-    fd = os.open(ROOT / ".release.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
-    check(ROOT / ".release.lock", mode=0o600)
-    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
     for abandoned in ROOT.glob(".release.auth.*"):
         shutil.rmtree(check(abandoned, True, 0o700))
     with tempfile.TemporaryDirectory(dir=ROOT, prefix=".release.auth.") as auth:

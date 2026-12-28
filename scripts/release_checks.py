@@ -1,8 +1,16 @@
 """Value-free validation shared by bootstrap, activation and recovery."""
+import fcntl
+import grp
 import hashlib
 import json
 import os
+import pwd
 import re
+import stat
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
 
 
 class Stop(Exception):
@@ -12,6 +20,157 @@ class Stop(Exception):
 def require(ok, message):
     if not ok:
         raise Stop(message)
+
+
+def private_group(path, gid):
+    try:
+        user = pwd.getpwuid(os.getuid()).pw_name
+        members = grp.getgrgid(gid).gr_mem
+        accounts = pwd.getpwall()
+    except (KeyError, OSError):
+        raise Stop(f"{path}: cannot verify private group") from None
+    require(all(name == user for name in members), f"{path}: another group member")
+    require(all(a.pw_name == user or a.pw_gid != gid for a in accounts), f"{path}: another primary group user")
+
+
+def legacy_permissions(root):
+    """Validate the entire legacy tree, including remnants of earlier archives, before changing modes."""
+    changes, groups, folders = [], set(), set()
+    secret = root / "infra/.env.prod"
+
+    def visit(path, directory=False):
+        try:
+            info = path.lstat()
+            mode = stat.S_IMODE(info.st_mode)
+            folder = stat.S_ISDIR(info.st_mode)
+            require(not stat.S_ISLNK(info.st_mode), f"{path}: symlink")
+            require(folder or (not directory and stat.S_ISREG(info.st_mode)), f"{path}: wrong type")
+            require(folder or info.st_nlink == 1, f"{path}: hard link")
+            require(info.st_uid == os.getuid(), f"{path}: wrong owner")
+            require(not mode & 0o002, f"{path}: writable by others")
+            if path == secret:
+                require(not folder, f"{path}: wrong type")
+                require(not mode & 0o004, f"{path}: readable by others")
+            if info.st_gid not in groups:
+                private_group(path, info.st_gid)
+                groups.add(info.st_gid)
+            target = mode & ~(0o070 if path == secret else 0o020)
+            if path == secret:
+                require(target == 0o600, f"{path}: expected owner read/write only")
+            if target != mode:
+                changes.append((path, target))
+                folders.add(path if folder else path.parent)
+            if folder and path != root:
+                for child in path.iterdir():
+                    visit(child)
+        except OSError:
+            raise Stop(f"{path}: cannot inspect permissions") from None
+
+    visit(root, True)
+    for path in (root / "infra", root / "scripts"):
+        if os.path.lexists(path):
+            visit(path, True)
+    for path, target in changes:
+        try:
+            os.chmod(path, target, follow_symlinks=False)
+        except OSError:
+            raise Stop(f"{path}: chmod failed") from None
+    for folder in sorted(folders):
+        print("tightened permissions:", folder, flush=True)
+
+
+def lock(root):
+    info = root.lstat()
+    require(stat.S_ISDIR(info.st_mode) and info.st_uid == os.getuid(), f"{root}: wrong owner or type")
+    require(not info.st_mode & 0o002, f"{root}: writable by others")
+    if info.st_mode & 0o020:
+        require(not os.path.lexists(root / ".releases"), f"{root}: unsafe permissions")
+        private_group(root, info.st_gid)
+    path = root / ".release.lock"
+    fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    info = os.fstat(fd)
+    require(stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid()
+            and info.st_mode & 0o777 == 0o600, f"{path}: unsafe lock")
+    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    return fd
+
+
+def sync(path):
+    fd = os.open(path, os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def install_tools():
+    """Publish a complete immutable bundle by replacing only its entry point."""
+    require(sys.version_info >= (3, 12), "Python 3.12 required")
+    root = Path.cwd()
+    fd = lock(root)
+    release, store = root / "release", root / ".releases"
+
+    def safe(path, directory=False, mode=None):
+        info = path.lstat()
+        valid = stat.S_ISDIR(info.st_mode) if directory else stat.S_ISREG(info.st_mode)
+        require(valid and info.st_uid == os.getuid() and not info.st_mode & 0o022 and
+                (mode is None or stat.S_IMODE(info.st_mode) == mode), f"{path}: unsafe installation")
+        return path
+
+    for path in (release, root / ".release.tools"):
+        if os.path.lexists(path):
+            safe(path, path != release)
+    if os.path.lexists(store):
+        def pending():
+            file = safe(store, True, 0o700) / "state.json"
+            doc = json.loads(safe(file, mode=0o600).read_bytes())
+            return doc["pending"], doc["current"]
+        target, current = pending()
+        if target:
+            safe(release)
+            if not current:
+                # Resume initial provisioning with the original protocol.
+                sys.stdin.buffer.read()
+                return
+            os.close(fd)
+            subprocess.run(["./release", "recover"], stdin=subprocess.DEVNULL, check=True)
+            fd = lock(root)
+            require(pending()[0] is None, "recovery pending")
+
+    with tempfile.TemporaryDirectory(dir=root, prefix=".incoming.") as tmp:
+        subprocess.run(["tar", "xf", "-", "-C", tmp], check=True)
+        source = safe(Path(tmp) / "scripts", True)
+        files = {p.name: safe(p).read_bytes() for p in source.iterdir()}
+        required = {"release-driver.py", "release_checks.py", "deploy.sh", "rollback.sh", "clean-images.sh",
+                    "_prod.sh", "restore-check.sh", "preflight.sh", "creem-products.sh"}
+        require(files.keys() == required and all(files.values()), "incomplete release bundle")
+        for name in ("release-driver.py", "release_checks.py"):
+            compile(files[name], name, "exec")
+        digest = hashlib.sha256()
+        for name, data in sorted(files.items()):
+            digest.update(name.encode() + b"\0" + hashlib.sha256(data).digest())
+        bundle = root / (".release.tools." + digest.hexdigest())
+        if not os.path.lexists(bundle):
+            for path in source.iterdir():
+                sync(path)
+            sync(source)
+            os.rename(source, bundle)
+            sync(root)
+        safe(bundle, True)
+        for name, data in files.items():
+            require(safe(bundle / name).read_bytes() == data, "installed tools differ")
+        driver = files["release-driver.py"]
+        marker = b'TOOLS = ".release.tools"'
+        require(driver.count(marker) == 1, "invalid release bundle")
+        driver = driver.replace(marker, f'TOOLS = "{bundle.name}"'.encode())
+        if release.exists() and release.read_bytes() == driver and os.access(release, os.X_OK):
+            return
+        entry = Path(tmp) / "release"
+        entry.write_bytes(driver)
+        entry.chmod(0o700)
+        sync(entry)
+        os.replace(entry, release)
+        sync(root)
 
 
 # Compose versions differ in whether config JSON escapes literal dollar signs.
@@ -160,11 +319,18 @@ def guard(new, old):
     for key in GUARDED:
         require(old[key] == new[key], key + " differs")
 
+
+def executable(path):
+    # The generation records the owner execute bit, even on a privileged bind mount.
+    return bool(path.stat().st_mode & stat.S_IXUSR) and os.access(path, os.X_OK)
+
+
 def script_digest(path, check):
     scripts = {}
     for item in check(path / "scripts", True).iterdir():
         if item.is_file() or item.is_symlink():
-            scripts[item.name] = (os.access(item, os.X_OK), hashlib.sha256(check(item).read_bytes()).hexdigest())
+            check(item)
+            scripts[item.name] = (executable(item), hashlib.sha256(item.read_bytes()).hexdigest())
     return hashlib.sha256(json.dumps(scripts, sort_keys=True).encode()).hexdigest()
 
 
