@@ -31,14 +31,15 @@ const steps = {
         await p.getByTestId('gallery').setInputFiles(Array.from({ length: n + 1 }, (_, i) => ({
           name: i ? `${i}${'x'.repeat(n === 5 ? 100 : 0)}.jpg` : 'ok.jpg', mimeType: 'image/jpeg', buffer,
         })))
-        await dialog.locator('.up-done').waitFor({ state: 'attached' })
+        // One file arrived and the rest failed: the heading says so and there is no tick.
+        await dialog.getByRole('heading', { name: locale === 'uk' ? 'Додано не все' : 'Nie wszystko dodano' }).waitFor()
         await dialog.locator('.up-cell').waitFor()
         await dialog.getByRole('alert').nth(n - 1).waitFor()
         const errors = await dialog.evaluate(async (d, count) => {
           await document.fonts.ready
           const boxes = [...d.querySelectorAll('h1, p, button, .up-cell')].map((el) => ({ el, box: el.getBoundingClientRect() }))
           const problems = []
-          if (d.querySelectorAll('button.link').length !== count) problems.push('missing retry')
+          if (d.querySelectorAll('.up-fail button.link').length !== count) problems.push('missing retry')
           for (const [i, { el, box }] of boxes.entries()) {
             if (el.matches('button') && Math.min(box.width, box.height) < 44) problems.push(`small ${el.className}`)
             for (const other of boxes.slice(0, i)) {

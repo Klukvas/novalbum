@@ -110,8 +110,16 @@ function Broken() { const text = useErrorText(); return <Alert>{text('wish_broke
 /** The couple's side: every voice in one place. */
 export function Wishes() {
   const { album, base, setAlbum } = useAlbum(), t = useTranslations('guest'), tc = useTranslations('common'), l = useLocale(), toast = useToast(), text = useErrorText(), [rows, setRows] = useState<WishView[] | null>(null)
-  useEffect(() => { api<WishView[]>('GET', `${base}/wishes`).then((r) => setRows(r.filter((w) => w.status === 'READY')), (e) => { setRows([]); toast(text(e)) }) }, [base, album.version, toast, text])
-  if (!rows) return <div className="page stack" aria-hidden>{[1, 2, 3].map((i) => <div className="sk" key={i} style={{ height: 88 }} />)}</div>
+  const [fail, setFail] = useState<string | null>(null), [busy, setBusy] = useState(false), [tries, setTries] = useState(0), has = useRef(false)
+  // A failure before any voices are shown stays on screen with a retry; later ones only toast over the list. A new load does not clear it, only an answer does, and an older answer never overwrites a newer one.
+  useEffect(() => {
+    let ignore = false
+    api<WishView[]>('GET', `${base}/wishes`).then((r) => { if (ignore) return; has.current = true; setFail(null); setRows(r.filter((w) => w.status === 'READY')) }, (e) => { if (ignore) return; if (has.current) toast(text(e)); else setFail(text(e)) }).finally(() => { if (!ignore) setBusy(false) })
+    return () => { ignore = true }
+  }, [base, album.version, tries, toast, text])
+  // The block stays in place while the retry runs, so focus stays on its button.
+  if (!rows) return fail ? <div className="page"><div className="empty" aria-busy={busy}><p className="t-l mute" role="alert">{fail}</p><button type="button" className="btn quiet" aria-busy={busy} onClick={() => { if (busy) return; setBusy(true); setTries((n) => n + 1) }}>{tc('retry')}</button></div></div>
+    : <div className="page stack" aria-hidden>{[1, 2, 3].map((i) => <div className="sk" key={i} style={{ height: 88 }} />)}</div>
   if (!rows.length) return <div className="page"><div className="empty"><h2 className="d-l">{t('wishEmpty')}</h2><p className="t-l mute">{t('wishEmptyText')}</p></div></div>
   const remove = (id: string) => void api('DELETE', `${base}/wishes/${id}`).then(() => { setRows((r) => r!.filter((w) => w.id !== id)); setAlbum((x) => ({ ...x, wishes: { ...x.wishes, count: x.wishes.count - 1 } })); toast(t('deleted')) }, (e) => toast(text(e)))
   return <div className="page wishes"><div className="row between wrap" style={{ padding: '12px 0 28px', gap: 20 }}><div className="stack-s"><h2 className="d-l num">{t.rich('wishCount', { n: rows.length, i: (c) => <i>{c}</i> })}</h2><p className="mute">{t('wishCoupleText')}</p></div><a className="btn quiet" href={`/api${base}/wishes/all.zip`} download><Download size={20} strokeWidth={1.5} />{t('wishAll')}</a></div>

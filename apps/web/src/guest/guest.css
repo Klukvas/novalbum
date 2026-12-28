@@ -61,5 +61,6 @@
 .rec-b{width:76px;height:76px;border-radius:50%;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;box-shadow:var(--e2),var(--edge);transition:transform 420ms var(--pop),border-radius var(--t-move) var(--spring)}.rec-b:active{transform:scale(.94)}.rec-b.on{border-radius:22px;background:var(--danger);color:var(--bg)}.rec-b[aria-busy=true]{opacity:.6}
 .rec-list{border-top:1px solid var(--line);padding-top:16px;display:grid;gap:10px}.rec-x{color:var(--ink-2);font:var(--text-s);padding-inline:10px}
 .wishes{max-width:860px;padding-bottom:120px}.wishes li{border-top:1px solid var(--line);padding:16px 0 20px;display:grid;gap:8px}
-.band{display:flex;align-items:center;justify-content:space-between;gap:20px;padding-block:4px 24px}
+/* The record button sits under the text on the left, clear of the add button in the bottom right corner. */
+.band{display:grid;justify-items:start;gap:12px;padding-block:4px 24px}
 @media (prefers-reduced-motion:reduce){.rec-b,.voice-b,.wave.live i{transition:none}}

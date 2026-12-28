@@ -221,6 +221,10 @@ guest.uploadedText	{n, plural, one {# фото додано} few {# фото д�
 guest.uploadedPending	Вони з’являться в альбомі, щойно їх перевірять.	Pojawią się w albumie po sprawdzeniu.	They appear in the album once they are reviewed.
 guest.uploadedDup	{n, plural, one {# вже було в альбомі.} few {# вже були в альбомі.} many {# вже були в альбомі.} other {# вже були в альбомі.}}	{n, plural, one {# było już w albumie.} few {# były już w albumie.} many {# było już w albumie.} other {# było już w albumie.}}	{n, plural, one {# was already in the album.} other {# were already in the album.}}
 guest.uploadNone	Жодного файлу не додано	Nie dodano żadnego pliku	Nothing was added
+guest.uploadSomeTitle	Додано не все	Nie wszystko dodano	Not everything was added
+guest.uploadNotAdded	Не додано: {n}	Nie dodano: {n}	Not added: {n}
+guest.uploadShowAll	Показати ще {n}	Pokaż jeszcze {n}	Show {n} more
+guest.uploadRetryAll	Повторити невдалі	Ponów nieudane	Retry the failed ones
 guest.addMore	Додати ще	Dodaj więcej	Add more
 guest.toAlbum	До альбому	Do albumu	To the album
 guest.resumed	Продовжуємо додавати ваші фото	Wznawiamy dodawanie Twoich zdjęć	Continuing with your photos
@@ -426,13 +430,14 @@ studio.announced	{n, plural, =0 {Готово. Адрес для листа ще
 studio.announceTitle	Коли фото готові	Gdy zdjęcia są gotowe	When the photos are ready
 studio.announceText	Один лист парі й гостям, які залишили e-mail. Самі фото вже видно в альбомі.	Jeden e-mail do pary i gości, którzy zostawili adres. Same zdjęcia już widać w albumie.	One email to the couple and guests who left their address. The photos themselves are already in the album.
 studio.live	Слайдшоу для екрана	Pokaz slajdów na ekran	Slideshow for the screen
+studio.qrOpen	QR і посилання	QR i link	QR code and link
 studio.processing	{n, plural, other {Обробляємо # фото}}	{n, plural, one {Przetwarzamy # zdjęcie} few {Przetwarzamy # zdjęcia} many {Przetwarzamy # zdjęć} other {Przetwarzamy # zdjęcia}}	{n, plural, one {Processing # photo} other {Processing # photos}}
 studio.upProgress	{done} з {total} завантажено	Przesłano {done} z {total}	{done} of {total} uploaded
 studio.upFinished	{n, plural, one {Завантажено # файл} few {Завантажено # файли} many {Завантажено # файлів} other {Завантажено # файлу}}	{n, plural, one {Przesłano # plik} few {Przesłano # pliki} many {Przesłano # plików} other {Przesłano # pliku}}	{n, plural, one {# file uploaded} other {# files uploaded}}
 studio.upDuplicates	{n, plural, one {# вже був в альбомі} few {# вже були в альбомі} many {# вже були в альбомі} other {# вже були в альбомі}}	{n, plural, one {# był już w albumie} few {# były już w albumie} many {# było już w albumie} other {# było już w albumie}}	{n, plural, one {# was already in the album} other {# were already in the album}}
 studio.upFailed	{n, plural, one {# файл не завантажився} few {# файли не завантажились} many {# файлів не завантажились} other {# файлу не завантажилось}}	{n, plural, one {Nie przesłano # pliku} few {Nie przesłano # plików} many {Nie przesłano # plików} other {Nie przesłano # pliku}}	{n, plural, one {# file did not upload} other {# files did not upload}}
 studio.upKeep	Не закривайте вкладку. Якщо закриєте, виберіть ту саму папку ще раз: готові файли пропустимо.	Nie zamykaj karty. Jeśli ją zamkniesz, wybierz ten sam folder ponownie: gotowe pliki pominiemy.	Keep this tab open. If you close it, choose the same folder again and we skip what is done.
-studio.upRetry	Повторити невдалі	Ponów nieudane	Retry failed
+studio.upRetry	Повторити невдалі	Ponów nieudane	Retry the failed ones
 studio.selected	Вибрано: {n}	Wybrano: {n}	Selected: {n}
 studio.selectAll	Вибрати всі	Zaznacz wszystkie	Select all
 studio.clear	Зняти вибір	Odznacz	Clear
@@ -493,7 +498,7 @@ studio.nameSampleB	Максим	Jan	James
 studio.facesRegion	Для акаунтів із ЄС пошук за обличчям поки недоступний.	Dla kont z UE wyszukiwanie po twarzy nie jest jeszcze dostępne.	Face search is not yet available for EU accounts.
 studio.zip	Завантажити оригінали архівом	Pobierz oryginały w archiwum	Download originals as an archive
 studio.deleteAlbum	Видалити альбом	Usuń album	Delete album
-studio.deleteAsk	Стерти всі фото назавжди?	Usunąć wszystkie zdjęcia na zawsze?	Erase all photos for good?
+studio.deleteAlbumTitle	Видалити альбом «{album}»?	Usunąć album „{album}”?	Delete album “{album}”?
 studio.deleteText	Фото, коментарі й дані облич зникнуть назавжди. QR перестане працювати.	Zdjęcia, komentarze i dane twarzy znikną na zawsze. QR przestanie działać.	Photos, comments and face data are gone for good. The QR code stops working.
 studio.leadsEmpty	Заявки з’являться тут	Tu pojawią się zapytania	Enquiries will show up here
 studio.leadsEmptyText	Гості бачать ваше ім’я в кінці кожного альбому й можуть написати вам звідти.	Goście widzą Twoją nazwę na końcu każdego albumu i mogą stamtąd napisać.	Guests see your name at the end of every album and can write to you from there.
