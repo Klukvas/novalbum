@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
@@ -168,6 +168,46 @@ describe('nicknames off', () => {
     await w.db.subscription.update({ where: { photographerId: s.id }, data: { planId: 'pro', status: 'ACTIVE' } })
     expect((await s.put(`/studio/albums/${a.id}/template`, {})).status).toBe(200)
     expect((await s.get(`/studio/albums/${(await album(s)).id}`)).body.nicknames).toBe(false)
+  })
+})
+
+describe('the invitation and the guest cookie', () => {
+  /** A device whose cookie matches a guest row of the album but was signed with another APP_SECRET. */
+  async function stale(a: { id: string; token: string }, role: 'GUEST' | 'COUPLE', name: string) {
+    const cookie = `${randomUUID()}.oldsignature0000000000`, c = new Client()
+    const row = await w.db.guest.create({ data: { albumId: a.id, tokenHash: createHash('sha256').update(cookie).digest('hex'), role, name, nameKey: nameKey(name) } })
+    c.jar.set(`g_${a.token.slice(0, 10)}`, cookie)
+    return { c, cookie, row }
+  }
+  test('a cookie with a bad signature counts as no session on GET', async () => {
+    const a = await album(await studio()), { c } = await stale(a, 'COUPLE', 'Леся')
+    expect((await c.get(`/g/${a.token}`)).body.viewer).toMatchObject({ started: false, role: null, name: null })
+  })
+  test('joining with a bad cookie starts a new couple session and leaves the old row alone', async () => {
+    const a = await album(await studio()), { c, cookie, row } = await stale(a, 'GUEST', 'Оля')
+    const r = await c.post(`/g/${a.token}/join`, { invite: a.invite, name: 'Леся' })
+    expect(r.status).toBe(200); expect(r.body.name).toBe('Леся')
+    expect(r.headers.getSetCookie()).toHaveLength(1)
+    expect([...c.jar.values()][0]).not.toBe(cookie)
+    expect((await c.get(`/g/${a.token}`)).body.viewer).toMatchObject({ started: true, role: 'COUPLE', name: 'Леся' })
+    expect(await w.db.guest.findUniqueOrThrow({ where: { id: row.id } })).toMatchObject({ role: 'GUEST', name: 'Оля' })
+  })
+  test('the same holds when the old row already was the couple with the requested name', async () => {
+    const a = await album(await studio()), { c, cookie, row } = await stale(a, 'COUPLE', 'Леся')
+    const r = await c.post(`/g/${a.token}/join`, { invite: a.invite, name: 'Леся' })
+    expect(r.status).toBe(200); expect(r.body.name).toBe('Леся')
+    expect([...c.jar.values()][0]).not.toBe(cookie)
+    expect((await c.get(`/g/${a.token}`)).body.viewer).toMatchObject({ started: true, role: 'COUPLE', name: 'Леся' })
+    expect(await w.db.guest.findUniqueOrThrow({ where: { id: row.id } })).toMatchObject({ role: 'COUPLE', name: 'Леся', nameKey: nameKey('Леся') })
+    expect(await w.db.guest.count({ where: { albumId: a.id } })).toBe(2)
+  })
+  test('a valid guest cookie is promoted in place without a new cookie', async () => {
+    const a = await album(await studio()), g = await named(a.token, 'Оля'), cookie = [...g.jar.values()][0]
+    const r = await g.post(`/g/${a.token}/join`, { invite: a.invite })
+    expect(r.status).toBe(200); expect(r.headers.getSetCookie()).toEqual([])
+    expect([...g.jar.values()][0]).toBe(cookie)
+    expect((await g.get(`/g/${a.token}`)).body.viewer).toMatchObject({ started: true, role: 'COUPLE', name: 'Оля' })
+    expect(await w.db.guest.findMany({ where: { albumId: a.id }, select: { role: true, name: true } })).toEqual([{ role: 'COUPLE', name: 'Оля' }])
   })
 })
 

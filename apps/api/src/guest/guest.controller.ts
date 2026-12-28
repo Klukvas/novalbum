@@ -149,7 +149,8 @@ export class GuestController {
     if (!a || a.deletedAt) throw notFound()
     await this.redis.limit('join', [req.ip], 20, 900)
     if (typeof body?.invite !== 'string' || !safeEqual(body.invite, a.inviteToken)) throw badRequest('link_expired')
-    const { name } = parse(guestName, { name: body.name }), signed = req.cookies?.[guestCookie(a)] as string | undefined
+    // A cookie that fails the signature (e.g. after APP_SECRET changed) counts as absent, as on every other route.
+    const { name } = parse(guestName, { name: body.name }), signed = verifySigned(req.cookies?.[guestCookie(a)])
     if (name && isProfane(name)) throw badRequest('rude')
     const identity = signed ? { tokenHash: hash(signed), albumId: a.id } : null
     const hint = identity && name ? await this.db.guest.findFirst({ where: identity, select: { id: true } }) : null
