@@ -1,8 +1,9 @@
 'use client'
 import { TriangleAlert } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { createContext, useCallback, useContext, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react'
 import { errorCode } from '@/lib/api'
+import { CONFIRM_DELAY, confirmStep } from '@/lib/confirm'
 
 export const Alert = ({ children }: { children: ReactNode }) => <p className="msg" role="alert"><TriangleAlert size={16} strokeWidth={1.5} aria-hidden /><span>{children}</span></p>
 
@@ -45,8 +46,24 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const show = useCallback((text: string) => { clearTimeout(timer.current); setMsg((m) => ({ text, n: (m?.n ?? 0) + 1 })); timer.current = window.setTimeout(() => setMsg(null), 4200) }, [])
   return <ToastCtx value={show}>{children}<div aria-live="polite">{msg && <p className="toast" key={msg.n}>{msg.text}</p>}</div></ToastCtx>
 }
-/** Button with confirm-in-place: first tap asks, second acts. */
+/** A held Enter or Space repeats clicks; only the first press counts. */
+const noRepeat = (e: KeyboardEvent) => { if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault() }
+/** Button with confirm-in-place: first tap asks, second acts. A press within CONFIRM_DELAY of the last one is ignored and starts the wait again, so a double click never confirms. */
 export function Confirm({ ask, onConfirm, children, className = 'btn danger' }: { ask: string; onConfirm: () => void; children: ReactNode; className?: string }) {
-  const [armed, setArmed] = useState(false)
-  return <button type="button" className={className} onBlur={() => setArmed(false)} onClick={() => { if (armed) { setArmed(false); onConfirm() } else setArmed(true) }}><span aria-live="polite">{armed ? ask : children}</span></button>
+  const [armed, setArmed] = useState(false), [wait, setWait] = useState(false), at = useRef<number | null>(null), timer = useRef(0)
+  useEffect(() => () => clearTimeout(timer.current), [])
+  const reset = () => { clearTimeout(timer.current); at.current = null; setArmed(false); setWait(false) }
+  const press = () => {
+    const now = performance.now()
+    if (confirmStep(at.current, now) === 'fire') { reset(); onConfirm(); return }
+    at.current = now; setArmed(true); setWait(true); clearTimeout(timer.current); timer.current = window.setTimeout(() => setWait(false), CONFIRM_DELAY)
+  }
+  return <button type="button" className={className} aria-disabled={wait || undefined} onKeyDown={noRepeat} onBlur={reset} onClick={press}><span aria-live="polite">{armed ? ask : children}</span></button>
+}
+/** Props for buttons that appear under the pointer, such as a dialog's: they ignore presses for CONFIRM_DELAY after mounting and after each ignored press, and held keys always. */
+export function useSettle() {
+  const [wait, setWait] = useState(true), timer = useRef(0)
+  const hold = () => { setWait(true); clearTimeout(timer.current); timer.current = window.setTimeout(() => setWait(false), CONFIRM_DELAY) }
+  useEffect(() => { timer.current = window.setTimeout(() => setWait(false), CONFIRM_DELAY); return () => clearTimeout(timer.current) }, [])
+  return (act: () => void) => ({ 'aria-disabled': wait || undefined, onKeyDown: noRepeat, onClick: () => { if (wait) hold(); else act() } })
 }

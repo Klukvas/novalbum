@@ -3,6 +3,7 @@ import { Camera, Check, Images, Mic, Plus, X } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { api } from '@/lib/api'
+import { SHOWN, shown, summarize } from '@/lib/upload-failures'
 import { ACCEPT, Uploader, type Entry } from '@/lib/uploader'
 import { bytes, tag } from '@/lib/format'
 import { Alert, useErrorText, useToast } from '@/ui/controls'
@@ -54,15 +55,24 @@ export function useGuestUpload(onArrived: () => void, onWish?: () => void) {
 
 function Progress({ up, onClose, onMore }: { up: Uploader; onClose: () => void; onMore: () => void }) {
   const s = useSyncExternalStore(up.subscribe, up.snapshot, up.snapshot), t = useTranslations('guest'), tc = useTranslations('common'), { album } = useAlbum(), ref = useRef<HTMLDialogElement>(null), text = useErrorText()
+  const [all, setAll] = useState(false), more = useRef<HTMLDivElement>(null), head = useRef<HTMLHeadingElement>(null)
+  // A retry takes its button away with the row, so focus goes to the heading, which stays and reads the new state.
+  const retry = (ids: string[]) => { ids.forEach((id) => up.retry(id)); head.current?.focus({ preventScroll: true }) }
   useEffect(() => { const d = ref.current!; if (!d.open) d.showModal() }, [])
-  const ok = s.done + s.duplicate, share = s.bytes ? s.sentBytes / s.bytes : 0, minutes = s.speed > 0 ? Math.round((s.bytes - s.sentBytes) / s.speed / 60) : null, failed = s.entries.filter((e) => e.state === 'failed')
+  // "Show more" goes away once pressed, so focus moves to the first row it revealed instead of falling to the page.
+  useEffect(() => { if (all) more.current?.focus() }, [all])
+  const ok = s.done + s.duplicate, share = s.bytes ? s.sentBytes / s.bytes : 0, minutes = s.speed > 0 ? Math.round((s.bytes - s.sentBytes) / s.speed / 60) : null, { failed, retryable } = summarize(s.entries)
   return (
     <dialog ref={ref} className="up" aria-label={t('pickTitle')} onCancel={(e) => { e.preventDefault(); onClose() }}>
       <button type="button" className="icon" style={{ marginLeft: -12 }} aria-label={tc('close')} onClick={onClose}><X strokeWidth={1.5} /></button>
-      {!s.active && ok > 0 && <svg className="up-done" viewBox="0 0 64 64" aria-hidden><circle cx="32" cy="32" r="30" pathLength={1} /><path d="M20 33l8.5 8.5L45 24" pathLength={1} /></svg>}
-      <h1 className="d-l num" style={{ margin: '14px 0 10px' }} aria-live="polite">{s.active ? t.rich('uploading', { done: ok, total: s.total, i: (c) => <i>{c}</i> }) : ok ? t('uploadedTitle') : t('uploadNone')}</h1>
+      {!s.active && ok > 0 && !failed.length && <svg className="up-done" viewBox="0 0 64 64" aria-hidden><circle cx="32" cy="32" r="30" pathLength={1} /><path d="M20 33l8.5 8.5L45 24" pathLength={1} /></svg>}
+      <h1 ref={head} tabIndex={-1} className="d-l num" style={{ margin: '14px 0 10px' }} aria-live="polite">{s.active ? t.rich('uploading', { done: ok, total: s.total, i: (c) => <i>{c}</i> }) : !ok ? t('uploadNone') : failed.length ? t('uploadSomeTitle') : t('uploadedTitle')}</h1>
       <p className="mute t-l" style={{ marginBottom: 22 }}>{s.active ? (s.offline ? t('uploadOffline') : `${t('uploadingText')}${minutes !== null ? t('minutes', { n: minutes }) : ''}`) : <>{s.done > 0 && `${t('uploadedText', { n: s.done })}. `}{s.duplicate > 0 && `${t('uploadedDup', { n: s.duplicate })} `}{s.done > 0 && album.premoderate && album.viewer.role !== 'COUPLE' && t('uploadedPending')}</>}</p>
-      {failed.length > 0 && <div className="stack-s" style={{ marginBottom: 20 }}>{failed.slice(0, 5).map((e) => <div key={e.id} className="up-fail"><div className="grow"><p className="ell">{e.name}</p><Alert>{text(e.error!)}</Alert></div>{['interrupted', 'offline', 'server_error', 'upload_restart', 'size_mismatch', 'rate_limited', 'unreadable', 'hash_failed'].includes(e.error!) && <button type="button" className="link" onClick={() => up.retry(e.id)}>{tc('retry')}</button>}<button type="button" className="icon" aria-label={tc('close')} onClick={() => up.dismiss(e.id)}><X size={18} strokeWidth={1.5} /></button></div>)}</div>}
+      {failed.length > 0 && <div className="stack-s" style={{ marginBottom: 20 }}>
+        <div className="row between wrap" style={{ gap: 8 }}><p className="t-b num">{t('uploadNotAdded', { n: failed.length })}</p>{retryable.length > 1 && <button type="button" className="btn quiet" onClick={() => retry(retryable.map((e) => e.id))}>{t('uploadRetryAll')}</button>}</div>
+        {shown(failed, all).map((e, i) => <div key={e.id} className="up-fail" ref={i === SHOWN ? more : undefined} tabIndex={i === SHOWN ? -1 : undefined}><div className="grow"><p className="ell">{e.name}</p><Alert>{text(e.error!)}</Alert></div>{retryable.includes(e) && <button type="button" className="link" onClick={() => retry([e.id])}>{tc('retry')}</button>}<button type="button" className="icon" aria-label={tc('close')} onClick={() => up.dismiss(e.id)}><X size={18} strokeWidth={1.5} /></button></div>)}
+        {!all && failed.length > SHOWN && <button type="button" className="link" style={{ justifySelf: 'start' }} onClick={() => setAll(true)}>{t('uploadShowAll', { n: failed.length - SHOWN })}</button>}
+      </div>}
       <div className="up-grid">{s.entries.filter((e) => e.state !== 'failed').slice(0, 120).map((e) => <Cell key={e.id} e={e} state={e.state} sent={e.sent} />)}</div>
       <div className="up-foot">
         {s.active && <><div className="bar" role="progressbar" aria-valuenow={Math.round(share * 100)} aria-valuemin={0} aria-valuemax={100} aria-label={t('uploadingText')}><i style={{ transform: `scaleX(${share})` }} /></div><p className="mute">{t('keepOpen')}</p></>}
