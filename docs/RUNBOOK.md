@@ -1,6 +1,6 @@
 # Эксплуатация
 
-> **Ничего не развёрнуто.** Первый деплой, аккаунты, ключи, домен и DNS решает владелец. Всё ниже составлено по коду; на настоящем сервере не выполнялось. Локальная репетиция описана в [QA.md](QA.md).
+Команды выполняет пользователь `deploy` из `/opt/qr-album`. Текущая версия и миграции описаны в [STATUS.md](STATUS.md).
 
 Связанное: [README](../README.md) (раздел «Прод» и «Что нужно от владельца»), [ENV.md](ENV.md), [ARCHITECTURE.md](ARCHITECTURE.md).
 
@@ -8,16 +8,15 @@
 
 ## Как подключиться к командам
 
-В корне репозитория на сервере, в отдельной bash (без `infra/.env.prod` скрипт завершит оболочку):
+В отдельной оболочке Bash выполните
 
 ```bash
 source scripts/_prod.sh        # функции dc и val
-export TAG=$(cat infra/.current)
 dc ps
 dc logs --since 30m api worker
 ```
 
-`TAG` обязателен перед любой командой, которая может пересоздать контейнеры: иначе compose возьмёт `latest`.
+Помощник вызывает восстановление и выбирает сохранённые настройки, тег и Compose текущего поколения. После перехода между версиями откройте новую оболочку. Сервисы обновляйте через драйвер.
 
 SQL: `dc exec postgres psql -U app -d app` (подставьте свои `POSTGRES_USER`, `POSTGRES_DB`).
 
@@ -33,28 +32,51 @@ dc exec -T api sh -c 'curl -s -H "Authorization: Bearer $METRICS_TOKEN" http://1
 
 1. Получить согласие владельца на деплой и аккаунты.
 2. Сервер из `infra/server-init.sh`, ключ GitHub для пользователя `deploy`, переменные репозитория. Скрипты приносит первая выкатка.
-3. Environment `production` в GitHub и `scripts/github-env.sh` со своего компьютера ([ENV.md](ENV.md#прод-откуда-берутся-значения)). `infra/.env.prod` на сервере пишет каждая выкатка и откат, руками его не заполняют.
+3. Environment `production` в GitHub и `scripts/github-env.sh` со своего компьютера ([ENV.md](ENV.md#прод-откуда-берутся-значения)). Закрытый файл поколения создаёт драйвер.
 4. DNS: A-записи сайта на сервер, домен медиа привязать к бакету R2.
 5. Бакеты оригиналов, архива, медиа и бэкапов. Если ключ не имеет прав на настройку бакета, вручную задать: CORS originals (`PUT`, `GET`, `HEAD`, любые origin и заголовки, expose `ETag`), CORS media (`GET`, `HEAD`), lifecycle «прерывать незавершённый multipart через 3 дня».
-6. Actions → CI → Run workflow: выкатка запускает `scripts/preflight.sh`, исправить все `FAIL` и повторить «Roll out».
-7. `scripts/smoke.sh https://<домен>`, `scripts/restore-check.sh`, настроить uptime на `/api/health`.
+6. Actions → CI → Run workflow: выкатка запускает `scripts/preflight.sh`, исправить причину ошибки и повторить «Roll out».
+7. После `source scripts/_prod.sh` выполнить `"$root/scripts/smoke.sh" "$(val APP_URL)"`, `scripts/restore-check.sh`, настроить uptime на `/api/health`.
 
 ## Деплой
 
-Сам, после изменения в `main` (`.github/workflows/ci.yml`). `scripts/release.sh` собирает настройки из environment `production`, приносит на сервер `infra/` и `scripts/`, записывает `infra/.env.prod`, затем `scripts/deploy.sh`. Порядок: образы, проверка настроек, копия БД (если уже есть `infra/.current`), миграции и seed (`migrate`), запуск с ожиданием health, smoke, удаление старых образов (`scripts/clean-images.sh`).
+**Первый переход на драйвер.** После местной репетиции используйте обычный CI из `main`. Оставьте `DEPLOY_ENABLED`, `DEPLOY_CONFIRMED` и значения environment без изменений. Подготовка работающего сервера вручную не требуется. **Нельзя повторно запускать задания CI и Rollback из версий до перехода на драйвер.**
 
-Автоматический откат срабатывает, если контейнер не стал healthy или не прошёл smoke. Если не удались сборка или миграция, работает прежняя версия и откат не нужен.
+1. `scripts/release.sh` проверяет ключ SSH и Python 3.12 или новее, один раз устанавливает `./release` и вызывает восстановление до сборки настроек. Драйвер под блокировкой проверяет права, Docker, Compose, диск и тома.
+2. Если есть старая установка, драйвер сверяет `infra/.current`, `.images`, эффективные настройки, команды, точки входа, лимиты, проверки здоровья, локальные ID образов и подключения работающих контейнеров, включая содержимое Caddyfile. `.candidate` служит подсказкой. Для этого перехода ожидается `PG_TAG=17-0d6616c95a70`. При расхождении проверьте указанный сервис или имя переменной, устраните причину и повторите совместимое задание.
+3. Драйвер сохраняет проверенную версию L, выводит из работы старые скрипты и устанавливает служебные команды. Затем публикует L как `current` без `previous`. Если этот шаг прервётся, повторите совместимое задание. Решения о выборе версии принимает только `./release`.
+4. CI передаёт архив и настройки в отдельный закрытый каталог. Драйвер сравнивает конфигурации Postgres, Redis, backup, томов и сетей. Он скачивает только недостающие образы приложения, проверяет ID локальных образов, подтверждение, хук поколения, Caddy, настройки без сети и внешние сервисы. Команды для подготовленного поколения приведены в [LAUNCH.md](LAUNCH.md).
+5. Через текущий backup выполняется инкрементальная копия. Драйвер сохраняет `pending` в `.releases/state.json` перед миграцией и seed. Обновляет только web, api, worker и faces, затем пересоздаёт Caddy с файлом поколения и существующим томом данных.
+6. После проверки контейнеров, неизменности инфраструктуры и smoke с адресом и юридическими страницами выбранной версии драйвер атомарно публикует `current=A, previous=L, pending=null`. Затем удаляет устаревшие поколения и их ненужные образы приложения и вызывает IndexNow. Следующий этап B выпускают отдельно после проверки A.
+
+Поколения совпадают, если одинаковы тег, ID образов, значения настроек, Compose, Caddyfile, имена, содержимое и признаки исполняемости исходных файлов в `scripts/`. Изменение даже одного скрипта создаёт другую версию, а служебные обёртки импорта, заголовок настроек и сгенерированный `runtime.yml` на сравнение не влияют.
+
+При совпадении с `current` драйвер проверяет работающие сервисы и оставляет оба указателя и контейнеры на месте. При совпадении с `previous` он переключается на сохранённое поколение по правилам отката и меняет указатели местами. Оба случая обходятся без миграции. Перед очисткой драйвер заново читает состояние и проверяет все поколения из `current`, `previous` и `pending` и их локальные образы. При ошибке очистка останавливается.
+
+При ошибке прав до импорта проверьте владельца `deploy`, отсутствие ссылок и совпадение файлов с доверенной ревизией. Старый архив при umask 0002 мог оставить групповую запись. Только после проверки выполните `chmod go-w .`, `chmod -R go-w infra scripts` и `chmod 600 infra/.env.prod`. Повторите совместимое задание. Драйвер сам ограничивает права новых копий.
+
+### При сбое
+
+Активация продолжается на сервере при разрыве SSH. Пока она держит блокировку, дождитесь завершения. Не запускайте параллельную выкатку. `./release status` показывает UUID и теги после проверки незавершённой операции. `./release recover` восстанавливает текущее поколение при наличии `pending`. Сначала драйвер сверяет работающие контейнеры с исходным поколением. При сбое до переключения исправные сервисы продолжают работать. Восстановление затрагивает только отсутствующие или отличающиеся сервисы приложения и Caddy. На него зарезервировано 330 секунд в общем лимите. Перед снятием `pending` драйвер повторяет проверку после smoke. Любая следующая операция сначала завершает восстановление. Предупреждение о повреждённом `previous` допускает новую выкатку. Такой откат недоступен до восстановления проверенной копии.
+
+| Момент | Действия |
+| --- | --- |
+| SSH или установка драйвера | Если драйвера ещё нет, повторите совместимое задание «Roll out». Иначе выполните `./release status` |
+| Некорректное состояние, Docker, настройки, образы, Caddy, preflight или копия | Проверьте указанную причину и повторите «Roll out». Приложение ещё не переключалось. Внешняя проверка могла изменить настройки бакетов |
+| Миграция или seed | Дождитесь завершения контейнера migrate. Выполните `./release recover`, проверьте таблицу `_prisma_migrations` и исправляйте схему вперёд |
+| Запуск, smoke, откат, обрыв до публикации | Драйвер пытается вернуть исходную версию. Возможен короткий перерыв. При ошибке восстановления сохраните поколения, верните проверенные образы с исходными ID и выполните `./release recover` |
+| Результат публикации неизвестен | Проверьте `./release status`. Версию определяет атомарно записанный файл состояния. Сбой очистки или IndexNow уже не меняет её |
+| Первый запуск совершенно пустой базы | Перед созданием томов сохраняется `pending` без `current`. Исправьте причину и повторите то же задание с тем же тегом и настройками. Другую установку начинать нельзя |
+
+Локальная репетиция требует Python 3.12+, Bash 3.2+, Docker с Compose v2, Node, Playwright с Chromium, heif-enc и FFmpeg. Освободите порты 8443, 9443 и 9444. Запуск из корня проекта — `NODE_PATH="$(npm root -g)" TAG=rehearsal IMAGE_PREFIX='' PG_TAG=17 scripts/rehearsal.sh`. Для проверки обрыва SSH на Docker Desktop добавьте `REHEARSAL_SSH=yes`. Тест запускает временный SSH-сервер с доступом к сокету Docker, прерывает Compose при замене Caddy, проверяет восстановление с медленной остановкой воркера и отдельно разрывает соединение при откате.
 
 ## Откат
 
-Из GitHub: Actions → Rollback. На сервере:
+Перед откатом проверьте [правила смены ключей](#смена-ключей). Smoke не проверяет ключи хранилища, почты и платежей. После отката загрузите один файл, скачайте его и проверьте доставку одного письма.
 
-```bash
-scripts/rollback.sh          # тег из infra/.previous
-scripts/rollback.sh <tag>
-```
+В Actions → Rollback оставьте тег пустым для выбора `previous`. Допустим и явный тег предыдущей версии, если он отличается от текущего. При совпадении тегов выбирайте пустое поле. На сервере эквивалентная команда — `./release rollback`. Исторические теги без сохранённого поколения недоступны.
 
-Перезапускает `web`, `api`, `worker`, `faces`. База не откатывается.
+Явный **текущий** тег в Actions → Rollback применяет свежие настройки из GitHub к текущим скриптам, Compose и образам. Драйвер создаёт поколение и запускает preflight только для новой комбинации. Если настройки совпадают, в том числе при повторе после потери ответа, обе сохранённые версии остаются на месте. При откате на сохранённое поколение драйвер использует его настройки даже при ошибке сборки новых. При таком откате и автоматическом восстановлении он предупреждает о пропуске проверок нового кандидата, включая хук, проверку Caddy до запуска и оба этапа preflight. Проверки целостности, неизменности инфраструктуры, здоровья сервисов и smoke остаются обязательными. Оба пути записывают `pending` перед переключением, пропускают копирование базы, миграцию и seed. Откат не возвращает схему БД и изменения внешних сервисов.
 
 ### Имена гостей после отката через 0008
 
@@ -83,43 +105,207 @@ COMMIT;
 | --- | --- |
 | Проверить копию (раз в месяц) | `scripts/restore-check.sh` |
 | Состояние на момент времени во временный контейнер | `scripts/restore-check.sh "2026-06-21 03:00:00+00"` |
-| Сервер потерян | новый сервер (`DEPLOY_HOST`, `DEPLOY_HOST_KEY`), Re-run «Roll out»: он принесёт скрипты и запишет `infra/.env.prod` из environment. Затем команда восстановления из [README](../README.md#бэкапы-postgres) и снова «Roll out». Первая выкатка поднимет сервис на пустой базе; этот порядок ещё не репетировался |
+| Сервер потерян | Сначала выполните процедуру ниже. Обычная выкатка на пустой сервер создаёт новую базу |
 | Список копий | `dc exec -T -u postgres backup pgbackrest --stanza=main info` |
 | Сделать полную копию сейчас | `dc exec -T backup backup.sh once` |
 
 `restore-check.sh` удаляет временный контейнер при выходе: он проверяет копию, а не отдаёт данные. Оригиналы фото в бэкап БД не входят. Redis после потери не восстанавливают: задача `stuck` заново ставит обработку из БД; письма и архивы, ждавшие в очереди, пропадут.
 
-## Настройки
+### Комплект восстановления
 
-Значения живут в GitHub environment `production`. Каждая выкатка и откат собирают из них `infra/.env.prod` и заменяют файл на сервере целиком (`scripts/env-install.sh`); правки на сервере пропадают. Порядок и пометки: [ENV.md](ENV.md#прод-откуда-берутся-значения).
-
-Изменить значение: на своём компьютере `scripts/github-env.sh ИМЯ`, затем Actions → CI → последний запуск → Re-run job «Roll out» (или Actions → Rollback с текущей версией: он тоже пишет файл и пересоздаёт `web`, `api`, `worker`, `faces`).
-
-`APP_SECRET`, `POSTGRES_PASSWORD` и `BACKUP_PASSPHRASE` после появления базы (том `qr-album_pg`) `scripts/env-install.sh` заменить не даст: выкатка остановится с `ИМЯ differs from the value this server already uses`, старый файл останется. `scripts/github-env.sh` такие секреты тоже не перезаписывает. Вернуть в GitHub значение с сервера:
+**Без полного зашифрованного комплекта вне сервера восстановление на новой машине невозможно.** GitHub не возвращает значения секретов. После первой успешной выкатки, каждой смены поколения и обслуживания обновите комплект. Держите предыдущий до проверки нового. Исключите одновременные выкатки, выключите трассировку команд и запись терминала. В новой оболочке под `deploy` выполните
 
 ```bash
-gh secret delete POSTGRES_PASSWORD --env production
-ssh deploy@<сервер> "grep '^POSTGRES_PASSWORD=' /opt/qr-album/infra/.env.prod" | cut -d= -f2- | tr -d "'\"" | scripts/github-env.sh POSTGRES_PASSWORD
+set -euo pipefail
+umask 077
+./release status
+source scripts/_prod.sh
+bundle=$(mktemp -d)
+cp -a "$root" "$bundle/generation"
+dc --profile tools config --format json > "$bundle/model.json"
+python3 -I - "$bundle" <<'PY'
+import json, pathlib, subprocess, sys
+d = pathlib.Path(sys.argv[1])
+m = json.loads((d / "generation/images.json").read_bytes())
+refs = sorted(set(m["refs"].values()))
+ids = json.loads(subprocess.check_output(["docker", "image", "inspect", *refs]))
+actual = {ref: image["Id"] for ref, image in zip(refs, ids, strict=True)}
+if {s: actual[r] for s, r in m["refs"].items()} != m["ids"]:
+    sys.exit("image mismatch")
+subprocess.run(["docker", "image", "save", "-o", d / "images.tar", *refs], check=True)
+PY
+(cd "$bundle" && find generation model.json images.tar -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+printf '%s\n' "$bundle"
 ```
 
-Сменить такой секрет намеренно (утечка): выполнить шаги из таблицы ниже, на сервере удалить строку (`sed -i '/^POSTGRES_PASSWORD=/d' infra/.env.prod`), задать новое значение через `gh secret delete` и `scripts/github-env.sh ИМЯ` и повторить «Roll out». Пустое старое значение замена не трогает.
+Последняя строка содержит путь комплекта. С компьютера владельца перенесите каталог целиком через `scp -pr` по SSH с проверенным ключом на смонтированный зашифрованный диск. Отключите диск после проверки. Ключ диска храните отдельно. В `generation` должны быть полный снимок `infra/.env.prod` (включая `APP_SECRET`, `POSTGRES_PASSWORD`, `BACKUP_PASSPHRASE` и ключи сервисов), скрипты, Compose, Caddyfile, `runtime.yml` и `images.json` с TAG, IMAGE_PREFIX, PG_TAG, refs и ids. В `images.tar` входят web, API и worker, faces, migrate, Postgres и backup, Redis и Caddy. Теги в реестре могут измениться. `model.json` также содержит секреты. Сохраните доступ к провайдерам и копиям БД с WAL, оригиналам, архиву и медиа отдельно от машины.
+
+На изолированном узле той же архитектуры откройте копию с диска и выполните проверку ниже до запуска контейнеров. Проверьте также ежемесячный `scripts/restore-check.sh` на рабочем узле. Только после успешной проверки удалите временный каталог комплекта на сервере.
+
+### Замена сервера
+
+1. Остановите автоматические выкатки, исключите запись со старого узла и закройте публичный трафик. Подготовьте новый узел через `infra/server-init.sh`. Перенесите комплект по SSH в закрытый каталог под `deploy` и задайте его абсолютный путь в `bundle`. Работайте из пустого `/opt/qr-album` с той же версией Compose, без трассировки. Убедитесь, что проект отсутствует и том базы ещё не создан. При любой ошибке остановитесь.
+2. Проверьте контрольные суммы, права, ID загруженных образов и совпадение всей конфигурации инфраструктуры с исходной. Команды не выводят значения настроек. Файл поколения не исполняйте.
+
+```bash
+set -euo pipefail
+umask 077
+(cd "${bundle:?}" && sha256sum --quiet -c SHA256SUMS)
+cp -a "$bundle/generation/"{infra,scripts} .
+chmod 600 infra/.env.prod
+docker image load -i "$bundle/images.tar" >/dev/null
+metadata=$(python3 -I - "$bundle/generation/images.json" <<'PY'
+import json, subprocess, sys
+m = json.load(open(sys.argv[1]))
+for service, ref in m["refs"].items():
+    image = json.loads(subprocess.check_output(["docker", "image", "inspect", ref]))[0]
+    if image["Id"] != m["ids"][service]:
+        sys.exit("image mismatch")
+print(m["TAG"], m["IMAGE_PREFIX"], m["PG_TAG"])
+PY
+)
+read -r TAG IMAGE_PREFIX PG_TAG <<< "$metadata"
+APP_ENV_FILE="$PWD/infra/.env.prod"
+restore_dc() {
+  env -i PATH=/usr/local/bin:/usr/bin:/bin HOME="$HOME" \
+    ${DOCKER_HOST:+DOCKER_HOST="$DOCKER_HOST"} ${DOCKER_CONTEXT:+DOCKER_CONTEXT="$DOCKER_CONTEXT"} \
+    ${DOCKER_CERT_PATH:+DOCKER_CERT_PATH="$DOCKER_CERT_PATH"} ${DOCKER_TLS_VERIFY:+DOCKER_TLS_VERIFY="$DOCKER_TLS_VERIFY"} \
+    ${XDG_RUNTIME_DIR:+XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR"} TAG="$TAG" IMAGE_PREFIX="$IMAGE_PREFIX" PG_TAG="$PG_TAG" \
+    APP_ENV_FILE="$APP_ENV_FILE" docker compose -p qr-album --project-directory "$PWD/infra" \
+    --env-file "$APP_ENV_FILE" -f "$PWD/infra/docker-compose.prod.yml" "$@"
+}
+restore_dc --profile tools config --format json | python3 -I -c '
+import json, sys
+saved, new = json.load(open(sys.argv[1])), json.load(sys.stdin)
+for key in ("networks", "volumes"):
+    if new[key] != saved[key]: sys.exit(key + " differ")
+for name in ("postgres", "redis", "backup"):
+    if new["services"][name] != saved["services"][name]: sys.exit(name + " differs")
+' "$bundle/model.json"
+```
+
+На этом проверка комплекта заканчивается. При реальной замене сначала запустите только восстановление и Postgres. В командах SQL подставьте пользователя и имя БД установки.
+
+```bash
+restore_dc run --rm --no-deps -T --user root --entrypoint bash backup -ec '
+  install -d -o postgres -g postgres -m 700 "$PGDATA"
+  su postgres -s /bin/bash -c restore.sh
+  test "$(cat "$PGDATA/PG_VERSION")" = 17
+  test -s "$PGDATA/global/pg_control"
+  test -s "$PGDATA/backup_label"
+  pg_controldata "$PGDATA" >/dev/null
+' &&
+restore_dc up -d --no-deps --no-build --pull never --wait postgres &&
+restore_dc exec -T postgres psql -U app -d app -c 'select pg_is_in_recovery(), (select count(*) from "Photo")'
+```
+
+3. При любой ошибке остановитесь. Дождитесь `pg_is_in_recovery() = false`, проверьте полноту данных и миграции. Только после проверки включите резервирование и приложение.
+
+```bash
+restore_dc exec -T postgres psql -U app -d app -Atc 'select not pg_is_in_recovery()' | grep -qx t &&
+restore_dc up -d --no-deps --no-build --pull never --wait redis backup &&
+restore_dc up -d --no-deps --no-build --pull never --wait web api worker faces &&
+restore_dc up -d --no-deps --no-build --pull never --wait caddy &&
+printf '%s\n' "$TAG" > infra/.current &&
+cp infra/.current infra/.candidate &&
+printf 'IMAGE_PREFIX=%s\nPG_TAG=%s\n' "$IMAGE_PREFIX" "$PG_TAG" > infra/.images
+```
+
+4. Проверьте сайт, копию и адрес SSH нового сервера. Переключите трафик и запустите совместимый CI для импорта проверенной установки. Не запускайте `restore.sh` в заполненном каталоге.
+
+## Настройки
+
+Порядок изменения значений в GitHub environment `production` описан в [ENV.md](ENV.md#прод-откуда-берутся-значения). Применяйте их новой выкаткой или обновлением с текущим тегом. Файлы поколений неизменны.
+
+`APP_SECRET`, `POSTGRES_PASSWORD` и `BACKUP_PASSPHRASE` должны быть заполнены и совпадать с проверенной исходной версией. Если GitHub потерял значение, восстановите его из доверенной копии через защищённый канал. Смена этих ключей требует отдельного обслуживания с проверкой резервных копий и выводом из обращения несовместимых поколений.
 
 Тексты `content/events` и `content/corporate` не читают настройки: в них вписаны оговорка «поиск по лицу пока недоступен в ЕС/ЕЭЗ» и покупка места для одного события внутри альбома. При `FACES_EU_ENABLED=true` или смене продукта Creem для разового пакета поправить эти страницы во всех трёх языках. Лендинг берёт то и другое из настроек и `/plans/event` сам.
 
+### Сигнал о копии
+
+`BACKUP_PING_URL` входит в конфигурацию backup. Обычная выкатка и обновление настроек остановятся с `backup differs`. Для новой установки задайте адрес до создания томов. На работающем узле смена адреса требует отдельного окна обслуживания с повторным импортом. Старые поколения после этого несовместимы для отката.
+
+1. Запретите параллельные задания, выполните `./release recover`, проверьте отсутствие `pending`. Сделайте полную копию и проверьте восстановление. Подготовьте [комплект восстановления](#комплект-восстановления). Дождитесь окончания копирования. Закройте трафик. В той же оболочке Bash с `root`, `bundle` и `dc` из раздела про комплект подготовьте отдельную копию текущей установки. Сохраните исходные каталоги до конца проверки.
+2. Подставьте адрес HTTPS из монитора через скрытый ввод. Проверьте конфигурацию до запуска. Допустима только смена `BACKUP_PING_URL` в backup и в сервисах, читающих общий файл. Postgres, Redis, сети и тома должны совпасть полностью.
+
+```bash
+exec 9>.release.lock
+flock -n 9
+saved=$(mktemp -d "$PWD/.release.maintenance.XXXXXXXX")
+cp -a "$root/infra" "$saved/new"
+python3 -I - "$saved/new/.env.prod" <<'PY'
+import getpass, pathlib, sys
+p = pathlib.Path(sys.argv[1])
+url = getpass.getpass("Heartbeat HTTPS URL: ")
+if not url.startswith("https://") or any(c.isspace() or c in "'\\$#" for c in url):
+    sys.exit("invalid URL")
+lines = p.read_text().splitlines()
+idx, = [i for i, line in enumerate(lines) if line.startswith("BACKUP_PING_URL=")]
+lines[idx] = "BACKUP_PING_URL='" + url + "'"
+p.write_text("\n".join(lines) + "\n")
+PY
+printf '%s\n' "$TAG" > "$saved/new/.current"
+cp "$saved/new/.current" "$saved/new/.candidate"
+printf 'IMAGE_PREFIX=%s\nPG_TAG=%s\n' "$IMAGE_PREFIX" "$PG_TAG" > "$saved/new/.images"
+mv infra "$saved/infra"
+mv "$saved/new" infra
+```
+
+3. Определите функцию `restore_dc` из раздела «Замена сервера», задав `APP_ENV_FILE="$PWD/infra/.env.prod"`. Сохраните результат `restore_dc --profile tools config --format json > "$saved/new.json"`. Сравните с исходным снимком без печати значений. В A общий файл настроек читают и приложения. Перезапустите их вместе с backup и привяжите Caddy к файлу новой установки. Не запускайте миграции.
+
+```bash
+python3 -I - "$bundle/model.json" "$saved/new.json" <<'PY'
+import json, sys
+a, b = [json.load(open(name)) for name in sys.argv[1:]]
+for model in (a, b):
+    model.get("x-app", {}).pop("env_file", None)
+    for name in ("backup", "api", "web", "faces", "worker", "migrate"):
+        model["services"][name]["environment"].pop("BACKUP_PING_URL", None)
+    mounts = model["services"]["caddy"]["volumes"]
+    mounts.sort(key=lambda mount: mount["target"])
+    for mount in mounts:
+        if mount["target"] == "/etc/caddy/Caddyfile":
+            mount.pop("source")
+if a != b:
+    sys.exit("unexpected configuration change")
+PY
+restore_dc up -d --no-build --pull never --no-deps --wait backup web api worker faces
+restore_dc up -d --no-build --pull never --no-deps --force-recreate caddy
+restore_dc exec -T backup sh -ec 'test -n "$BACKUP_PING_URL"'
+mv scripts "$saved/scripts"
+cp -a "$root/scripts" scripts
+if [ -d .release.retired ]; then mv .release.retired "$saved/retired"; fi
+mv .releases "$saved/generations"
+flock -u 9
+exec 9>&-
+./release recover
+./release status
+```
+
+4. При сбое оставьте трафик и автоматические задания выключенными. Верните перемещённые каталоги из `saved` на прежние места, отложив новые отдельно. После освобождения блокировки заново подключите `source scripts/_prod.sh` и запустите `dc up -d --no-build --pull never --no-deps --wait backup web api worker faces` и `dc up -d --no-build --pull never --no-deps --force-recreate caddy`. Проверьте исходную версию.
+5. После успешного импорта в новой оболочке подключите `source scripts/_prod.sh`, выполните `"$root/scripts/smoke.sh" "$(val APP_URL)"` и `scripts/restore-check.sh`. На своём компьютере задайте тот же адрес через `scripts/github-env.sh BACKUP_PING_URL`. Обновите зашифрованный комплект, уберите закрытый архив обслуживания с узла, откройте трафик и разрешите выкатки. Подтвердите приём сигнала после следующей плановой ночной копии. Ручная `backup.sh once` его не отправляет.
+
 ## Смена ключей
 
-Новое значение через `scripts/github-env.sh ИМЯ` и Re-run «Roll out», см. «Настройки» выше.
+Для обычных ключей используйте `scripts/github-env.sh ИМЯ` и повторите совместимый «Roll out». Для защищённых ключей и инфраструктуры согласуйте отдельное обслуживание.
+
+Старый ключ хранилища, почты, платежей, CDN, капчи или Google должен действовать, пока его использует хотя бы одно сохранённое поколение.
+
+1. До замены выполните `./release status` в `/opt/qr-album`. Запишите UUID `current` и `previous` (если есть).
+2. Успешно выкатите новый ключ, затем ещё одно изменение кода или настроек с этим ключом. Повтор без изменений не считается. Отдельной команды для удаления `previous` нет.
+3. Снова выполните `./release status`. Отзовите старый ключ, только если `current` и `previous` показывают UUID этих двух новых поколений.
+
+**При утечке отзовите ключ немедленно.** Пока есть поколение с отозванным ключом, не откатывайтесь на него. Выпустите исправление с новым ключом и смените поколения в том же порядке.
 
 | Ключ | Порядок и последствия |
 | --- | --- |
 | `APP_SECRET` | все фотографы разлогинятся, PIN спросят снова, гости и пары теряют права. Из-за ошибки (см. ниже) гость со старой cookie получает `guest_required`, пока не очистит cookie. Менять только при утечке |
 | `FACES_TOKEN`, `METRICS_TOKEN` | просто применить |
-| `POSTGRES_PASSWORD` | сначала `ALTER ROLE ... PASSWORD` в psql, затем новый секрет по «Настройки» выше (`DATABASE_URL` соберётся сам), «Roll out»; для `postgres` и `backup`: `dc up -d postgres backup` |
-| `S3_*`, `MEDIA_S3_*` | выпустить новый ключ, применить, отозвать старый. Выданные presigned-ссылки перестанут работать |
+| `POSTGRES_PASSWORD` | отдельное обслуживание БД, роли и строки подключения с проверкой доступа |
+| `S3_*`, `MEDIA_S3_*` | после отзыва старого ключа ссылки, подписанные им, перестанут работать |
 | `BACKUP_PASSPHRASE` | на месте не меняется: нужен новый пустой бакет (или путь) и новая полная копия; старые копии читаются только старой фразой |
-| `BACKUP_S3_*` | `dc up -d postgres backup`, затем проверить `info` |
-| `BREVO_API_KEY`, `CREEM_API_KEY`, `CLOUDFLARE_API_TOKEN` | новый, применить, отозвать старый |
-| `CREEM_WEBHOOK_SECRET` | сменить в Creem и сразу в environment (`scripts/github-env.sh`), Re-run «Roll out»; отклонённые события Creem нужно переотправить |
+| `BACKUP_S3_*` | отдельное обслуживание инфраструктуры, затем проверить `info` |
+| `CREEM_WEBHOOK_SECRET` | согласуйте смену в Creem и environment по правилу выше. Повторно отправьте отклонённые события Creem |
 
 Замечание про `APP_SECRET`: `GET /api/g/:token` не проверяет подпись cookie и считает гостя начавшим сессию, а остальные эндпоинты его отклоняют.
 
@@ -129,7 +315,7 @@ ssh deploy@<сервер> "grep '^POSTGRES_PASSWORD=' /opt/qr-album/infra/.env.p
 
 | Проверка | Действие |
 | --- | --- |
-| `dc ps`: `worker` healthy? | `dc up -d worker`; логи `dc logs worker` |
+| `dc ps`: `worker` healthy? | `dc start worker`; логи `dc logs worker` |
 | `queue_oldest_seconds`, `queue_jobs{state="failed"}` | см. «Повтор упавших задач» |
 | `select status, kind, count(*) from "Photo" group by 1,2;` | видео идут по одному с низким приоритетом, это нормально |
 | `faces` недоступен | фото всё равно становятся `READY`; не работают только поиск и индексация |
@@ -193,7 +379,7 @@ dc exec -T worker node -e "const {Queue}=require('bullmq'),R=require('ioredis');
 
 | Проверка | Действие |
 | --- | --- |
-| `df -h`, `docker system df` | старые образы деплоев никто не чистит: удалить `qr-album-*`, кроме тегов из `infra/.current` и `infra/.previous` |
+| `df -h`, `docker system df` | проверьте результат автоматической очистки и `./release status`. Сохраните образы текущего, предыдущего и незавершённого поколений |
 | `dc logs postgres`: ошибки `archive-push` | бакет бэкапов недоступен, WAL копится на диске. Починить доступ, проверить `dc exec -T -u postgres backup pgbackrest --stanza=main check`. Файлы из `pg_wal` руками не удалять |
 | `/tmp` воркера во время видео | подождать или снизить `VIDEO_CONCURRENCY` |
 
@@ -204,8 +390,25 @@ dc exec -T worker node -e "const {Queue}=require('bullmq'),R=require('ioredis');
 | Проверка | Действие |
 | --- | --- |
 | `/api/health` отвечает 500 | `dc ps`, `dc logs postgres`, диск, память |
-| контейнер остановлен | `dc up -d postgres` |
+| контейнер остановлен | Запустите существующий контейнер по инструкции ниже, затем повторите восстановление |
 | данные повреждены | остановить `api`, `worker`, `backup`, сохранить том, восстановить по README |
+
+Если `pending` мешает подключить `_prod.sh`, откройте новую оболочку под `deploy` в `/opt/qr-album`. Исключите параллельную выкатку. После устранения причины остановки запустите только единственный существующий контейнер Postgres проекта. Если его нет или найдено несколько, остановитесь для проверки.
+
+```bash
+set -e
+pg=$(docker ps -aq --filter label=com.docker.compose.project=qr-album \
+  --filter label=com.docker.compose.service=postgres --filter label=com.docker.compose.oneoff=False)
+[[ "$pg" =~ ^[0-9a-f]{12}$ ]]
+[ "$(docker inspect -f '{{.State.Status}}' "$pg")" = exited ]
+docker start "$pg" >/dev/null
+for i in {1..60}; do
+  [ "$(docker inspect -f '{{.State.Health.Status}}' "$pg")" = healthy ] && break
+  sleep 2
+done
+[ "$(docker inspect -f '{{.State.Health.Status}}' "$pg")" = healthy ]
+./release recover
+```
 
 ### Не выдаётся сертификат домену студии
 

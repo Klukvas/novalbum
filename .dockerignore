@@ -4,9 +4,16 @@
 **/.venv
 **/__pycache__
 .git
-.env*
 design
 e2e
 qa
 docs
 *.zip
+**/.env*
+**/.releases
+**/.releases/**
+**/.incoming.*
+**/.release.*
+**/.initial.*
+**/.dockerignore
+!.env.example

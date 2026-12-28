@@ -101,29 +101,11 @@ node e2e/photographer.mjs
 
 ## Прод
 
-> Выкатывает GitHub Actions после каждого изменения в `main`, порядок в [LAUNCH.md](docs/LAUNCH.md). Настройки и ключи хранит GitHub environment `production`: каждая выкатка и откат пишут из него `infra/.env.prod` на сервере (`scripts/env-render.py`), задаются они с компьютера владельца через `scripts/github-env.sh`, см. [ENV.md](docs/ENV.md#прод-откуда-берутся-значения).
+Выкатка идёт через GitHub Actions из `main`. Порядок запуска описан в [LAUNCH.md](docs/LAUNCH.md), настройки GitHub environment `production` в [ENV.md](docs/ENV.md#прод-откуда-берутся-значения).
 
-Один сервер, `infra/docker-compose.prod.yml`: Caddy, сайт, API, воркер, сервис лиц, Postgres, Redis, бэкапы.
+На одном сервере работают Caddy, сайт, API, воркер, сервис лиц, Postgres, Redis и бэкапы. `scripts/release.sh` устанавливает постоянный драйвер и передаёт новую версию в закрытый каталог. Каждое поколение хранит свои настройки, Compose, Caddyfile, скрипты и идентификаторы локальных образов. Драйвер проверяет совместимость, делает копию базы, запускает миграции и проверяет сайт. При сбое он восстанавливает прежнее приложение. Схема базы остаётся новой, поэтому миграции должны поддерживать предыдущую версию.
 
-Без GitHub Actions (своя установка) файл заполняют руками. `scripts/deploy.sh` не запустится, пока в нём нет `DEPLOY_CONFIRMED=yes`:
-
-```bash
-cp .env.example infra/.env.prod
-```
-
-```bash
-scripts/deploy.sh
-```
-
-```bash
-scripts/rollback.sh
-```
-
-```bash
-scripts/smoke.sh https://album.example.com
-```
-
-`deploy.sh` берёт готовые образы (или собирает их сам), снимает копию базы, применяет миграции, поднимает сервисы и проверяет их. Если проверка не прошла, возвращает прежнюю версию. Базу откат не трогает, поэтому миграции пишутся совместимыми с предыдущей версией.
+Для возврата к предыдущему поколению запустите Actions → Rollback с пустым тегом. Текущий тег применяет новые настройки к текущим образам. Команды `./release status`, `./release recover` и порядок при сбое описаны в [RUNBOOK.md](docs/RUNBOOK.md#деплой). Задания, выпущенные до установки драйвера, повторно не запускайте.
 
 ### Бэкапы Postgres
 
@@ -141,13 +123,7 @@ scripts/restore-check.sh
 scripts/restore-check.sh "2026-06-21 03:00:00+00"
 ```
 
-Восстановление после потери сервера: новый сервер и Re-run «Roll out», он запишет `infra/.env.prod` из environment `production` (порядок в [RUNBOOK](docs/RUNBOOK.md#восстановление)), затем
-
-```bash
-docker compose --env-file infra/.env.prod -f infra/docker-compose.prod.yml run --rm --no-deps --user root --entrypoint bash backup -c 'install -d -o postgres -g postgres -m 700 "$PGDATA" && su postgres -s /bin/bash -c restore.sh'
-```
-
-и снова «Roll out». Оригиналы фото в этот бэкап не входят: их хранит Object Storage.
+При потере сервера сначала [восстановите базу в пустой каталог](docs/RUNBOOK.md#восстановление). До проверки восстановления не запускайте обычную выкатку. Оригиналы фото хранит Object Storage.
 
 ### Мониторинг
 
