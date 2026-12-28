@@ -1,13 +1,43 @@
 #!/usr/bin/env bash
-# Dress rehearsal of production on this machine: start, smoke, browser path, backup, restore, rollback. Own volumes, removed at the end.
-#   scripts/rehearsal.sh [--no-build] [--keep]
+# One private Compose project, using the same installed protocol as production.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-r() { openssl rand -hex 24; }
-export ENV_FILE=infra/.env.rehearsal COMPOSE_EXTRA="-p qr-album-rehearsal -f infra/docker-compose.rehearsal.yml" TAG=${TAG:-rehearsal}
-pass=$(r)
 umask 077
-cat > $ENV_FILE <<X
+r() { openssl rand -hex 24; }
+step() { echo "--- ${SECONDS}s $*"; }
+keep=; build=1
+for a in "$@"; do case $a in --keep) keep=1;; --no-build) build=;; *) exit 1;; esac; done
+tmp=$(mktemp -d)
+tmp=$(cd "$tmp" && pwd -P)
+trap 'rm -rf "$tmp"' EXIT
+export RELEASE_PROJECT="rehearsal-$(openssl rand -hex 8)" RELEASE_BASE="$tmp/infra" RELEASE_OVERLAY="$tmp/overlay.yml"
+export TAG=${TAG:-rehearsal} PG_TAG=${PG_TAG:-17} IMAGE_PREFIX=${IMAGE_PREFIX:-}
+export APP_ENV_FILE="$tmp/infra/.env.prod" RELEASE_OVERRIDE= BUILDX_CONFIG="$tmp/buildx"
+if [ -z "$IMAGE_PREFIX" ] && [ -n "$build" ]; then IMAGE_PREFIX="$RELEASE_PROJECT/"; fi
+mkdir "$tmp/infra" "$tmp/scripts" "$tmp/.release.tools"
+cp scripts/{deploy,rollback,clean-images,_prod,restore-check,preflight,creem-products,smoke}.sh "$tmp/scripts/"
+cp "$tmp/scripts/"* "$tmp/.release.tools/"
+cp infra/Caddyfile "$tmp/infra/"
+# Compose versions shipped with older Docker Desktop need file-backed configs and explicit ports.
+python3 - "$tmp" <<'PYTHON'
+import socket, sys, textwrap
+from pathlib import Path
+assert sys.version_info >= (3, 12), "Python 3.12 required"
+root = Path(sys.argv[1])
+for port in (8443, 9443, 9444):
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", port))
+prod = Path("infra/docker-compose.prod.yml").read_text()
+overlay, tls = Path("infra/docker-compose.rehearsal.yml").read_text().split("    content: |\n")
+(root / "tls").write_text(textwrap.dedent(tls))
+overlay = overlay.replace('  caddy: { ports: !override ["127.0.0.1:8443:8443"] }', '')
+(root / "overlay.yml").write_text(overlay + f'    file: "{root}/tls"\n')
+ports = '["80:80", "443:443", "443:443/udp"]'
+assert ports in prod
+(root / "infra/docker-compose.prod.yml").write_text(prod.replace(ports, '["127.0.0.1:8443:8443"]'))
+PYTHON
+pass=$(r)
+cat > "$APP_ENV_FILE" <<X
 NODE_ENV=production
 APP_HOST=localhost:8443
 APP_URL=https://localhost:8443
@@ -53,27 +83,128 @@ LEGAL_DATE=01.01.2030
 LOG_LEVEL=info
 CREEM_API_KEY=
 BREVO_API_KEY=
+DEPLOY_CONFIRMED=yes
+# end
 X
-source scripts/_prod.sh
-keep=; build=1; for a in "$@"; do [ "$a" = --keep ] && keep=1; [ "$a" = --no-build ] && build=; done
-trap '[ -n "$keep" ] || { dc --profile tools down -v --remove-orphans >/dev/null 2>&1; rm -f $ENV_FILE; }' EXIT
-step() { echo "--- $*"; }
-[ -z "$build" ] || { step build; dc build; }
-step "storage, database, migration"
+source "$tmp/scripts/_prod.sh"
+dc --profile tools config --quiet
+for tool in heif-enc ffmpeg node; do command -v "$tool" >/dev/null || { echo "missing $tool"; exit 1; }; done
+node -e 'require("playwright")'
+published_tag=$TAG
+legacy_tag=$(openssl rand -hex 6)
+aliases=
+cleanup() {
+  if [ -n "$keep" ]; then echo "kept $RELEASE_PROJECT in $tmp"; return; fi
+  dc --profile tools down -v --remove-orphans
+  for ref in $aliases; do docker image rm --no-prune "$ref" >/dev/null; done
+  if [ "$IMAGE_PREFIX" = "$RELEASE_PROJECT/" ]; then
+    for name in web api faces migrate; do docker image rm --no-prune "${IMAGE_PREFIX}qr-album-$name:$published_tag" >/dev/null 2>&1 || true; done
+    docker image rm --no-prune "${IMAGE_PREFIX}qr-album-postgres:$PG_TAG" >/dev/null 2>&1 || true
+  fi
+  rm -rf "$tmp"
+}
+trap cleanup EXIT
+if [ -n "$build" ]; then
+  step build
+  # The source tree is used for builds only. CI publishes these exact tags afterwards.
+  docker compose -p "$RELEASE_PROJECT" --project-directory "$PWD/infra" --env-file "$APP_ENV_FILE" \
+    -f "$tmp/infra/docker-compose.prod.yml" --profile tools build web api migrate faces postgres
+fi
+docker run --rm --pull never --entrypoint sh "${IMAGE_PREFIX}qr-album-migrate:$TAG" -ec '
+  test -f /app/.env.example
+  test -z "$(find /app -name node_modules -prune -o \( -name ".env*" ! -path /app/.env.example -o -name .releases -o -name ".incoming.*" \) -print -quit)"'
+step "legacy installation"
+for name in web api faces migrate; do
+  ref="${IMAGE_PREFIX}qr-album-$name:$legacy_tag"
+  if docker image inspect "$ref" >/dev/null 2>&1; then exit 1; fi
+  docker tag "${IMAGE_PREFIX}qr-album-$name:$TAG" "$ref"
+  aliases="$aliases $ref"
+done
+TAG=$legacy_tag
 dc up -d --no-build s3 s3media tls mailpit redis
 bucket() { dc run --rm --no-deps -T --entrypoint node api -e "const {S3Client,CreateBucketCommand,PutBucketPolicyCommand}=require('@aws-sdk/client-s3');(async()=>{const c=(e,k,s,r='eu-central')=>new S3Client({endpoint:e,region:r,forcePathStyle:true,maxAttempts:10,credentials:{accessKeyId:k,secretAccessKey:s}});await c('http://s3:9000','rehearsal','rehearsal-secret').send(new CreateBucketCommand({Bucket:'backups'}));const m=c('http://s3media:9000','rehearsal-media','rehearsal-media-secret','auto');await m.send(new CreateBucketCommand({Bucket:'media'}));await m.send(new PutBucketPolicyCommand({Bucket:'media',Policy:JSON.stringify({Version:'2012-10-17',Statement:[{Effect:'Allow',Principal:{AWS:['*']},Action:['s3:GetObject'],Resource:['arn:aws:s3:::media/*']}]})}))})().catch(e=>{console.error(e);process.exit(1)})"; }
 bucket
 dc up -d --no-build --wait postgres
-dc run --rm -T migrate
-step "all services"; dc up -d --no-build --wait --wait-timeout 180
-# Inside a container "localhost" is the container itself, so the stand-ins are reached by their service name.
-step preflight; PREFLIGHT_ARGS="-e S3_PUBLIC_ENDPOINT=https://tls:9443 -e MEDIA_URL=https://tls:9444/media -e NODE_TLS_REJECT_UNAUTHORIZED=0" scripts/preflight.sh
-step smoke; LEGAL=1 scripts/smoke.sh "$(val APP_URL)"
-step "guest path in a browser"; APP_URL=https://localhost:8443 API=https://localhost:8443/api INSECURE_TLS=1 NODE_NO_WARNINGS=1 NODE_TLS_REJECT_UNAUTHORIZED=0 node e2e/guest.mjs android
-step "backup and restore"; dc exec -T backup backup.sh once | tail -2
-dc exec -T postgres psql -U app -d app -Atc "select 'live rows: '||count(*) from \"Photo\""
+dc --profile tools run --rm --no-deps -T migrate
+dc up -d --no-build --wait --wait-timeout 180
+# Wait for the startup backup to finish before issuing another backup command.
+for _ in $(seq 120); do
+  if dc exec -T backup pgbackrest --stanza=main --output=json info | grep -q '"type":"full"'; then break; fi
+  sleep 2
+done
+dc exec -T backup pgbackrest --stanza=main --output=json info | grep -q '"type":"full"'
+step "initial full backup complete"
+printf '%s\n' "$TAG" > "$tmp/infra/.current"
+cp "$tmp/infra/.current" "$tmp/infra/.candidate"
+printf 'IMAGE_PREFIX=%s\nPG_TAG=%s\n' "$IMAGE_PREFIX" "$PG_TAG" > "$tmp/infra/.images"
+TAG=$published_tag
+release() { python3 scripts/release-driver.py --rehearsal "$tmp" "$RELEASE_PROJECT" "$RELEASE_OVERLAY" "$@"; }
+stage() {
+  candidate=$(mktemp -d "$tmp/.incoming.XXXXXXXX")
+  mkdir "$candidate/infra"
+  cp -R "$tmp/scripts" "$candidate/scripts"
+  cp "$tmp/infra/"{docker-compose.prod.yml,Caddyfile} "$candidate/infra/"
+  sed 's/LOG_LEVEL=info/LOG_LEVEL=warn/' "$APP_ENV_FILE" > "$candidate/settings"
+  sed 's/cpu_shares: 512/cpu_shares: 768/;s/mem_limit: 1g/mem_limit: 1100m/' \
+    "$tmp/infra/docker-compose.prod.yml" > "$candidate/infra/docker-compose.prod.yml"
+  echo '# candidate' >> "$candidate/infra/Caddyfile"
+}
+activate() { release activate "$TAG" "$IMAGE_PREFIX" "$PG_TAG" "${candidate##*/}"; }
+step "import and staged checks"
+release recover
+stage
+sed '/^# end/d' "$APP_ENV_FILE" > "$candidate/settings"
+if activate; then exit 1; fi
+stage
+sed 's/DEPLOY_CONFIRMED=yes/DEPLOY_CONFIRMED=no/' "$APP_ENV_FILE" > "$candidate/settings"
+if activate; then exit 1; fi
+stage
+sed -e 's/LEGAL_PUBLISHED=true/LEGAL_PUBLISHED=false/' -e '/^# end/i\
+SKIP_PREFLIGHT=yes\
+CREEM_LIVE=true
+' "$APP_ENV_FILE" > "$candidate/settings"
+if activate; then exit 1; fi
+stage
+activate
+cp "$tmp/.releases/state.json" "$tmp/published"
+historical=$(dc exec -T postgres psql -U app -d app -Atc "select date_trunc('second', clock_timestamp())")
+[ -n "$historical" ]
+step "guest upload, processing, authenticated faces and mail"
+TMPDIR="$tmp" APP_URL=https://localhost:8443 API=https://localhost:8443/api INSECURE_TLS=1 NODE_NO_WARNINGS=1 NODE_TLS_REJECT_UNAUTHORIZED=0 node e2e/guest.mjs android
+dc exec -T api node -e 'fetch("http://mailpit:8025/api/v1/messages").then(r=>r.json()).then(b=>{if(!b.total)process.exit(1)})'
+step "backup and restore"
+dc exec -T backup backup.sh once | tail -2
+count=$(dc exec -T postgres psql -U app -d app -Atc 'select count(*) from "Photo"')
+[ "$count" -gt 0 ]
 dc exec -T postgres psql -U app -d app -Atc "select pg_switch_wal()" >/dev/null; sleep 3
-scripts/restore-check.sh
-step rollback; for i in api web faces; do docker tag "${IMAGE_PREFIX}qr-album-$i:$TAG" "${IMAGE_PREFIX}qr-album-$i:$TAG-previous"; done
-cp infra/.current /tmp/qr-album-current 2>/dev/null || true; scripts/rollback.sh "$TAG-previous"; rm -f infra/.current; [ -f /tmp/qr-album-current ] && mv /tmp/qr-album-current infra/.current
-echo "rehearsal passed"
+EXPECTED_PHOTOS="$count" "$tmp/scripts/restore-check.sh"
+step "point-in-time restore before guest upload"
+EXPECTED_PHOTOS=0 "$tmp/scripts/restore-check.sh" "$historical"
+step "saved rollback and same-tag refresh"
+if [ "${REHEARSAL_SSH:-}" = yes ]; then
+  python3 scripts/test_release.py --ssh-rollback "$tmp" "$RELEASE_PROJECT"
+else
+  release rollback
+fi
+dc exec -T api sh -c 'test "$LOG_LEVEL" = info'
+step "repeat imported release and roll back by tag"
+cp "$tmp/.releases/state.json" "$tmp/restored"
+dc ps -q | sort > "$tmp/containers"
+stage
+cp "$tmp/infra/"{docker-compose.prod.yml,Caddyfile} "$candidate/infra/"
+cp "$APP_ENV_FILE" "$candidate/settings"
+release activate "$legacy_tag" "$IMAGE_PREFIX" "$PG_TAG" "${candidate##*/}" | grep 'already published'
+cmp "$tmp/restored" "$tmp/.releases/state.json"
+dc ps -q | sort | cmp "$tmp/containers" -
+release rollback "$TAG"
+cmp "$tmp/published" "$tmp/.releases/state.json"
+dc exec -T api sh -c 'test "$LOG_LEVEL" = warn'
+step "same-tag refresh"
+stage
+cp "$APP_ENV_FILE" "$candidate/settings"
+release rollback "$TAG" "${candidate##*/}"
+dc exec -T api sh -c 'test "$LOG_LEVEL" = info'
+step "rollback after refresh"
+release rollback
+dc exec -T api sh -c 'test "$LOG_LEVEL" = warn'
+step "rehearsal passed"

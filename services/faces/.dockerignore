@@ -1,0 +1,7 @@
+**/.env*
+**/.releases
+**/.releases/**
+**/.incoming.*
+**/.release.*
+**/.initial.*
+**/.dockerignore

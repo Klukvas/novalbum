@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests of the production settings path: env-render.py, env-install.sh, release.sh and github-env.sh.
+"""Tests of the production settings path: env-render.py, env-install.sh and github-env.sh.
 
   python3 scripts/test_env_render.py
 
@@ -268,176 +268,90 @@ class ComposeTest(Case):
         proc = subprocess.run(
             ["docker", "compose", "--env-file", str(path), "-f", str(ROOT / "infra/docker-compose.prod.yml"),
              "config", "--format", "json"],
-            env={**os.environ, "APP_ENV_FILE": str(path)}, capture_output=True, text=True,
+            env={k: os.environ[k] for k in ("PATH", "HOME")} | {"APP_ENV_FILE": str(path)}, capture_output=True, text=True,
         )
         self.assertEqual(proc.returncode, 0, "docker compose config failed")
-        self.assertNotIn("is not set", proc.stderr)
+        self.assertFalse("is not set" in proc.stderr, "missing Compose input")
         services = json.loads(proc.stdout)["services"]
-        self.assertEqual(services["api"]["environment"]["CREEM_PRODUCTS"], CREEM_PRODUCTS)
-        self.assertEqual(services["api"]["environment"]["LEGAL_ADDRESS"], SPACED_ADDRESS)
+        self.assertTrue(services["api"]["environment"]["CREEM_PRODUCTS"] == CREEM_PRODUCTS, "products differ")
+        self.assertTrue(services["api"]["environment"]["LEGAL_ADDRESS"] == SPACED_ADDRESS, "address differs")
         key = services["postgres"]["environment"]["PGBACKREST_REPO1_S3_KEY_SECRET"]
         # config prints a literal dollar escaped as $$ so its own output stays valid compose.
-        self.assertIn(key, (secrets["BACKUP_S3_SECRET_KEY"], secrets["BACKUP_S3_SECRET_KEY"].replace("$", "$$")))
+        expected = secrets["BACKUP_S3_SECRET_KEY"]
+        self.assertTrue(key in (expected, expected.replace("$", "$$")), "backup key differs")
 
 
-DOCKER_SHIM = '#!/bin/bash\n[ "$1 $2 $3" = "volume inspect qr-album_pg" ] && [ "${DOCKER_VOLUME:-}" = yes ]\n'
+DOCKER_SHIM = r"""#!/bin/bash
+[ "$*" = "volume ls --format {{.Name}}" ] || exit 3
+case "$(<"${0%/*}/volume")" in
+  yes) printf 'other\nqr-album_pg\n' ;;
+  no) echo qr-album_pg2 ;;
+  *) echo "FAKESECRET" >&2; exit 1 ;;
+esac
+"""
 
 
 class InstallTest(Case):
-    def setUp(self) -> None:
+    def setUp(self):
         super().setUp()
-        (self.tmp / "scripts").mkdir()
-        (self.tmp / "infra").mkdir()
+        self.stage = self.tmp / ".incoming.test"
+        self.stage.mkdir(mode=0o700)
+        (self.stage / "infra").mkdir(mode=0o700)
         (self.tmp / "bin").mkdir()
-        shutil.copy2(SCRIPTS / "env-install.sh", self.tmp / "scripts")
         write_executable(self.tmp / "bin/docker", DOCKER_SHIM)
-        self.target = self.tmp / "infra/.env.prod"
-
-    def install(self, text: str, volume: bool = False) -> subprocess.CompletedProcess:
-        env = {**os.environ, "PATH": f"{self.tmp / 'bin'}:{os.environ['PATH']}", "DOCKER_VOLUME": "yes" if volume else "no"}
-        proc = subprocess.run([BASH, str(self.tmp / "scripts/env-install.sh")], input=text, env=env,
-                              capture_output=True, text=True)
-        self.assert_clean(proc)
-        return proc
-
-    def leftovers(self) -> list[str]:
-        return [p.name for p in (self.tmp / "infra").iterdir() if p.name != ".env.prod"]
+        self.target = self.stage / "infra/.env.prod"
+        self.old = self.tmp / "baseline"
+        self.old.write_text(self.settings())
+        self.old.chmod(0o600)
 
     @staticmethod
-    def settings(password: str = fake("pw"), passphrase: str = fake("pp")) -> str:
-        return (f"# header\nAPP_SECRET='{fake('app')}'\nPOSTGRES_PASSWORD='{password}'\n"
-                f"BACKUP_PASSPHRASE='{passphrase}'\nEMPTY=\n# end\n")
+    def settings():
+        return f"# header\nAPP_SECRET='{fake('app')}$x'\nPOSTGRES_PASSWORD='{fake('pw')}'\nBACKUP_PASSPHRASE='{fake('pp')}'\nEMPTY=\n# end\n"
 
-    def test_i1_valid_input(self) -> None:
-        proc = self.install(self.settings())
-        self.assertEqual(proc.returncode, 0, proc.stdout)
-        self.assertIn("settings written, 4 names", proc.stdout)
-        self.assertEqual(self.target.read_text(), self.settings())
-        self.assertEqual(stat.S_IMODE(self.target.stat().st_mode), 0o600)
-        self.assertEqual(self.leftovers(), [])
-
-    def test_i2_incomplete_input(self) -> None:
-        self.target.write_text("old\n")
-        proc = self.install(self.settings().replace("# end\n", ""))
-        self.assertEqual(proc.returncode, 1)
-        self.assertIn("settings arrived incomplete, nothing changed", proc.stdout)
-        self.assertEqual(self.target.read_text(), "old\n")
-        self.assertEqual(self.leftovers(), [])
-
-    def test_i3_guarded_values_with_volume(self) -> None:
-        old = self.settings().replace("'", "")  # a hand-written file without quotes holds the same values
-        for name, new in (("POSTGRES_PASSWORD", self.settings(password=fake("pw2"))),
-                          ("BACKUP_PASSPHRASE", self.settings(passphrase=fake("pp2")))):
-            with self.subTest(name):
-                self.target.write_text(old)
-                proc = self.install(new, volume=True)
-                self.assertEqual(proc.returncode, 1)
-                self.assertIn(f"{name} differs", proc.stdout)
-                self.assertIn("RUNBOOK", proc.stdout)
-                self.assertEqual(self.target.read_text(), old)
-        self.assertEqual(self.install(self.settings(), volume=True).returncode, 0)
-
-    def test_i4_no_volume_accepts_new_password(self) -> None:
-        self.target.write_text(self.settings())
-        self.assertEqual(self.install(self.settings(password=fake("pw2"))).returncode, 0)
-        self.assertIn(fake("pw2"), self.target.read_text())
-
-    def test_i5_empty_old_value_may_be_filled(self) -> None:
-        self.target.write_text("POSTGRES_PASSWORD=\n# end\n")
-        self.assertEqual(self.install(self.settings(), volume=True).returncode, 0)
-        self.assertEqual(self.leftovers(), [])
-
-
-SSH_SHIM = r"""#!/bin/bash
-n=$(ls "$LOG" | grep -c '^call-')
-command=${!#}
-printf '%s\n' "$*" >> "$LOG/argv"
-printf '%s\n' "$command" >> "$LOG/commands"
-cat > "$LOG/call-$n"
-case $command in *rollback.sh*) exit "${ROLLBACK_EXIT:-0}" ;; esac
-"""
-GIT_SHIM = "#!/bin/bash\necho ARCHIVE\n"
-
-
-class ReleaseTest(Case):
-    def setUp(self) -> None:
-        super().setUp()
-        for name in ("scripts", "bin", "log"):
-            (self.tmp / name).mkdir()
-        for name in ("release.sh", "env-render.py", "env-prod.spec"):
-            shutil.copy2(SCRIPTS / name, self.tmp / "scripts")
-        shutil.copy2(ROOT / ".env.example", self.tmp)
-        write_executable(self.tmp / "bin/ssh", SSH_SHIM)
-        write_executable(self.tmp / "bin/git", GIT_SHIM)
-
-    def release(self, *args: str, secrets=None, variables=None, extra=None) -> subprocess.CompletedProcess:
-        env = {k: v for k, v in os.environ.items() if k not in ("SECRETS_JSON", "VARS_JSON", "TAG")}
-        env.update({"PATH": f"{self.tmp / 'bin'}:{os.environ['PATH']}", "LOG": str(self.tmp / "log"),
-                    "HOST": "server.test", "HOST_KEY": "server.test ssh-ed25519 AAAA", "SSH_KEY": fake("DEPLOY_SSH_KEY"),
-                    "TOKEN": fake("TOKEN"), "TAG": "abcdef123456", "PG_TAG": "17", "IMAGE_PREFIX": "ghcr.io/x/"})
-        if secrets is not None:
-            env["SECRETS_JSON"] = json.dumps(secrets)
-        if variables is not None:
-            env["VARS_JSON"] = json.dumps(variables)
-        env.update(extra or {})
-        proc = subprocess.run([BASH, str(self.tmp / "scripts/release.sh"), *args], cwd=self.tmp, env=env,
-                              capture_output=True, text=True)
+    def install(self, volume="yes", data=None, success=False):
+        env = dict(os.environ, PATH=f"{self.tmp}/bin:{os.environ['PATH']}", DOCKER_VOLUME=volume,
+                   ENV_FILE=str(self.target))
+        (self.tmp / "bin/volume").write_text(volume)
+        if volume == "missing":
+            (self.tmp / "bin/docker").unlink()
+            (self.tmp / "bin/python3").symlink_to(sys.executable)
+            env["PATH"] = str(self.tmp / "bin")
+        before = self.target.read_bytes() if self.target.exists() else None
+        proc = subprocess.run([BASH, SCRIPTS / "env-install.sh", self.stage, self.old],
+                              input=data or self.settings(), capture_output=True, env=env, text=True)
         self.assert_clean(proc)
-        return proc
+        self.assertEqual(proc.returncode == 0, success, proc.stdout + proc.stderr)
+        if success:
+            self.assertEqual(self.target.read_text(), data or self.settings())
+            self.assertEqual(stat.S_IMODE(self.target.stat().st_mode), 0o600)
+        else:
+            self.assertEqual(self.target.read_bytes() if self.target.exists() else None, before)
+        self.assertFalse(set(self.target.parent.iterdir()) - {self.target})
 
-    def commands(self) -> list[str]:
-        path = self.tmp / "log/commands"
-        return path.read_text().splitlines() if path.exists() else []
+    def test_inventory(self):
+        self.target.write_text("unchanged")
+        for mode in ("permission", "daemon", "missing"):
+            with self.subTest(mode):
+                self.install(mode)
 
-    def assert_argv_clean(self) -> None:
-        path = self.tmp / "log/argv"
-        self.assertNotIn(SENTINEL, path.read_text() if path.exists() else "")
+    def test_absence_and_exact_match(self):
+        self.old.unlink()
+        self.install()
+        self.install("no", success=True)
 
-    def test_e1_rollout_order_and_stdin(self) -> None:
-        proc = self.release(secrets=required_secrets(), variables={})
-        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
-        steps = [next(word for word in ("tar x", "env-install.sh", "docker login", "deploy.sh") if word in c)
-                 for c in self.commands()]
-        self.assertEqual(steps, ["tar x", "env-install.sh", "docker login", "deploy.sh"])
-        sent = (self.tmp / "log/call-1").read_text()
-        self.assertTrue(sent.endswith("# end\n"))
-        self.assertIn(f"S3_ACCESS_KEY='{fake('S3_ACCESS_KEY')}'", sent)
-        self.assertIn("version release-abcdef123456", sent)
-        self.assert_argv_clean()
+    def test_literal_and_guarded(self):
+        self.install(success=True)
+        for key in ("app", "pw", "pp"):
+            self.install(data=self.settings().replace(fake(key), fake("new")))
+        for invalid in ("", "bad", self.settings().replace(fake("pw"), ""),
+                        self.settings().replace("# end", "APP_SECRET=x\n# end")):
+            self.old.write_text(invalid)
+            self.install()
 
-    def test_e2_rollout_with_missing_secret(self) -> None:
-        secrets = {k: v for k, v in required_secrets().items() if k != "CREEM_WEBHOOK_SECRET"}
-        proc = self.release(secrets=secrets, variables={})
-        self.assertEqual(proc.returncode, 1)
-        self.assertIn("missing in environment production: CREEM_WEBHOOK_SECRET", proc.stderr)
-        self.assertEqual(self.commands(), [])
-
-    def test_e2_rollout_without_workflow_lines(self) -> None:
-        proc = self.release()
-        self.assertEqual(proc.returncode, 1)
-        self.assertIn("SECRETS_JSON and VARS_JSON are not set: add them to the workflow", proc.stdout)
-        self.assertEqual(self.commands(), [])
-
-    def test_e3_rollback(self) -> None:
-        proc = self.release("rollback", secrets=required_secrets(), variables={})
-        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
-        commands = self.commands()
-        self.assertEqual(len(commands), 2)
-        self.assertIn("env-install.sh", commands[0])
-        self.assertIn("scripts/rollback.sh abcdef123456", commands[1])
-        self.assertTrue((self.tmp / "log/call-0").read_text().endswith("# end\n"))
-        self.assert_argv_clean()
-
-    def test_e4_rollback_survives_a_render_failure(self) -> None:
-        secrets = {k: v for k, v in required_secrets().items() if k != "S3_ACCESS_KEY"}
-        proc = self.release("rollback", secrets=secrets, variables={}, extra={"ROLLBACK_EXIT": "7"})
-        self.assertEqual(proc.returncode, 7)
-        self.assertIn("missing in environment production: S3_ACCESS_KEY", proc.stderr)
-        self.assertIn("rolling back with the settings already on the server", proc.stdout)
-        commands = self.commands()
-        self.assertEqual(len(commands), 1)
-        self.assertIn("scripts/rollback.sh", commands[0])
-        self.assert_argv_clean()
+    def test_transfer(self):
+        for data in (self.settings()[:-4], self.settings().replace("EMPTY=", "EMPTY=1\nEMPTY="),
+                     self.settings().replace("EMPTY=", "bad line"), self.settings().replace(fake("pp"), "")):
+            self.install(data=data)
 
 
 GH_SHIM = r"""#!/bin/bash
