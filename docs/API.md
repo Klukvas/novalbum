@@ -120,6 +120,12 @@
 
 Init отвечает 200 со списком планов (`UploadPlan`). Отказ по файлу приходит внутри: `action: "rejected"`, `reason`: `unsupported_type`, `photo_too_large`, `video_too_large`, `id_conflict`, `blocked`, `uploading_elsewhere`, `guest_limit`, `album_guest_limit`, `album_full`, `quota_exceeded`.
 
+Поле `id` повторяет значение из запроса, а для частей, завершения, отмены и статусов используйте `photoId` из плана — случайный UUID, который сервер назначает каждому новому фото.
+
+Для `action: "put"` отправьте все заголовки из `headers`, включая подписанный `If-None-Match: *`. Оригинал записывается один раз. При повторном PUT хранилище отвечает 412. После 412 или потери ответа снова запросите план для того же файла.
+
+Для `action: "multipart"` запрашивайте ссылки только на части от 1 до `partCount`, которых нет в `done`. Если в `done` уже все части, сразу вызовите `/uploads/:photoId/complete`. Такой план возможен и после одиночного PUT.
+
 ## Перенос по ссылке (`media/imports.controller.ts`)
 
 | Метод и путь | Guard | Тело | Ошибки, лимит |

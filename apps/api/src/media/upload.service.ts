@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common'
+import { S3ServiceException } from '@aws-sdk/client-s3'
 import type { Album, Guest, Photo } from '@prisma/client'
 import { limits } from '@app/config'
 import type { FileInput, UploadPlan } from '@app/shared'
@@ -6,6 +7,7 @@ import { randomToken } from '../core/crypto'
 import { Db, isUnique } from '../core/db'
 import { AppError, notFound } from '../core/errors'
 import { createReadStream } from 'node:fs'
+import { randomUUID } from 'node:crypto'
 import { Queues } from '../core/queues'
 import { Quota } from '../core/quota'
 import { originalKey, Storage } from '../core/storage'
@@ -22,7 +24,7 @@ export type Uploader = { album: Album; guest: Guest | null }
 export class UploadService {
   constructor(private readonly db: Db, private readonly storage: Storage, private readonly quota: Quota, private readonly queues: Queues) {}
 
-  /** Idempotent by file id and by content: repeating it never reserves quota twice and returns how to continue. */
+  /** Idempotent by content: repeating it never reserves quota twice and returns how to continue. */
   async init(who: Uploader, files: FileInput[]): Promise<UploadPlan[]> {
     const room = await this.quota.album(who.album)
     if (room.readOnly) throw new AppError(402, 'read_only')
@@ -31,14 +33,14 @@ export class UploadService {
     return out
   }
   private async initOne(who: Uploader, f: FileInput, room: { bytes: bigint }): Promise<UploadPlan> {
-    const c = await this.claim(who, f, room)
+    const c = await this.claim(who, f, room, randomUUID())
     return 'photo' in c ? this.plan(who.album, c.photo, f.id) : c.plan
   }
   /** A file that is already on this machine: an import. Safe to repeat after a crash. */
   async ingest(album: Album, f: FileInput, file: string): Promise<string> {
     const room = await this.quota.album(album)
     if (room.readOnly) throw new AppError(402, 'read_only')
-    const who = { album, guest: null }, c = await this.claim(who, f, room)
+    const who = { album, guest: null }, c = await this.claim(who, f, room, f.id)
     if (!('photo' in c)) return c.plan.action === 'rejected' ? c.plan.reason : c.plan.action === 'done' && c.plan.photoId !== f.id ? 'duplicate' : 'added'
     const { photo } = c, key = originalKey(album.id, photo.id)
     if (photo.uploadId) { await this.storage.abortMultipart(key, photo.uploadId); await this.db.photo.updateMany({ where: { id: photo.id, status: 'UPLOADING' }, data: { uploadId: null } }) }
@@ -48,7 +50,7 @@ export class UploadService {
     return photo.id === f.id ? 'added' : 'duplicate'
   }
   /** Finds or creates the row for a file and reserves its bytes. */
-  private async claim({ album, guest }: Uploader, f: FileInput, room: { bytes: bigint }, retry = false): Promise<{ photo: Photo } | { plan: UploadPlan }> {
+  private async claim({ album, guest }: Uploader, f: FileInput, room: { bytes: bigint }, newId: string, retry = false): Promise<{ photo: Photo } | { plan: UploadPlan }> {
     const reject = (reason: string) => ({ plan: { id: f.id, action: 'rejected' as const, reason } })
     const kind = kindOf(f)
     if (!kind) return reject('unsupported_type')
@@ -56,7 +58,12 @@ export class UploadService {
     if (f.size > limits.ownVideoBytes) return reject('video_too_large')
 
     let photo = await this.db.photo.findFirst({ where: { albumId: album.id, OR: [{ id: f.id }, { sha256: f.sha256 }] } })
-    if (photo?.status === 'FAILED') { await this.discard(photo); photo = null }
+    if (photo?.status === 'FAILED') {
+      // An import can reuse its id, which BullMQ still holds for the failed job.
+      if (photo.id === newId) await (photo.kind === 'VIDEO' ? this.queues.all.video.remove(`video-${photo.id}`) : this.queues.all.images.remove(`thumb-${photo.id}`))
+      await this.discard(photo)
+      photo = null
+    }
     if (photo && photo.sha256 !== f.sha256) return reject('id_conflict')
     if (photo?.visibility === 'QUARANTINED') return reject('blocked')
     const mine = photo && photo.guestId === (guest?.id ?? null)
@@ -69,13 +76,13 @@ export class UploadService {
           await this.quota.reserve(tx, album, room, BigInt(f.size), guest?.id ?? null)
           return tx.photo.create({ data: {
     // eslint-disable-next-line no-control-regex
-            id: f.id, albumId: album.id, source: guest ? 'GUEST' : 'PHOTOGRAPHER', guestId: guest?.id, kind, filename: f.name.replace(/[/\\\x00-\x1f]/g, '_'), mime: f.mime || 'application/octet-stream', bytes: BigInt(f.size), sha256: f.sha256,
+            id: newId, albumId: album.id, source: guest ? 'GUEST' : 'PHOTOGRAPHER', guestId: guest?.id, kind, filename: f.name.replace(/[/\\\x00-\x1f]/g, '_'), mime: f.mime || 'application/octet-stream', bytes: BigInt(f.size), sha256: f.sha256,
             secret: randomToken(12), sortAt: taken ?? new Date(), visibility: guest?.role === 'GUEST' && album.premoderate ? 'PENDING' : 'VISIBLE',
           } })
         })
       } catch (e) {
         // Two tabs sent the same file: the transaction rolled back, the winner's row is used.
-        if (isUnique(e) && !retry) return this.claim({ album, guest }, f, room, true)
+        if (isUnique(e) && !retry) return this.claim({ album, guest }, f, room, newId, true)
         if (isUnique(e)) return reject('id_conflict')
         if (e instanceof AppError) return reject(e.code)
         throw e
@@ -85,20 +92,21 @@ export class UploadService {
   }
   private async plan(album: Album, photo: Photo, clientId: string): Promise<UploadPlan> {
     const key = originalKey(album.id, photo.id), size = Number(photo.bytes)
-    if (size < SINGLE_PUT) return { id: clientId, photoId: photo.id, action: 'put', url: await this.storage.presignPut(key, size, photo.mime), headers: { 'Content-Type': photo.mime } }
-    let done: number[] = []
-    if (photo.uploadId) {
-      const parts = await this.storage.parts(key, photo.uploadId)
-      if (parts) done = parts.map((p) => p.PartNumber)
-      else photo = { ...photo, uploadId: null }
+    const ps = partSize(size), partCount = Math.ceil(size / ps)
+    const multipart = (done: number[]): UploadPlan => ({ id: clientId, photoId: photo.id, action: 'multipart', partSize: ps, partCount, done })
+    if (await this.storage.size('originals', key) !== null) {
+      // A lost response: even older clients go straight to complete when all parts are done.
+      if (photo.uploadId) await this.storage.abortMultipart(key, photo.uploadId)
+      return multipart(Array.from({ length: partCount }, (_, i) => i + 1))
     }
-    if (!photo.uploadId) {
-      const uploadId = await this.storage.createMultipart(key, photo.mime)
-      const claimed = await this.db.photo.updateMany({ where: { id: photo.id, uploadId: photo.uploadId }, data: { uploadId } })
-      if (!claimed.count) await this.db.photo.update({ where: { id: photo.id }, data: { uploadId } })
-    }
-    const ps = partSize(size)
-    return { id: clientId, photoId: photo.id, action: 'multipart', partSize: ps, partCount: Math.ceil(size / ps), done }
+    if (size < SINGLE_PUT) return { id: clientId, photoId: photo.id, action: 'put', url: await this.storage.presignPut(key, size, photo.mime), headers: { 'Content-Type': photo.mime, 'If-None-Match': '*' } }
+    const parts = photo.uploadId && await this.storage.parts(key, photo.uploadId)
+    if (parts) return multipart(parts.map((p) => p.PartNumber))
+    const uploadId = await this.storage.createMultipart(key, photo.mime)
+    const claimed = await this.db.photo.updateMany({ where: { id: photo.id, secret: photo.secret, status: 'UPLOADING', uploadId: photo.uploadId }, data: { uploadId } })
+    // Both clients request part URLs by photo id, so they will use the winning upload.
+    if (!claimed.count) await this.storage.abortMultipart(key, uploadId)
+    return multipart([])
   }
   private async own({ album, guest }: Uploader, id: string) {
     const photo = await this.db.photo.findFirst({ where: { id, albumId: album.id, guestId: guest?.id ?? null, source: guest ? 'GUEST' : 'PHOTOGRAPHER' } })
@@ -122,13 +130,16 @@ export class UploadService {
         const need = Math.ceil(size / partSize(size))
         const missing = Array.from({ length: need }, (_, i) => i + 1).filter((n) => !parts.some((p) => p.PartNumber === n))
         if (missing.length) throw new AppError(409, 'parts_missing', { missing })
-        await this.storage.completeMultipart(key, photo.uploadId, parts)
+        try { await this.storage.completeMultipart(key, photo.uploadId, parts) } catch (e) {
+          if (!(e instanceof S3ServiceException) || ![409, 412].includes(e.$metadata.httpStatusCode ?? 0)) throw e
+          await this.storage.abortMultipart(key, photo.uploadId)
+        }
       }
     }
     const actual = await this.storage.size('originals', key)
     if (actual === null) throw new AppError(409, 'upload_restart')
     if (actual !== size) { await this.discard(photo); throw new AppError(409, 'size_mismatch') }
-    const flipped = await this.db.photo.updateMany({ where: { id, status: 'UPLOADING' }, data: { status: 'PROCESSING', uploadId: null } })
+    const flipped = await this.db.photo.updateMany({ where: { id, secret: photo.secret, status: 'UPLOADING' }, data: { status: 'PROCESSING', uploadId: null } })
     if (flipped.count) await (photo.kind === 'VIDEO' ? this.queues.video(id) : this.queues.image('thumb', id, calm))
     return { status: 'PROCESSING' }
   }
@@ -137,7 +148,7 @@ export class UploadService {
 
   async discard(photo: Photo) {
     const gone = await this.db.$transaction(async (tx) => {
-      const r = await tx.photo.deleteMany({ where: { id: photo.id } })
+      const r = await tx.photo.deleteMany({ where: { id: photo.id, secret: photo.secret, status: photo.status } })
       if (r.count) await this.quota.release(tx, photo)
       return r.count
     })

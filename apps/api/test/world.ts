@@ -75,15 +75,21 @@ export async function upload(c: Client, base: string, data: Buffer, name = 'IMG_
   const init = await c.post<UploadPlan[]>(`${base}/uploads`, { files: [file] })
   if (init.status !== 200) throw new Error(`init ${init.status} ${JSON.stringify(init.body)}`)
   const plan = init.body[0]!
+  if (plan.action === 'rejected') throw new Error(`init rejected: ${plan.reason}`)
+  await sendBytes(c, base, plan, data)
+  if (plan.action === 'put' || plan.action === 'multipart') { const r = await c.post(`${base}/uploads/${plan.photoId}/complete`); if (r.status !== 200) throw new Error(`complete ${r.status} ${JSON.stringify(r.body)}`) }
+  return { plan, file, photoId: plan.photoId }
+}
+export async function sendBytes(c: Client, base: string, plan: UploadPlan, data: Buffer) {
   if (plan.action === 'put') { const r = await fetch(plan.url, { method: 'PUT', headers: plan.headers, body: new Uint8Array(data) }); if (!r.ok) throw new Error(`put ${r.status} ${await r.text()}`) }
   if (plan.action === 'multipart') await sendParts(c, base, plan, data)
-  if (plan.action === 'put' || plan.action === 'multipart') { const r = await c.post(`${base}/uploads/${plan.photoId}/complete`); if (r.status !== 200) throw new Error(`complete ${r.status} ${JSON.stringify(r.body)}`) }
-  return { plan, file }
 }
 export async function sendParts(c: Client, base: string, plan: Extract<UploadPlan, { action: 'multipart' }>, data: Buffer, only?: number[]) {
   const todo = (only ?? Array.from({ length: plan.partCount }, (_, i) => i + 1)).filter((n) => !plan.done.includes(n))
-  const urls = await c.post(`${base}/uploads/${plan.photoId}/parts`, { parts: todo })
-  for (const { part, url } of urls.body) { const r = await fetch(url, { method: 'PUT', body: new Uint8Array(data.subarray((part - 1) * plan.partSize, part * plan.partSize)) }); if (!r.ok) throw new Error(`part ${r.status}`) }
+  for (let i = 0; i < todo.length; i += 10) {
+    const urls = await c.post(`${base}/uploads/${plan.photoId}/parts`, { parts: todo.slice(i, i + 10) })
+    for (const { part, url } of urls.body) { const r = await fetch(url, { method: 'PUT', body: new Uint8Array(data.subarray((part - 1) * plan.partSize, part * plan.partSize)) }); if (!r.ok) throw new Error(`part ${r.status}`) }
+  }
 }
 export async function until<T>(fn: () => Promise<T | null | undefined | false>, ms = 45_000): Promise<T> {
   const end = Date.now() + ms
