@@ -2,7 +2,7 @@
  * Checks the filled-in settings against the real services before a release. Writes only its own small test objects and removes them.
  *   scripts/preflight.sh            on the server, runs inside the built image; deploy.sh does the same by itself
  */
-import { S3Client, ListObjectsV2Command } from '@aws-sdk/client-s3'
+import { S3Client, S3ServiceException, ListObjectsV2Command } from '@aws-sdk/client-s3'
 import { brand, eventPass, plans, yearlyBilling } from '@app/config'
 import { randomUUID } from 'node:crypto'
 import { resolve4 } from 'node:dns/promises'
@@ -49,14 +49,44 @@ async function storage() {
   const s = new Storage(), key = `preflight/${randomUUID()}`, body = Buffer.from('ok')
   await s.ensureBuckets()
   for (const b of ['originals', 'archive'] as const) await check(`storage: ${b}`, async () => { await s.put(b, key, body, 'text/plain'); must((await s.size(b, key)) === 2, 'the test object did not arrive'); await s.remove(b, [key]) })
+  const unchanged = async (key: string) => {
+    const r = await get(await s.presignGet(key, 'probe.txt'))
+    must(r.ok && await r.text() === body.toString(), 'If-None-Match: * did not preserve the first original')
+  }
   await check('storage: upload from a browser', async () => {
     const url = await s.presignPut(key, 2, 'text/plain')
-    const pre = await get(url, { method: 'OPTIONS', headers: { origin: env.APP_URL, 'access-control-request-method': 'PUT', 'access-control-request-headers': 'content-type' } })
-    must(pre.headers.get('access-control-allow-origin'), `CORS is not set on ${env.S3_BUCKET_ORIGINALS}`)
-    const put = await get(url, { method: 'PUT', body, headers: { origin: env.APP_URL, 'content-type': 'text/plain' } }); must(put.ok, `presigned upload answered ${put.status}`)
-    must((put.headers.get('access-control-expose-headers') ?? '').toLowerCase().includes('etag'), 'CORS does not expose ETag: large files will not finish')
-    const open = await get(url.split('?')[0]!); must(!open.ok, 'originals can be read without a signature')
-    await s.remove('originals', [key])
+    const pre = await get(url, { method: 'OPTIONS', headers: { origin: env.APP_URL, 'access-control-request-method': 'PUT', 'access-control-request-headers': 'content-type,if-none-match' } })
+    must(pre.ok && pre.headers.get('access-control-allow-origin'), `CORS is not set on ${env.S3_BUCKET_ORIGINALS}`)
+    const allowed = pre.headers.get('access-control-allow-headers')?.toLowerCase().split(',').map((h) => h.trim())
+    must(allowed?.includes('*') || allowed?.includes('if-none-match'), 'CORS must allow if-none-match on PUT')
+    must(new URL(url).searchParams.get('X-Amz-SignedHeaders')?.split(';').includes('if-none-match'), 'PUT must sign If-None-Match')
+    const headers = { origin: env.APP_URL, 'content-type': 'text/plain', 'if-none-match': '*' }
+    try {
+      const put = await get(url, { method: 'PUT', body, headers }); must(put.ok, `presigned upload answered ${put.status}`)
+      must((put.headers.get('access-control-expose-headers') ?? '').toLowerCase().includes('etag'), 'CORS does not expose ETag: large files will not finish')
+      const again = await get(url, { method: 'PUT', body: 'no', headers })
+      must(again.status === 412, `PUT with If-None-Match: * expected 412, got ${again.status}`)
+      await unchanged(key)
+      const open = await get(url.split('?')[0]!); must(!open.ok, 'originals can be read without a signature')
+    } finally { await s.remove('originals', [key]) }
+  })
+  await check('storage: multipart original', async () => {
+    const multi = `${key}-multipart`
+    try {
+      for (const data of ['ok', 'no']) {
+        const id = await s.createMultipart(multi, 'text/plain')
+        try {
+          const part = await get(await s.presignPart(multi, id, 1), { method: 'PUT', body: data })
+          must(part.ok, `UploadPart answered ${part.status}`)
+          await s.completeMultipart(multi, id, [{ PartNumber: 1, ETag: part.headers.get('etag')! }])
+          must(data === 'ok', 'CompleteMultipartUpload ignored If-None-Match: * (expected 412)')
+        } catch (e) {
+          await s.abortMultipart(multi, id)
+          if (data === 'ok' || !(e instanceof S3ServiceException) || e.$metadata.httpStatusCode !== 412) throw e
+        }
+      }
+      await unchanged(multi)
+    } finally { await s.remove('originals', [multi]) }
   })
   const dir = `preflight/${randomUUID()}`, pic = `${dir}/t.jpg`, cf = !!env.CLOUDFLARE_ZONE_ID && !!env.CLOUDFLARE_API_TOKEN
   await check('previews through the CDN', async () => {

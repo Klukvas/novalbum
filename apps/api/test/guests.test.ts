@@ -16,9 +16,9 @@ async function named(token: string, name: string | null, animal?: string) {
   return Object.assign(c, { name: r.body.name as string | null, animal: r.body.animal as string | null })
 }
 async function ready(c: Client, base: string) {
-  const { file } = await upload(c, base, await jpeg())
-  await until(async () => (await w.db.photo.findUnique({ where: { id: file.id } }))?.status === 'READY')
-  return file.id
+  const { photoId } = await upload(c, base, await jpeg())
+  await until(async () => (await w.db.photo.findUnique({ where: { id: photoId } }))?.status === 'READY')
+  return photoId
 }
 const items = async (c: Client, token: string, query: string) => (await c.get(`/g/${token}/items?${query}`)).body.items as { id: string; m?: 1 }[]
 

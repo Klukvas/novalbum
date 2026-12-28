@@ -71,7 +71,7 @@ export class Storage {
   }
 
   presignPut(key: string, size: number, type: string) {
-    return getSignedUrl(this.pub, new PutObjectCommand({ Bucket: names.originals, Key: key, ContentLength: size, ContentType: type }), { expiresIn: 3600, signableHeaders: new Set(['content-type', 'content-length', 'host']) })
+    return getSignedUrl(this.pub, new PutObjectCommand({ Bucket: names.originals, Key: key, ContentLength: size, ContentType: type, IfNoneMatch: '*' }), { expiresIn: 3600, signableHeaders: new Set(['content-type', 'content-length', 'host', 'if-none-match']) })
   }
   presignPart(key: string, uploadId: string, part: number) {
     return getSignedUrl(this.pub, new UploadPartCommand({ Bucket: names.originals, Key: key, UploadId: uploadId, PartNumber: part }), { expiresIn: 3600 })
@@ -95,7 +95,7 @@ export class Storage {
     } catch (e) { if (isMissing(e)) return null; throw e }
   }
   async completeMultipart(key: string, uploadId: string, parts: { PartNumber: number; ETag: string }[]) {
-    await this.s3.send(new CompleteMultipartUploadCommand({ Bucket: names.originals, Key: key, UploadId: uploadId, MultipartUpload: { Parts: parts.map(({ PartNumber, ETag }) => ({ PartNumber, ETag })) } }))
+    await this.s3.send(new CompleteMultipartUploadCommand({ Bucket: names.originals, Key: key, UploadId: uploadId, IfNoneMatch: '*', MultipartUpload: { Parts: parts.map(({ PartNumber, ETag }) => ({ PartNumber, ETag })) } }))
   }
   async abortMultipart(key: string, uploadId: string) {
     try { await this.s3.send(new AbortMultipartUploadCommand({ Bucket: names.originals, Key: key, UploadId: uploadId })) } catch (e) { if (!isMissing(e)) throw e }
