@@ -10,6 +10,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 
@@ -189,6 +190,90 @@ def environment(model, values):
     return result
 
 
+RETRY = ". Correct the setting in production and retry Roll out"
+
+
+def database_names(values):
+    for key in ("POSTGRES_USER", "POSTGRES_DB"):
+        require(re.fullmatch(r"[a-zA-Z_][a-zA-Z_0-9]{0,62}", values.get(key) or "app"), "invalid " + key + RETRY)
+
+
+def required_settings(compose, values):
+    # Compose diagnostics are private. Report only the names of required inputs.
+    for key in sorted(set(re.findall(r"\$\{([A-Z_0-9]+):\?", compose.read_text()))):
+        require(values.get(key), "missing " + key + RETRY)
+
+
+def archive_policy(target, current):
+    maintenance = " differs. Restore the current setting and retry Roll out or schedule separate archive maintenance"
+    require((target.get("ARCHIVE_DRIVER") or "bucket") == (current.get("ARCHIVE_DRIVER") or "bucket"),
+            "ARCHIVE_DRIVER" + maintenance)
+    try:
+        months, baseline = (Decimal(v.get("ARCHIVE_MONTHS") or "12") for v in (target, current))
+        require(months.is_finite() and months > 0 and months == months.to_integral_value(),
+                "ARCHIVE_MONTHS must be a positive integer" + RETRY)
+        require(months == baseline, "ARCHIVE_MONTHS" + maintenance)
+    except InvalidOperation:
+        raise Stop("invalid ARCHIVE_MONTHS" + RETRY) from None
+
+
+def candidate_settings(path, values, current):
+    # Only after matching the proposal against both saved identities.
+    database_names(values)
+    required_settings(path / "infra/docker-compose.prod.yml", values)
+    if current:
+        archive_policy(values, current.values)
+
+
+def confirmation(values, overlay):
+    require(values.get("DEPLOY_CONFIRMED") == "yes", "DEPLOY_CONFIRMED required" + RETRY)
+    for key in ("APP_URL", "APP_HOST", "ACME_EMAIL"):
+        require(values.get(key), "missing " + key + RETRY)
+    require(overlay or values.get("REHEARSAL") != "yes", "unexpected REHEARSAL. Remove it and retry Roll out")
+
+
+def tool_inputs(base, inputs):
+    for key in base.keys() & inputs.keys():
+        raise Stop("unexpected " + key + " in tool environment. Correct Compose and retry Roll out")
+
+
+def tool_service(name, services, values):
+    product = name == "products"
+    base = "migrate" if product else "api"
+    service = "products" if product else "preflight"
+    if service not in services:  # Generations before the tools split.
+        return base
+    require(services[service]["image"] == services[base]["image"],
+            service + " image differs. Correct the Compose image and retry Roll out")
+    if name == "offline":
+        if values.get("REHEARSAL") != "yes":
+            require(values.get("CLOUDFLARE_ZONE_ID"), "missing CLOUDFLARE_ZONE_ID" + RETRY)
+        if values.get("MEDIA_S3_ENDPOINT"):
+            for key in ("MEDIA_S3_ACCESS_KEY", "MEDIA_S3_SECRET_KEY"):
+                require(values.get(key), "missing " + key + RETRY)
+        if values.get("CREEM_LIVE") == "true":
+            require(values.get("LEGAL_PUBLISHED") == "true", "LEGAL_PUBLISHED required for CREEM_LIVE" + RETRY)
+        if values.get("LEGAL_PUBLISHED") == "true":
+            for key in ("LEGAL_ADDRESS", "LEGAL_DATE"):
+                require(values.get(key), "missing " + key + RETRY)
+        if values.get("BILLING_DRIVER") == "creem":
+            require(values.get("CREEM_PRODUCTS"), "missing CREEM_PRODUCTS" + RETRY)
+        if values.get("MAIL_DRIVER") == "smtp":
+            require(values.get("SMTP_URL"), "missing SMTP_URL" + RETRY)
+        # Validate the exact values Compose will pass, including empty defaults.
+        inputs = environment(services[service], values)
+        repair = ". Correct the Compose mapping and retry Roll out"
+        for app in ("api", "worker"):
+            actual = environment(services[app], values)
+            if app == "worker":
+                for key in ("IMAGE_CONCURRENCY", "VIDEO_CONCURRENCY", "IMPORT_MAX_GB", "ARCHIVE_MONTHS",
+                            "ARCHIVE_DRIVER", "MAIL_DRIVER", "MAIL_FROM", "SMTP_URL", "BREVO_API_KEY"):
+                    require(actual.get(key) == values.get(key, ""), app + " differs: " + key + repair)
+            for key, value in actual.items():
+                require(inputs.get(key) == value, app + " differs from preflight: " + key + repair)
+    return service
+
+
 def duration(value):
     if isinstance(value, int):
         return value
@@ -259,38 +344,94 @@ def mounts(service, config, actual, caddy, original, overlay):
     require(len(found) == len(actual) and found == expected, service + " mounts differ")
 
 
+PRODUCT_KEY = re.compile(r"(start|pro|studio):(month|year)|event:once")
+
+
 def products(output):
     line = output.decode().strip()
     require(line.startswith("CREEM_PRODUCTS="), "invalid product result")
     items = json.loads(line.split("=", 1)[1])
     require(isinstance(items, dict) and items and all(
-        re.fullmatch(r"(start|pro|studio):(month|year)|event:once", key) and
+        PRODUCT_KEY.fullmatch(key) and
         isinstance(value, str) and re.fullmatch(r"prod_[a-zA-Z0-9_-]{1,128}", value)
         for key, value in items.items()), "invalid product result")
     print("CREEM_PRODUCTS=" + json.dumps(items, separators=(",", ":")), flush=True)
 
 
+# Only known field names and catalogue keys may cross the container boundary.
+# Older schemas include nested paths and error text after the first field.
+OFFLINE_KEYS = set("""
+NODE_ENV PORT WORKER_PORT DATABASE_URL REDIS_URL APP_URL APP_HOST MEDIA_URL APP_SECRET TRUST_PROXY
+S3_ENDPOINT S3_PUBLIC_ENDPOINT S3_REGION S3_ACCESS_KEY S3_SECRET_KEY S3_PATH_STYLE MEDIA_S3_ENDPOINT
+MEDIA_S3_REGION MEDIA_S3_ACCESS_KEY MEDIA_S3_SECRET_KEY S3_BUCKET_ORIGINALS S3_BUCKET_MEDIA S3_BUCKET_ARCHIVE
+MAIL_DRIVER MAIL_FROM SMTP_URL BREVO_API_KEY BILLING_DRIVER CREEM_API_KEY CREEM_WEBHOOK_SECRET CREEM_LIVE
+CREEM_PRODUCTS GOOGLE_API_KEY GOOGLE_DRIVE_URL IMPORT_MAX_GB IMPORT_ALLOW_LOCAL ARCHIVE_MONTHS ARCHIVE_DRIVER
+FACES_URL FACES_TOKEN FACE_THRESHOLD FACES_EU_ENABLED TURNSTILE_SECRET CLOUDFLARE_ZONE_ID CLOUDFLARE_API_TOKEN
+SENTRY_DSN METRICS_TOKEN IMAGE_CONCURRENCY VIDEO_CONCURRENCY LOG_LEVEL POSTGRES_PASSWORD BACKUP_PASSPHRASE
+NEXT_PUBLIC_BRAND_SUPPORT_EMAIL NEXT_PUBLIC_BRAND_ABUSE_EMAIL NEXT_PUBLIC_BRAND_DOMAIN
+LEGAL_PUBLISHED LEGAL_ADDRESS LEGAL_DATE
+""".split())
+
+
+def offline_failure(errors):
+    # Never relay stderr, including Docker diagnostics or user-provided JSON keys.
+    text = errors.decode(errors="replace")
+    issue = re.search(r"(?m)^(?:Invalid environment:\n  |offline: )([A-Z][A-Z_0-9]*)(?=[.:]|$)", text)
+    if issue and issue[1] in OFFLINE_KEYS:
+        key = issue[1]
+        if key == "CREEM_PRODUCTS":
+            entry = re.search(r"(?m)^offline: CREEM_PRODUCTS:([^\n]+)$", text)
+            if entry and PRODUCT_KEY.fullmatch(entry[1]):
+                raise Stop("missing CREEM_PRODUCTS entry " + entry[1] +
+                           '. Check ./release products "$GEN" for the intended billing mode, update CREEM_PRODUCTS and retry Roll out')
+        if key == "CREEM_API_KEY":
+            raise Stop("check CREEM_API_KEY against CREEM_LIVE" + RETRY)
+        if key == "APP_URL":
+            raise Stop("check APP_URL and APP_HOST for matching HTTPS origin and no trailing slash" + RETRY)
+        if key == "DATABASE_URL":
+            raise Stop("check DATABASE_URL against POSTGRES_PASSWORD and the database host" + RETRY)
+        raise Stop("invalid " + key + RETRY)
+    raise Stop("offline preflight unavailable. Check the API image and Docker runtime and retry Roll out")
+
+
 # Use the candidate's production schema and catalogue without starting its network probes.
 OFFLINE = r"""
-const {env} = require('./dist/core/env'), e = process.env
+function check(ok, key) {
+  if (!ok) {
+    require('node:fs').writeSync(2, 'offline: ' + key + '\n')
+    process.exit(1)
+  }
+}
+const e = process.env
+// Older API images throw while parsing the catalogue, before reporting schema issues.
+let env
+try {
+  env = require('./dist/core/env').env
+} catch (error) {
+  if (e.CREEM_PRODUCTS && (error instanceof SyntaxError || error.name === 'ZodError'))
+    check(false, 'CREEM_PRODUCTS')
+  throw error
+}
 const {brand} = require('@app/config')
 const {wantedProducts} = require('./dist/preflight')
-const assert = require('node:assert')
-assert(env.NODE_ENV === 'production')
-assert(!env.CREEM_LIVE || e.LEGAL_PUBLISHED === 'true')
-assert(e.LEGAL_PUBLISHED !== 'true' || (e.LEGAL_ADDRESS && e.LEGAL_DATE))
+check(env.NODE_ENV === 'production', 'NODE_ENV')
+check(!env.CREEM_LIVE || e.LEGAL_PUBLISHED === 'true', 'LEGAL_PUBLISHED')
+if (e.LEGAL_PUBLISHED === 'true')
+  for (const k of ['LEGAL_ADDRESS','LEGAL_DATE']) check(e[k], k)
 const url = new URL(env.APP_URL)
-assert(url.protocol === 'https:' && url.host === e.APP_HOST)
-assert(!env.APP_URL.endsWith('/') && !env.MEDIA_URL.endsWith('/'))
+check(url.protocol === 'https:' && url.host === e.APP_HOST && !env.APP_URL.endsWith('/'), 'APP_URL')
+check(!env.MEDIA_URL.endsWith('/'), 'MEDIA_URL')
 for (const k of ['APP_SECRET','FACES_TOKEN','METRICS_TOKEN','POSTGRES_PASSWORD','BACKUP_PASSPHRASE'])
-  assert(e[k]?.length >= 32)
-assert(env.DATABASE_URL.includes(':' + encodeURIComponent(e.POSTGRES_PASSWORD) + '@postgres:'))
+  check(e[k]?.length >= 32, k)
+check(env.DATABASE_URL.includes(':' + encodeURIComponent(e.POSTGRES_PASSWORD) + '@postgres:'), 'DATABASE_URL')
 if (e.REHEARSAL !== 'yes') {
-  for (const v of [brand.supportEmail, brand.abuseEmail, brand.domain, env.APP_URL, env.MEDIA_URL, env.MAIL_FROM])
-    assert(!/(^|[@.])example\.(com|org|net)|localhost/i.test(v))
-  assert(env.CLOUDFLARE_ZONE_ID && env.CLOUDFLARE_API_TOKEN)
-  assert(env.BILLING_DRIVER === 'creem' && env.CREEM_API_KEY.startsWith('creem_test_') !== env.CREEM_LIVE)
-  for (const {key} of wantedProducts()) assert(env.CREEM_PRODUCTS[key])
+  const values = {NEXT_PUBLIC_BRAND_SUPPORT_EMAIL: brand.supportEmail, NEXT_PUBLIC_BRAND_ABUSE_EMAIL: brand.abuseEmail,
+    NEXT_PUBLIC_BRAND_DOMAIN: brand.domain, APP_URL: env.APP_URL, MEDIA_URL: env.MEDIA_URL, MAIL_FROM: env.MAIL_FROM}
+  for (const [k,v] of Object.entries(values)) check(!/(^|[@.])example\.(com|org|net)|localhost/i.test(v), k)
+  for (const k of ['CLOUDFLARE_ZONE_ID','CLOUDFLARE_API_TOKEN']) check(env[k], k)
+  check(env.BILLING_DRIVER === 'creem', 'BILLING_DRIVER')
+  check(env.CREEM_API_KEY?.startsWith('creem_test_') !== env.CREEM_LIVE && env.CREEM_API_KEY, 'CREEM_API_KEY')
+  for (const {key} of wantedProducts()) check(env.CREEM_PRODUCTS[key], 'CREEM_PRODUCTS:' + key)
 }
 """
 
@@ -307,17 +448,17 @@ def settings(data):
             continue
         key, sep, raw = line.partition("=")
         require(sep and re.fullmatch("[A-Z_][A-Z_0-9]*", key) and key not in values, "invalid or duplicate setting")
-        require(re.fullmatch(r"'[^'\r\x00]*'|[^'\s\"$#\\]*", raw), "invalid setting " + key)
+        require(re.fullmatch(r"'[^'\r\x00]*'|[^'\s\"$#\\]*", raw), "invalid setting " + key + RETRY)
         values[key] = raw[1:-1] if raw.startswith("'") else raw
-        require(not values[key].endswith("\\"), "invalid setting " + key)
+        require(not values[key].endswith("\\"), "invalid setting " + key + RETRY)
     for key in GUARDED:
-        require(values.get(key, "").strip(), "missing " + key)
+        require(values.get(key, "").strip(), "missing " + key + ". Restore the guarded setting and retry Roll out")
     return values
 
 
 def guard(new, old):
     for key in GUARDED:
-        require(old[key] == new[key], key + " differs")
+        require(old[key] == new[key], key + " differs. Restore the guarded setting and retry or schedule separate maintenance")
 
 
 def executable(path):

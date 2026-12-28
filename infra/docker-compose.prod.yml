@@ -2,9 +2,73 @@
 # Usage: scripts/deploy.sh. Values come from infra/.env.prod, which every rollout writes from the GitHub environment production.
 name: qr-album
 x-app: &app
-  env_file: ${APP_ENV_FILE:-.env.prod}
   restart: unless-stopped
   logging: { driver: json-file, options: { max-size: 20m, max-file: "5" } }
+x-brand: &brand
+  NEXT_PUBLIC_BRAND_NAME: ${NEXT_PUBLIC_BRAND_NAME:-}
+  NEXT_PUBLIC_BRAND_DOMAIN: ${NEXT_PUBLIC_BRAND_DOMAIN:-}
+  NEXT_PUBLIC_BRAND_SUPPORT_EMAIL: ${NEXT_PUBLIC_BRAND_SUPPORT_EMAIL:-}
+  NEXT_PUBLIC_BRAND_ABUSE_EMAIL: ${NEXT_PUBLIC_BRAND_ABUSE_EMAIL:-}
+  NEXT_PUBLIC_BRAND_LEGAL_ENTITY: ${NEXT_PUBLIC_BRAND_LEGAL_ENTITY:-}
+x-shared: &shared
+  NODE_ENV: production
+  DATABASE_URL: ${DATABASE_URL:?required}
+  REDIS_URL: ${REDIS_URL:?required}
+  APP_URL: ${APP_URL:?required}
+  MEDIA_URL: ${MEDIA_URL:?required}
+  S3_ENDPOINT: ${S3_ENDPOINT:?required}
+  S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:?required}
+  S3_REGION: ${S3_REGION:?required}
+  S3_ACCESS_KEY: ${S3_ACCESS_KEY:?required}
+  S3_SECRET_KEY: ${S3_SECRET_KEY:?required}
+  S3_PATH_STYLE: ${S3_PATH_STYLE:-}
+  S3_BUCKET_ORIGINALS: ${S3_BUCKET_ORIGINALS:?required}
+  S3_BUCKET_MEDIA: ${S3_BUCKET_MEDIA:?required}
+  S3_BUCKET_ARCHIVE: ${S3_BUCKET_ARCHIVE:?required}
+  MEDIA_S3_ENDPOINT: ${MEDIA_S3_ENDPOINT:-}
+  MEDIA_S3_REGION: ${MEDIA_S3_REGION:-}
+  MEDIA_S3_ACCESS_KEY: ${MEDIA_S3_ACCESS_KEY:-}
+  MEDIA_S3_SECRET_KEY: ${MEDIA_S3_SECRET_KEY:-}
+  FACES_URL: http://faces:8100
+  FACES_TOKEN: ${FACES_TOKEN:?required}
+  FACE_THRESHOLD: ${FACE_THRESHOLD:-}
+  BILLING_DRIVER: ${BILLING_DRIVER:?required}
+  CREEM_API_KEY: ${CREEM_API_KEY:?required}
+  CREEM_LIVE: ${CREEM_LIVE:-}
+  CREEM_PRODUCTS: ${CREEM_PRODUCTS:-}
+  GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+  CLOUDFLARE_ZONE_ID: ${CLOUDFLARE_ZONE_ID:-}
+  CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:?required}
+  SENTRY_DSN: ${SENTRY_DSN:-}
+  LOG_LEVEL: ${LOG_LEVEL:-}
+x-api: &api
+  <<: [*shared, *brand]
+  PORT: "4000"
+  APP_SECRET: ${APP_SECRET:?required}
+  TRUST_PROXY: ${TRUST_PROXY:-}
+  METRICS_TOKEN: ${METRICS_TOKEN:?required}
+  TURNSTILE_SECRET: ${TURNSTILE_SECRET:-}
+  FACES_EU_ENABLED: ${FACES_EU_ENABLED:-}
+  CREEM_WEBHOOK_SECRET: ${CREEM_WEBHOOK_SECRET:?required}
+  YEARLY_BILLING: ${YEARLY_BILLING:-}
+x-worker: &worker
+  <<: *shared
+  NEXT_PUBLIC_BRAND_NAME: ${NEXT_PUBLIC_BRAND_NAME:-}
+  WORKER_PORT: "4001"
+  MAIL_DRIVER: ${MAIL_DRIVER:?required}
+  MAIL_FROM: ${MAIL_FROM:?required}
+  SMTP_URL: ${SMTP_URL:-}
+  BREVO_API_KEY: ${BREVO_API_KEY:?required}
+  IMAGE_CONCURRENCY: ${IMAGE_CONCURRENCY:-}
+  VIDEO_CONCURRENCY: ${VIDEO_CONCURRENCY:-}
+  IMPORT_MAX_GB: ${IMPORT_MAX_GB:-}
+  ARCHIVE_DRIVER: ${ARCHIVE_DRIVER:-}
+  ARCHIVE_MONTHS: ${ARCHIVE_MONTHS:-}
+x-pages: &pages
+  TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+  LEGAL_PUBLISHED: ${LEGAL_PUBLISHED:-}
+  LEGAL_ADDRESS: ${LEGAL_ADDRESS:-}
+  LEGAL_DATE: ${LEGAL_DATE:-}
 x-pg: &pg
   image: ${IMAGE_PREFIX:-}qr-album-postgres:${PG_TAG:-17}
   build: { context: backup }
@@ -35,21 +99,39 @@ services:
     image: caddy:2-alpine
     restart: unless-stopped
     ports: ["80:80", "443:443", "443:443/udp"]
-    environment: { APP_HOST: "${APP_HOST}", ACME_EMAIL: "${ACME_EMAIL}" }
+    environment: { APP_HOST: "${APP_HOST:?required}", ACME_EMAIL: "${ACME_EMAIL:?required}" }
     volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro, caddy:/data]
     depends_on: { web: { condition: service_healthy }, api: { condition: service_healthy } }
   web:
     <<: *app
     image: ${IMAGE_PREFIX:-}qr-album-web:${TAG:-latest}
     build: { context: .., dockerfile: infra/node.Dockerfile, target: web, args: &args { NEXT_PUBLIC_BRAND_NAME: , NEXT_PUBLIC_BRAND_DOMAIN: , NEXT_PUBLIC_BRAND_SUPPORT_EMAIL: , NEXT_PUBLIC_BRAND_ABUSE_EMAIL: , NEXT_PUBLIC_BRAND_LEGAL_ENTITY: } }
-    environment: { API_URL: "http://api:4000", PORT: "3000", HOSTNAME: 0.0.0.0 }
+    environment:
+      <<: [*brand, *pages]
+      NODE_ENV: production
+      API_URL: http://api:4000
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
+      APP_URL: ${APP_URL:?required}
+      MEDIA_URL: ${MEDIA_URL:?required}
+      S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:?required}
+      S3_PATH_STYLE: ${S3_PATH_STYLE:-}
+      SENTRY_DSN_WEB: ${SENTRY_DSN_WEB:-}
+      YEARLY_BILLING: ${YEARLY_BILLING:-}
+      BILLING_DRIVER: ${BILLING_DRIVER:?required}
+      FACES_EU_ENABLED: ${FACES_EU_ENABLED:-}
+      ARCHIVE_MONTHS: ${ARCHIVE_MONTHS:-}
+      DEMO_ALBUM_TOKEN: ${DEMO_ALBUM_TOKEN:-}
+      GOOGLE_SITE_VERIFICATION: ${GOOGLE_SITE_VERIFICATION:-}
+      BING_SITE_VERIFICATION: ${BING_SITE_VERIFICATION:-}
+      INDEXNOW_KEY: ${INDEXNOW_KEY:-}
     healthcheck: { test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/en/login"], interval: 10s, timeout: 5s, retries: 12, start_period: 10s }
     mem_limit: 1g
   api:
     <<: *app
     image: ${IMAGE_PREFIX:-}qr-album-api:${TAG:-latest}
     build: { context: .., dockerfile: infra/node.Dockerfile, target: api, args: *args }
-    environment: { PORT: "4000", FACES_URL: "http://faces:8100" }
+    environment: *api
     healthcheck: { test: ["CMD", "curl", "-fsS", "http://127.0.0.1:4000/api/health"], interval: 10s, timeout: 5s, retries: 12, start_period: 10s }
     depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_healthy } }
     mem_limit: 1g
@@ -57,7 +139,7 @@ services:
     <<: *app
     image: ${IMAGE_PREFIX:-}qr-album-api:${TAG:-latest}
     command: ["node", "dist/worker.js"]
-    environment: { WORKER_PORT: "4001", FACES_URL: "http://faces:8100" }
+    environment: *worker
     healthcheck: { test: ["CMD", "curl", "-fsS", "http://127.0.0.1:4001/health"], interval: 15s, timeout: 5s, retries: 8, start_period: 10s }
     depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_healthy }, faces: { condition: service_healthy } }
     stop_grace_period: 2m
@@ -68,6 +150,12 @@ services:
     <<: *app
     image: ${IMAGE_PREFIX:-}qr-album-faces:${TAG:-latest}
     build: { context: ../services/faces }
+    environment:
+      FACES_TOKEN: ${FACES_TOKEN:?required}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      FACE_MIN_SCORE: "0.8"
+      FACE_MIN_SIZE: "32"
+      ORT_THREADS: "1"
     command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8100", "--no-access-log", "--workers", "2"]
     healthcheck: { test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8100/health')"], interval: 15s, timeout: 5s, retries: 8, start_period: 15s }
     mem_limit: 2g
@@ -75,9 +163,34 @@ services:
     <<: *app
     image: ${IMAGE_PREFIX:-}qr-album-migrate:${TAG:-latest}
     build: { context: .., dockerfile: infra/node.Dockerfile, target: migrate, args: *args }
+    environment: { NODE_ENV: production, DATABASE_URL: "${DATABASE_URL:?required}" }
     restart: "no"
     profiles: [tools]
     depends_on: { postgres: { condition: service_healthy } }
+  preflight:
+    image: ${IMAGE_PREFIX:-}qr-album-api:${TAG:-latest}
+    profiles: [tools]
+    command: ["node", "dist/preflight.js"]
+    environment:
+      <<: [*api, *worker, *pages]
+      APP_HOST: ${APP_HOST:?required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
+      BACKUP_PASSPHRASE: ${BACKUP_PASSPHRASE:?required}
+      BACKUP_PING_URL: ${BACKUP_PING_URL:-}
+      BACKUP_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:?required}
+      BACKUP_S3_REGION: ${BACKUP_S3_REGION:?required}
+      BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:?required}
+      BACKUP_S3_ACCESS_KEY: ${BACKUP_S3_ACCESS_KEY:?required}
+      BACKUP_S3_SECRET_KEY: ${BACKUP_S3_SECRET_KEY:?required}
+  products:
+    image: ${IMAGE_PREFIX:-}qr-album-migrate:${TAG:-latest}
+    profiles: [tools]
+    working_dir: /app
+    entrypoint: ["node", "scripts/creem-products.mjs"]
+    environment:
+      CREEM_API_KEY: ${CREEM_API_KEY:?required}
+      NEXT_PUBLIC_BRAND_NAME: ${NEXT_PUBLIC_BRAND_NAME:-}
+      YEARLY_BILLING: ${YEARLY_BILLING:-}
   postgres:
     <<: *pg
     restart: unless-stopped

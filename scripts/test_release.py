@@ -2,6 +2,7 @@
 """Exercise the release protocol on local, disposable installations."""
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -11,6 +12,128 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 from test_env_render import ROOT, SCRIPTS, CREEM_PRODUCTS, GENERATED, Case, fake, required_secrets, write_executable
+
+
+BRAND = set("NEXT_PUBLIC_BRAND_" + k for k in "NAME DOMAIN SUPPORT_EMAIL ABUSE_EMAIL LEGAL_ENTITY".split())
+COMMON = set("""NODE_ENV DATABASE_URL REDIS_URL APP_URL MEDIA_URL FACES_URL FACES_TOKEN FACE_THRESHOLD
+BILLING_DRIVER CREEM_API_KEY CREEM_LIVE CREEM_PRODUCTS GOOGLE_API_KEY CLOUDFLARE_ZONE_ID CLOUDFLARE_API_TOKEN
+SENTRY_DSN LOG_LEVEL S3_ENDPOINT S3_PUBLIC_ENDPOINT S3_REGION S3_ACCESS_KEY S3_SECRET_KEY S3_PATH_STYLE
+S3_BUCKET_ORIGINALS S3_BUCKET_MEDIA S3_BUCKET_ARCHIVE MEDIA_S3_ENDPOINT MEDIA_S3_REGION MEDIA_S3_ACCESS_KEY
+MEDIA_S3_SECRET_KEY""".split())
+API = COMMON | BRAND | set("""PORT APP_SECRET TRUST_PROXY METRICS_TOKEN TURNSTILE_SECRET FACES_EU_ENABLED
+CREEM_WEBHOOK_SECRET YEARLY_BILLING""".split())
+WORKER = COMMON | set("""NEXT_PUBLIC_BRAND_NAME WORKER_PORT MAIL_DRIVER MAIL_FROM SMTP_URL BREVO_API_KEY
+IMAGE_CONCURRENCY VIDEO_CONCURRENCY IMPORT_MAX_GB ARCHIVE_DRIVER ARCHIVE_MONTHS""".split())
+INPUTS = {
+    "api": API, "worker": WORKER,
+    "web": BRAND | set("""NODE_ENV PORT HOSTNAME API_URL APP_URL MEDIA_URL S3_PUBLIC_ENDPOINT S3_PATH_STYLE
+        SENTRY_DSN_WEB TURNSTILE_SITE_KEY YEARLY_BILLING BILLING_DRIVER FACES_EU_ENABLED ARCHIVE_MONTHS
+        LEGAL_PUBLISHED LEGAL_ADDRESS LEGAL_DATE DEMO_ALBUM_TOKEN GOOGLE_SITE_VERIFICATION
+        BING_SITE_VERIFICATION INDEXNOW_KEY""".split()),
+    "faces": {"FACES_TOKEN", "SENTRY_DSN", "FACE_MIN_SCORE", "FACE_MIN_SIZE", "ORT_THREADS"},
+    "migrate": {"DATABASE_URL", "NODE_ENV"}, "caddy": {"APP_HOST", "ACME_EMAIL"},
+    "products": {"CREEM_API_KEY", "NEXT_PUBLIC_BRAND_NAME", "YEARLY_BILLING"},
+    "preflight": API | WORKER | set("""APP_HOST POSTGRES_PASSWORD BACKUP_PASSPHRASE BACKUP_PING_URL
+        BACKUP_S3_ENDPOINT BACKUP_S3_REGION BACKUP_S3_BUCKET BACKUP_S3_ACCESS_KEY BACKUP_S3_SECRET_KEY
+        TURNSTILE_SITE_KEY LEGAL_PUBLISHED LEGAL_ADDRESS LEGAL_DATE""".split()),
+}
+FIXED = dict(NODE_ENV="production", FACES_URL="http://faces:8100", WORKER_PORT="4001",
+             HOSTNAME="0.0.0.0", API_URL="http://api:4000", FACE_MIN_SCORE="0.8", FACE_MIN_SIZE="32", ORT_THREADS="1")
+
+
+class ServiceTest(Case):
+    def test_reads(self):
+        def names(file, pattern=r"\b(?:env|process\.env)\.([A-Z][A-Z_0-9]*)"):
+            return set(re.findall(pattern, file.read_text()))
+
+        self.assertEqual(names(ROOT / "config/brand.ts", r"env\('([A-Z_]+)'"), BRAND)
+        self.assertEqual(names(ROOT / "config/plans.ts"), {"YEARLY_BILLING", "ARCHIVE_MONTHS"})
+        web = set().union(*(names(f) for f in (ROOT / "apps/web/src").rglob("*.ts*")), names(ROOT / "apps/web/next.config.ts"))
+        self.assertEqual(web | BRAND | {"PORT", "HOSTNAME", "ARCHIVE_MONTHS"}, INPUTS["web"])
+        faces = set().union(*(names(f, r'os\.(?:environ(?:\.get)?|getenv)[(\[]["\']([A-Z_]+)') for f in (ROOT / "services/faces").glob("*.py")))
+        self.assertEqual(faces, INPUTS["faces"])
+        self.assertEqual(names(ROOT / "infra/Caddyfile", r"\{\$([A-Z_]+)"), INPUTS["caddy"])
+        self.assertEqual(names(SCRIPTS / "creem-products.mjs") - {"CREEM_URL"} | {"NEXT_PUBLIC_BRAND_NAME", "YEARLY_BILLING"}, INPUTS["products"])
+        src = ROOT / "apps/api/src"
+        self.assertNotIn("core/db", (src / "seed.ts").read_text())
+        self.assertEqual(names(src / "seed.ts") | names(src.parent / "prisma.config.ts") | {"NODE_ENV"}, INPUTS["migrate"])
+        # Shared providers are used by both Nest modules. HTTP handlers sign requests
+        # and verify webhooks. Only background jobs send mail and download imports.
+        reads = {"api": set(BRAND), "worker": {"ARCHIVE_MONTHS", "NEXT_PUBLIC_BRAND_NAME"}}
+        for f in src.rglob("*.ts"):
+            if f.name.endswith(".test.ts") or f.name in ("seed.ts", "env.ts", "preflight.ts"):
+                continue
+            keys = names(f) - {"GOOGLE_DRIVE_URL", "IMPORT_ALLOW_LOCAL"}
+            if f.name.endswith(".controller.ts") or f.name in ("main.ts", "http.ts", "http-app.ts", "crypto.ts"):
+                reads["api"].update(keys)
+            elif f.parent.name == "jobs" or f.name in ("worker.ts", "archive.ts", "mail.ts", "import-source.ts"):
+                reads["worker"].update(keys)
+            else:
+                reads["api"].update(keys)
+                reads["worker"].update(keys - ({"CREEM_WEBHOOK_SECRET", "PORT"} if f.name in ("creem.ts", "fake.ts") else set()))
+        self.assertEqual(reads, {"api": API, "worker": WORKER})
+        self.assertFalse(names(src / "preflight.ts", r"\b(?:env|e|process\.env)\.([A-Z_0-9]+)") - INPUTS["preflight"] - {"REHEARSAL", "CREEM_URL"})
+        from release_checks import OFFLINE_KEYS
+        schema = names(src / "core/env.ts", r"(?m)^  ([A-Z_0-9]+):")
+        self.assertFalse(schema - API - WORKER - {"IMPORT_ALLOW_LOCAL", "GOOGLE_DRIVE_URL"})
+        self.assertFalse(schema - OFFLINE_KEYS)
+
+    def test_offline_messages(self):
+        from release_checks import Stop, offline_failure
+        for line, expected in (("Invalid environment:\n  CREEM_PRODUCTS.FAKESECRET: wrong type", "CREEM_PRODUCTS"),
+                               ("offline: CREEM_PRODUCTS:FAKESECRET", "CREEM_PRODUCTS"),
+                               ("offline: FAKESECRET", "Docker"),
+                               ("Docker error FAKESECRET", "Docker")):
+            with self.assertRaisesRegex(Stop, expected) as caught:
+                offline_failure(line.encode())
+            self.assertNotIn("FAKESECRET", str(caught.exception))
+            self.assertIn("retry", str(caught.exception))
+
+    def test_service_settings(self):
+        from release_checks import Stop, environment, required_settings, settings, tool_service
+        path = self.tmp / "settings"
+        for extra in ({}, {"LEGAL_ADDRESS": "Kyiv 1 $word", "CREEM_PRODUCTS": CREEM_PRODUCTS,
+                           "ARCHIVE_MONTHS": "18", "IMPORT_MAX_GB": "0.5", "VIDEO_CONCURRENCY": "3"}):
+            self.assertEqual(self.render("--out", str(path), secrets=dict(secrets(), SMTP_URL=fake("a$$b$c")),
+                                         variables={**variables("local.test"), **extra}).returncode, 0)
+            values = settings(path.read_bytes())
+            cmd = ["docker", "compose", "--env-file", str(path), "-f", ROOT / "infra/docker-compose.prod.yml",
+                   "--profile", "tools", "config", "--format", "json"]
+            def render():
+                return subprocess.run(cmd, capture_output=True, env=dict(PATH=os.environ["PATH"], HOME=os.environ["HOME"], APP_ENV_FILE=str(path)))
+            result = render()
+            self.assertEqual(result.returncode, 0)
+            services = json.loads(result.stdout)["services"]
+            for name, keys in INPUTS.items():
+                with self.subTest(service=name):
+                    actual = environment(services[name], values)
+                    self.assertEqual(set(actual), keys)
+                    for key in keys:
+                        wanted = ("3000" if name == "web" else "4000") if key == "PORT" else FIXED.get(key, values.get(key))
+                        self.assertTrue(actual[key] == wanted, name + " " + key)
+            self.assertEqual(tool_service("offline", services, values), "preflight")
+            self.assertEqual(tool_service("products", services, values), "products")
+            for key in ("IMAGE_CONCURRENCY", "ARCHIVE_DRIVER", "MAIL_DRIVER", "BREVO_API_KEY"):
+                worker = services["worker"]["environment"]
+                original = worker.pop(key)
+                with self.assertRaisesRegex(Stop, key):
+                    tool_service("offline", services, values)
+                worker[key] = fake("swapped")
+                with self.assertRaisesRegex(Stop, key):
+                    tool_service("offline", services, values)
+                worker[key] = original
+            for key in ("CLOUDFLARE_ZONE_ID", "CREEM_PRODUCTS", "MEDIA_S3_SECRET_KEY"):
+                with self.assertRaisesRegex(Stop, key):
+                    tool_service("offline", services, {**values, key: ""})
+            with self.assertRaisesRegex(Stop, "LEGAL_PUBLISHED"):
+                tool_service("offline", services, {**values, "CREEM_LIVE": "true", "LEGAL_PUBLISHED": ""})
+            with self.assertRaisesRegex(Stop, "FACES_TOKEN"):
+                required_settings(ROOT / "infra/docker-compose.prod.yml", {**values, "FACES_TOKEN": ""})
+            path.write_text(re.sub(r"(?m)^FACES_TOKEN=.*$", "FACES_TOKEN=", path.read_text()))
+            result = render()
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(b"FACES_TOKEN", result.stderr)
+            self.assertNotIn(b"FAKESECRET", result.stderr)
 
 
 class ContextTest(Case):
@@ -77,11 +200,22 @@ class ContextTest(Case):
         result = self.render("--out", str(path), secrets=required_secrets(), variables={"APP_URL": "https://local.test"})
         self.assertEqual(result.returncode, 0)
         meta = driver["metadata"](OLD, PREFIX, PG)
-        legacy = driver["Generation"](root, meta, legacy=True)
         dest = root / str(uuid.uuid4())
         driver["snapshot"](root, dest, path.read_bytes())
+        # Exercise both formats even in a shallow checkout. Full SSH rehearsal
+        # uses the historical Compose, scripts, driver and images themselves.
+        compose = root / "infra/docker-compose.prod.yml"
+        text = compose.read_text().replace("x-app: &app", "x-app: &app\n  env_file: ${APP_ENV_FILE}")
+        compose.write_text(text[:text.index("  preflight:")] + text[text.index("  postgres:\n"):])
+        legacy = driver["Generation"](root, meta, legacy=True)
         target = driver["Generation"](dest, driver["metadata"](TAG, PREFIX, PG))
         target.compatible(legacy)
+        legacy.compatible(target)
+        tool = driver["checks"]["tool_service"]
+        self.assertEqual(tool("offline", legacy.config["services"], legacy.values), "api")
+        self.assertEqual(tool("products", legacy.config["services"], legacy.values), "migrate")
+        self.assertIn("BACKUP_PASSPHRASE", set(legacy.config["services"]["web"]["environment"]))
+        self.assertNotIn("BACKUP_PASSPHRASE", set(target.config["services"]["web"]["environment"]))
         services = target.config["services"]
         self.assertEqual(services["postgres"]["build"]["context"], str(root / "infra/backup"))
         bind = next(m for m in services["caddy"]["volumes"] if m["type"] == "bind")
@@ -229,10 +363,10 @@ def compose(args, live):
         event("backup-" + os.environ["TAG"])
     elif args[0] == "run":
         assert "--no-deps" in args
-        if "dist/preflight.js" in args:
+        if "preflight" in args:
             print(fake("preflight"), flush=True)
             event("preflight")
-        elif "scripts/creem-products.mjs" in args:
+        elif "products" in args:
             if Path("faults").exists() and Path("faults").read_text():
                 print(fake("products"), flush=True)
             print('CREEM_PRODUCTS={"event:once":"prod_123"}', flush=True)
@@ -298,6 +432,7 @@ def docker(args):
             inputs = {args[i+1]: os.environ[args[i+1]] for i, flag in enumerate(args) if flag == "-e" and i < len(args)-2}
             result = subprocess.run(["node", *args[-2:]], cwd=ROOT / "apps/api",
                                     env=dict(inputs, PATH=os.environ["PATH"]), capture_output=True)
+            sys.stderr.buffer.write(result.stderr)
             if result.returncode:
                 sys.exit(1)
         else:
@@ -676,14 +811,37 @@ class ReleaseTest(ReleaseFixture):
         self.assertEqual(self.state(), published)
         self.assertEqual(self.events().count("web"), 2)
 
+    def test_archive_policy(self):
+        for key, value in (("ARCHIVE_MONTHS", "6"), ("ARCHIVE_DRIVER", "delete")):
+            output = self.call(success=False, VARS_JSON=json.dumps({"SKIP_PREFLIGHT": "yes", key: value}))
+            self.assertIn(key, output)
+            self.assertIn("maintenance", output)
+            self.assertNotIn("migration", self.events())
+
+    def test_numeric_archive_age(self):
+        self.initialize(ARCHIVE_MONTHS="12")
+        self.call(VARS_JSON='{"ARCHIVE_MONTHS":"12.0"}')
+        self.call("rollback", VARS_JSON='{"ARCHIVE_MONTHS":"12"}')
+        self.assertEqual(self.events().count("migration"), 1)
+
     def test_offline_schema(self):
-        for key, value in (("METRICS_TOKEN", "short"), ("CREEM_PRODUCTS", "{}"), ("BILLING_DRIVER", "fake"),
-                           ("CREEM_API_KEY", fake("wrong-mode")), ("MAIL_DRIVER", "bad")):
+        missing_event = json.loads(CREEM_PRODUCTS)
+        del missing_event["event:once"]
+        for key, value in (("METRICS_TOKEN", "short"), ("CREEM_PRODUCTS", json.dumps(missing_event)),
+                           ("CREEM_PRODUCTS", json.dumps({fake("bad-key"): 42})), ("BILLING_DRIVER", "fake"),
+                           ("CREEM_API_KEY", fake("wrong-mode")), ("MAIL_DRIVER", "bad"),
+                           ("IMAGE_CONCURRENCY", "0"), ("MEDIA_URL", "https://media.test/"),
+                           ("DATABASE_URL", fake("wrong-url")), ("YEARLY_BILLING", "true")):
             with self.subTest(key):
                 opts = {"SKIP_PREFLIGHT": "yes"}
                 values = secrets()
-                (values if key in values else opts)[key] = value
-                self.call(success=False, VARS_JSON=json.dumps(opts), SECRETS_JSON=json.dumps(values))
+                (values if key in values or key == "DATABASE_URL" else opts)[key] = value
+                output = self.call(success=False, VARS_JSON=json.dumps(opts), SECRETS_JSON=json.dumps(values))
+                self.assertIn("CREEM_PRODUCTS" if key == "YEARLY_BILLING" else key, output)
+                self.assertIn("retry", output)
+                if key == "YEARLY_BILLING" or value == json.dumps(missing_event):
+                    self.assertIn("start:year" if key == "YEARLY_BILLING" else "event:once", output)
+                    self.assertIn("products", output)
                 self.assertEqual(self.events()[-1], "offline")
                 self.assertNotIn("migration", self.events())
         self.call(VARS_JSON='{"SKIP_PREFLIGHT":"yes"}')
@@ -815,7 +973,6 @@ class ReleaseTest(ReleaseFixture):
         self.assertLess(self.events().index("ready"), self.events().index("smoke"))
 
     def test_shared_budget(self):
-        import re
         import time
         for action, budget in (([], 1200), (["rollback"], 600)):
             start = int(time.time())
@@ -1373,6 +1530,54 @@ class MachineTest(ReleaseFixture):
         self.cache[key, request, fault] = after
         return after
 
+    def test_saved_archive_history(self):
+        # Build the two snapshots with the previous driver when history is available.
+        import runpy
+        from contextlib import nullcontext
+        d = self.driver
+        self.initialize(ARCHIVE_MONTHS="18")
+        self.original = Path("infra/.env.prod").read_bytes()
+        self.changed = self.original.replace(b"old.test", b"changed.test").replace(
+            b"ARCHIVE_MONTHS='18'", b"ARCHIVE_MONTHS='12'")
+        self.assertIn(b"ARCHIVE_MONTHS='12'", self.changed)
+        history = subprocess.run(["git", "cat-file", "-e", "9d58864^{commit}"], cwd=ROOT, capture_output=True)
+        if not history.returncode:
+            for name in ("release-driver.py", "release_checks.py"):
+                Path(name).write_bytes(subprocess.check_output(["git", "show", "9d58864:scripts/" + name], cwd=ROOT))
+            old = runpy.run_path("release-driver.py")["execute"].__globals__
+            old.update({key: d[key] for key in ("ROOT", "STORE", "BASE", "run")})
+            acceptance = nullcontext()
+        else:
+            # Shallow checkout. Emulate the old driver's acceptance of a policy change.
+            old = d
+            acceptance = patch.dict(d["checks"]["candidate_settings"].__globals__, archive_policy=lambda *_: None)
+        with acceptance:
+            old["execute"](["recover"], None, None)
+            (self.stage / "settings").write_bytes(self.changed)
+            old["execute"](["activate", TAG, PREFIX, PG, self.stage.name], fake("token").encode(), self.tmp)
+        published = self.capture()
+        failed = self.step(published, ("activate", "aaaaaaaaaaaa", True), "smoke.sh")
+        self.assertEqual(failed[0], published[0])
+        self.assertEqual(self.trace.count("smoke.sh"), 2)
+        for start in (published, failed):
+            for request in (("rollback", OLD, False), ("rollback", "", False), ("activate", OLD, False)):
+                with self.subTest(after_failure=start == failed, request=request):
+                    restored = self.step(start, request, None)
+                    self.assertEqual(restored[0][:2], published[0][1::-1])
+                    self.assertFalse({"validate", "docker", "preflight.sh", "migration"} & set(self.trace))
+                    self.step(start, request, "before-publish")
+                    self.assertEqual(self.trace.count("smoke.sh"), 2)
+                    self.assertEqual(self.step(restored, ("activate", TAG, True), None)[0], published[0])
+
+    def test_saved_replay_precedes_candidate_checks(self):
+        self.initialize(POSTGRES_DB="legacy-db")
+        self.original = Path("infra/.env.prod").read_bytes()
+        # A saved Compose is interpreted by Compose itself, without the candidate scanner.
+        with patch.dict(self.driver["checks"], candidate_settings=lambda *_: self.fail("candidate check")):
+            self.driver["execute"](["recover"], None, None)
+            first = self.capture()
+            self.assertEqual(self.step(first, ("activate", OLD, False), None), first)
+
     def test_cleanup_guards(self):
         import uuid
         d = self.driver
@@ -1463,6 +1668,41 @@ class MachineTest(ReleaseFixture):
             walk(self.capture(), ("rollback", "", False), ())
         self.assertEqual(count, 2 * sum(12 ** n for n in range(1, depth + 1)))
         print(f"depth {depth}: {count} prefixes, {len(self.cache)} driver transitions", file=sys.stderr)
+
+
+def rehearsal_settings(root, project):
+    """Check all eleven services against independent lists without printing values."""
+    import runpy
+    assert re.fullmatch("rehearsal-[a-f0-9]{16}", project)
+    assert root.is_absolute() and root != Path("/opt/qr-album") and (root / "overlay.yml").is_file()
+    driver = runpy.run_path(str(SCRIPTS / "release-driver.py"))["generation"].__globals__
+    driver.update(ROOT=root, PROJECT=project, STORE=root / ".releases", OVERLAY=root / "overlay.yml",
+                  BASE={k: os.environ[k] for k in ("PATH", "HOME", "DOCKER_HOST", "DOCKER_CONTEXT") if k in os.environ})
+    current = driver["generation"](driver["read_state"]()["current"])
+    current.verify_images()
+    current.inspect(ALL)
+    services = current.config["services"]
+    pg = {"PGDATA"} | {"PGBACKREST_" + suffix for suffix in """
+        PG1_PATH PG1_USER PG1_DATABASE REPO1_TYPE REPO1_PATH REPO1_S3_BUCKET REPO1_S3_ENDPOINT REPO1_S3_REGION
+        REPO1_S3_KEY REPO1_S3_KEY_SECRET REPO1_S3_URI_STYLE REPO1_STORAGE_VERIFY_TLS REPO1_CIPHER_TYPE
+        REPO1_CIPHER_PASS REPO1_RETENTION_FULL REPO1_RETENTION_FULL_TYPE COMPRESS_TYPE START_FAST
+        LOG_LEVEL_CONSOLE LOG_LEVEL_FILE""".split()}
+    expected = dict(INPUTS, postgres=pg | {"POSTGRES_USER", "POSTGRES_DB", "POSTGRES_PASSWORD"},
+                    backup=pg | {"BACKUP_HOUR", "BACKUP_PING_URL"}, redis=set())
+    for name in ("api", "worker", "preflight"):
+        expected[name] = expected[name] | {"REHEARSAL"}
+    for name, keys in expected.items():
+        actual = set(services[name].get("environment", {}))
+        assert actual == keys, (name, keys ^ actual)
+        image = current.images[services[name]["image"]]["Config"]
+        defaults = {pair.split("=", 1)[0] for pair in image.get("Env") or []}
+        if name not in ALL:
+            output = current.dc("--profile", "tools", "run", "--rm", "--no-deps", "-T", "--entrypoint", "node",
+                                name, "-e", "console.log(JSON.stringify(Object.keys(process.env)))")
+            actual = set(json.loads(output))
+            wanted = keys | defaults | {"HOSTNAME", "HOME"}
+            assert actual == wanted, (name, actual ^ wanted)
+        print(name, "settings verified")
 
 
 LEGACY_SSH = r"""
@@ -1583,7 +1823,7 @@ infra_ids | cmp /tmp/infra -
 # Empty rollback imports L, then stops because no earlier generation has been verified.
 cd /
 mkdir -p /tmp/new/scripts
-cp /qa/*.{sh,py} /tmp/new/scripts/
+tar xf "$root/base.tar" -C /tmp/new scripts
 cd /tmp/new
 if TAG= scripts/release.sh rollback > /tmp/new.log 2>&1; then exit 1; fi
 cat /tmp/new.log
@@ -1602,7 +1842,6 @@ echo "SSH legacy import passed, infrastructure unchanged"
 
 def ssh_rehearsal(root, project, *legacy):
     """Exercise historical rollouts or saved rollback over loopback SSH."""
-    import re
     import time
     import uuid
 
@@ -1610,7 +1849,7 @@ def ssh_rehearsal(root, project, *legacy):
     assert root.is_absolute() and root != Path("/opt/qr-album") and (root / "overlay.yml").is_file()
     state = root / ".releases/state.json"
     if legacy:
-        for name, revision in (("legacy", "7f6cc16"), ("first", "44deb4a")):
+        for name, revision in (("legacy", "7f6cc16"), ("first", "44deb4a"), ("base", "9d58864")):
             with (root / (name + ".tar")).open("wb") as out:
                 subprocess.run(["git", "archive", revision, "infra", "scripts", ".env.example"],
                                cwd=ROOT, stdout=out, check=True)
@@ -1724,6 +1963,8 @@ echo "SSH disconnected during Caddy replacement"
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--settings"]:
+        sys.exit(rehearsal_settings(Path(sys.argv[2]), sys.argv[3]))
     if sys.argv[1:2] in (["--ssh-rollback"], ["--ssh-legacy"]):
         sys.exit(ssh_rehearsal(Path(sys.argv[2]), *sys.argv[3:]))
     if sys.argv[1:2] == ["server"]:
