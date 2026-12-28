@@ -1,5 +1,6 @@
 import type { UploadPlan } from '@app/shared'
 import { api, ApiError } from './api'
+import { hashFile, Unreadable } from './hash'
 import { dropFile, savedFiles, saveFile } from './store'
 
 export type State = 'waiting' | 'hashing' | 'sending' | 'done' | 'duplicate' | 'failed'
@@ -10,7 +11,7 @@ const MIME: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', pn
 export const ACCEPT = 'image/jpeg,image/png,image/webp,image/heic,image/heif,video/mp4,video/quicktime,.heic,.heif,.mov'
 const ext = (n: string) => n.split('.').pop()?.toLowerCase() ?? ''
 export const supported = (f: { name: string }) => ext(f.name) in MIME
-const FATAL = new Set(['unsupported_type', 'photo_too_large', 'video_too_large', 'quota_exceeded', 'album_full', 'guest_limit', 'album_guest_limit', 'blocked', 'read_only', 'uploads_off', 'guest_required', 'signed_out', 'not_found', 'unreadable', 'uploading_elsewhere'])
+const FATAL = new Set(['unsupported_type', 'photo_too_large', 'video_too_large', 'quota_exceeded', 'album_full', 'guest_limit', 'album_guest_limit', 'blocked', 'read_only', 'uploads_off', 'guest_required', 'signed_out', 'not_found', 'unreadable', 'hash_failed', 'uploading_elsewhere'])
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 /**
@@ -24,8 +25,6 @@ export class Uploader {
   private listeners = new Set<() => void>()
   private running = 0
   private dirty = false
-  private hasher: Worker | null = null
-  private hashing = new Map<string, (sha: string | null) => void>()
   private samples: [number, number][] = []
   private snap: Snapshot = { total: 0, done: 0, duplicate: 0, failed: 0, bytes: 0, sentBytes: 0, active: false, offline: false, speed: 0, entries: [] }
   onSettled?: () => void
@@ -84,16 +83,13 @@ export class Uploader {
       void this.send(e).finally(() => { this.running--; this.touch(); this.pump() })
     }
   }
-  private hash(e: Entry): Promise<string | null> {
-    if (!this.hasher) {
-      this.hasher = new Worker(new URL('./hash.worker.ts', import.meta.url), { type: 'module' })
-      this.hasher.onmessage = ({ data }: MessageEvent<{ id: string; sha: string | null }>) => { this.hashing.get(data.id)?.(data.sha); this.hashing.delete(data.id) }
-    }
-    return new Promise((resolve) => { this.hashing.set(e.id, resolve); this.hasher!.postMessage({ id: e.id, file: e.file }) })
-  }
   private async send(e: Entry) {
     try {
-      if (!e.sha) { const sha = await this.hash(e); if (!sha) throw new ApiError('unreadable', 0); e.sha = sha; if (this.opts.persist) void saveFile({ id: e.id, scope: this.base, blob: e.file, name: e.name, mime: e.mime, sha, at: Date.now() }) }
+      if (!e.sha) {
+        try { e.sha = await hashFile(e.file) }
+        catch (err) { throw new ApiError(err instanceof Unreadable ? 'unreadable' : 'hash_failed', 0) }
+        if (this.opts.persist) void saveFile({ id: e.id, scope: this.base, blob: e.file, name: e.name, mime: e.mime, sha: e.sha, at: Date.now() })
+      }
       e.state = 'sending'; this.touch()
       const [plan] = await api<UploadPlan[]>('POST', `${this.base}/uploads`, { files: [{ id: e.id, name: e.name, size: e.size, mime: e.mime, sha256: e.sha, takenAt: e.takenAt }] })
       if (plan!.action === 'rejected') throw new ApiError(plan!.reason, 400)

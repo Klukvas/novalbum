@@ -53,6 +53,7 @@ errors.video_too_long	Відео задовге. Обріжте його до х
 errors.broken_file	Файл пошкоджений. Збережіть його ще раз і додайте знову.	Plik jest uszkodzony. Zapisz go ponownie i dodaj jeszcze raz.	The file is damaged. Save it again and add it once more.
 errors.processing_failed	Не вдалося обробити файл. Додайте його ще раз.	Nie udało się przetworzyć pliku. Dodaj go jeszcze raz.	We could not process the file. Add it once more.
 errors.unreadable	Телефон не віддав файл. Відкрийте його в галереї й додайте знову.	Telefon nie udostępnił pliku. Otwórz go w galerii i dodaj ponownie.	The phone did not hand over the file. Open it in your gallery and add it again.
+errors.hash_failed	Не вдалося підготувати файл до завантаження. Спробуйте ще раз.	Nie udało się przygotować pliku do przesłania. Spróbuj ponownie.	We could not prepare the file for upload. Try again.
 errors.interrupted	Зв’язок обірвався. Натисніть «Спробувати ще раз».	Połączenie zostało przerwane. Naciśnij „Spróbuj ponownie”.	The connection dropped. Press “Try again”.
 errors.upload_restart	Завантаження застаріло. Додайте файл ще раз.	Przesyłanie wygasło. Dodaj plik jeszcze raz.	The upload expired. Add the file once more.
 errors.size_mismatch	Файл дійшов не повністю. Спробуйте ще раз.	Plik dotarł niekompletny. Spróbuj ponownie.	The file arrived incomplete. Try again.

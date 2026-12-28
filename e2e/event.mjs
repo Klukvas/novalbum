@@ -14,6 +14,79 @@ const login = async (s) => { const d = await desk(); await d.p.goto(`${WEB}/uk/l
 const { shot, seen } = looker('event')
 const flat = (p) => p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
 const steps = {
+  async uploadLayout() {
+    const a = await (await studio()).album(), buffer = await variant(1, { edge: 800 }), issues = []
+    for (const locale of ['uk', 'pl']) {
+      const { c, p, bad } = await phone({ locale, viewport: { width: 360, height: 800 }, reducedMotion: 'reduce' })
+      await c.request.post(`${WEB}/api/g/${a.token}/session`, { data: { name: 'Оля' } })
+      // Keep a finished thumbnail and count next to the failed files without depending on storage.
+      await p.route('**/uploads', (r) => {
+        const [file] = r.request().postDataJSON().files
+        return r.fulfill({ json: [file.name === 'ok.jpg' ? { action: 'done', photoId: file.id, duplicate: true } : { action: 'rejected', reason: 'unreadable' }] })
+      })
+      await p.goto(a.link)
+      const dialog = p.locator('dialog.up')
+      for (const n of [1, 2, 5]) {
+        await p.getByRole('button', { name: locale === 'uk' ? 'Додати фото' : 'Dodaj zdjęcia' }).first().tap()
+        await p.getByTestId('gallery').setInputFiles(Array.from({ length: n + 1 }, (_, i) => ({
+          name: i ? `${i}${'x'.repeat(n === 5 ? 100 : 0)}.jpg` : 'ok.jpg', mimeType: 'image/jpeg', buffer,
+        })))
+        await dialog.locator('.up-done').waitFor({ state: 'attached' })
+        await dialog.locator('.up-cell').waitFor()
+        await dialog.getByRole('alert').nth(n - 1).waitFor()
+        const errors = await dialog.evaluate(async (d, count) => {
+          await document.fonts.ready
+          const boxes = [...d.querySelectorAll('h1, p, button, .up-cell')].map((el) => ({ el, box: el.getBoundingClientRect() }))
+          const problems = []
+          if (d.querySelectorAll('button.link').length !== count) problems.push('missing retry')
+          for (const [i, { el, box }] of boxes.entries()) {
+            if (el.matches('button') && Math.min(box.width, box.height) < 44) problems.push(`small ${el.className}`)
+            for (const other of boxes.slice(0, i)) {
+              const b = other.box, height = Math.min(box.bottom, b.bottom) - Math.max(box.top, b.top)
+              if (height > 0 && box.left < b.right && b.left < box.right) problems.push(`${other.el.className}/${el.className} ${height}px`)
+            }
+          }
+          if (d.scrollWidth > d.clientWidth) problems.push('horizontal overflow')
+          return problems
+        }, n)
+        if (errors.length) issues.push(`${locale}/${n}: ${errors.join(', ')}`)
+        await p.keyboard.press('Escape')
+        await dialog.waitFor({ state: 'hidden' })
+      }
+      issues.push(...bad)
+      await c.close()
+    }
+    ok(!issues.length, `360px upload layout, 1/2/5 failures in uk/pl: ${issues.join('; ')}`)
+  },
+  async uploadHang() {
+    const s = await studio(), a = await s.album(), { c, p, bad } = await phone({ viewport: { width: 360, height: 800 } })
+    await c.request.post(`${WEB}/api/g/${a.token}/session`, { data: { name: 'Оля' } })
+    await p.goto(a.link)
+    await p.getByRole('button', { name: 'Додати фото' }).first().tap()
+    await p.evaluate(() => {
+      const slice = window.File.prototype.slice
+      window.File.prototype.slice = function (...args) {
+        const part = slice.apply(this, args)
+        if (this.name === '2.jpg') {
+          window.File.prototype.slice = slice
+          part.arrayBuffer = async () => { throw new window.DOMException('Read failed', 'NotReadableError') }
+        }
+        return part
+      }
+    })
+    await p.getByTestId('gallery').setInputFiles(await Promise.all([1, 2, 3].map(async (i) => ({
+      name: `${i}.jpg`, mimeType: 'image/jpeg', buffer: await variant(i, { edge: 800 }),
+    }))))
+    const dialog = p.locator('dialog.up')
+    await dialog.getByText('2 фото додано', { exact: false }).waitFor({ timeout: 10_000 })
+    await dialog.getByText('2.jpg', { exact: true }).waitFor()
+    await dialog.getByText('Телефон не віддав файл. Відкрийте його в галереї й додайте знову.').waitFor()
+    ok((await s.settle()).counts.guests === 2, 'the other two guest photos arrived')
+    await dialog.getByRole('button', { name: 'Спробувати ще раз' }).tap()
+    await dialog.getByText('3 фото додано').waitFor()
+    ok((await s.settle()).counts.guests === 3 && await flat(p) && !bad.length, `retry uploads the unreadable photo ${bad}`)
+    await c.close()
+  },
   async wishSelection() {
     const s = await studio(), a = await s.album()
     await s.add('photo.jpg', await variant(21, { edge: 800 })); await s.settle()
