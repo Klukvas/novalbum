@@ -308,7 +308,7 @@ exec 9>&-
 | Ключ | Порядок и последствия |
 | --- | --- |
 | `APP_SECRET` | все фотографы разлогинятся, PIN спросят снова, гости и пары теряют права. Из-за ошибки (см. ниже) гость со старой cookie получает `guest_required`, пока не очистит cookie. Менять только при утечке |
-| `FACES_TOKEN`, `METRICS_TOKEN` | просто применить |
+| `FACES_TOKEN`, `METRICS_TOKEN` | `scripts/github-env.sh` не заменяет уже заданное значение, порядка смены пока нет |
 | `POSTGRES_PASSWORD` | отдельное обслуживание БД, роли и строки подключения с проверкой доступа |
 | `S3_*`, `MEDIA_S3_*` | после отзыва старого ключа ссылки, подписанные им, перестанут работать |
 | `BACKUP_PASSPHRASE` | на месте не меняется: нужен новый пустой бакет (или путь) и новая полная копия; старые копии читаются только старой фразой |
@@ -332,7 +332,7 @@ exec 9>&-
 
 ### Повтор упавших задач
 
-Готового скрипта нет. Команда ниже использует `Queue.retryJobs` из bullmq; **на живой очереди не запускалась**. Имя очереди: `images`, `video`, `exports`, `mail`, `cleanup`, `cron`.
+Готового скрипта нет. Команда ниже использует `Queue.retryJobs` из bullmq; **на живой очереди не запускалась**. Имя очереди: `images`, `video`, `voice`, `imports`, `exports`, `mail`, `cleanup`, `cron`.
 
 ```bash
 dc exec -T worker node -e "const {Queue}=require('bullmq'),R=require('ioredis');const c=new R(process.env.REDIS_URL,{maxRetriesPerRequest:null});const q=new Queue('images',{connection:c});q.retryJobs({state:'failed'}).then(()=>q.close()).then(()=>c.quit())"

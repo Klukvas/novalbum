@@ -11,6 +11,15 @@
 | [Архитектура](docs/ARCHITECTURE.md), [API](docs/API.md), [переменные](docs/ENV.md) | разработчик |
 | [Эксплуатация и аварии](docs/RUNBOOK.md) | тот, кто следит за сервером |
 
+## С чего продолжить
+
+1. Читать по порядку: [STATUS.md](docs/STATUS.md) (что на сайте и что решает владелец), [BACKLOG.md](docs/BACKLOG.md) (открытые задачи), [ARCHITECTURE.md](docs/ARCHITECTURE.md), [design/system/DESIGN.md](design/system/DESIGN.md) перед правкой интерфейса.
+2. Запуск на чистой машине: раздел [«Запуск на своей машине»](#запуск-на-своей-машине) ниже.
+3. Где менять типовое (тарифы, тексты, письма, расписание, схему БД): таблица [«Где менять типовое»](docs/ARCHITECTURE.md#где-менять-типовое).
+4. Путь в прод: push в `main` запускает CI (`.github/workflows/ci.yml`), который проверяет, собирает и выкатывает. Правки только в Markdown и `design/**` CI не запускают, кроме `content/**` и `legal/**`. Коммит с `[skip ci]` тоже не выкатывается; выкатить его позже: Actions → CI → Run workflow или `gh workflow run ci.yml --ref main`.
+5. Откат: Actions → Rollback → Run workflow, пустой тег возвращает предыдущую версию. Подробнее в разделе [«Прод»](#прод) и в [RUNBOOK.md](docs/RUNBOOK.md#откат).
+6. Идеи по продукту: [FEATURES.md](docs/FEATURES.md); решения владельца: [STATUS.md](docs/STATUS.md#решения-за-владельцем).
+
 ## Запуск на своей машине
 
 Нужны Docker, Node 22.12+, pnpm 10, Python 3.12, а также ffmpeg, exiftool и libheif с `heif-convert`. Для тестов плагина Lightroom ещё `lua5.1` и `unzip`.
