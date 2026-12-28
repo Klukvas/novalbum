@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -31,6 +32,23 @@ class ContextTest(Case):
                                input=b"FROM scratch\nCOPY . /\n", check=True, env=dict(os.environ, BUILDX_CONFIG=str(self.tmp / "buildx")), stdout=subprocess.PIPE)
                 expected = {"public", ".env.example"} if folder == ROOT else {"public"}
                 self.assertEqual({str(f.relative_to(dest)) for f in dest.rglob("*") if f.is_file()}, expected)
+
+    def test_owner_execute_bit(self):
+        import runpy
+        driver = runpy.run_path(str(SCRIPTS / "release-driver.py"))
+        for folder in ("scripts", "infra"):
+            (self.tmp / folder).mkdir()
+        for name in ("Caddyfile", "docker-compose.prod.yml"):
+            (self.tmp / "infra" / name).touch()
+        data = self.tmp / "scripts/data"
+        data.touch(mode=0o600)
+        digest = driver["checks"]["script_digest"]
+        with patch("os.access", return_value=False):
+            expected = digest(self.tmp, driver["check"])
+        with patch("os.access", return_value=True):
+            self.assertEqual(digest(self.tmp, driver["check"]), expected)
+            driver["snapshot"](self.tmp, self.tmp / "copy", b"")
+            self.assertEqual((self.tmp / "copy/scripts/data").stat().st_mode & 0o777, 0o600)
 
     def test_dollars(self):
         from release_checks import environment
@@ -345,6 +363,10 @@ def server(args):
     import runpy
     driver = runpy.run_path("release")["main"]
     driver.__globals__.update(ROOT=Path.cwd(), PATH=os.environ["PATH"])
+    # Model server-init's private deploy group on hosts with a shared default group.
+    checks = driver.__globals__["checks"]
+    if "legacy_permissions" in checks:
+        checks["legacy_permissions"].__globals__["private_group"] = lambda path, gid: None
     if Path("matrix").exists():
         driver.__globals__["run"] = fast_shim(driver.__globals__["run"])
     original = os.replace
@@ -451,7 +473,178 @@ exec "{sys.executable}" "$@"
         (self.tmp / "faults").write_text("\n".join(steps))
 
 
+class PermissionTest(Case):
+    def setUp(self):
+        import grp
+        import pwd
+        import release_checks
+        from types import SimpleNamespace
+        super().setUp()
+        self.root = self.tmp.resolve()
+        self.infra = self.root / "infra"
+        self.nested = self.root / "scripts/sub"
+        self.infra.mkdir()
+        self.nested.mkdir(parents=True)
+        self.file = self.nested / "old"
+        self.file.write_text("unchanged")
+        self.env = self.infra / ".env.prod"
+        self.env.write_text(fake("hidden"))
+        self.env.chmod(0o600)
+        self.group = SimpleNamespace(gr_mem=[pwd.getpwuid(os.getuid()).pw_name])
+        self.accounts = [pwd.getpwuid(os.getuid())]
+        self.enterContext(patch.object(grp, "getgrgid", return_value=self.group))
+        self.enterContext(patch.object(pwd, "getpwall", return_value=self.accounts))
+        self.repair = lambda: release_checks.legacy_permissions(self.root)
+        self.stop = release_checks.Stop
+
+    def test_tighten(self):
+        import contextlib
+        import io
+        modes = {self.root: 0o770, self.infra: 0o775, self.nested: 0o775,
+                 self.file: 0o664, self.env: 0o670}
+        unrelated = self.root / "other"
+        unrelated.touch()
+        unrelated.chmod(0o666)
+        for paths in [[p] for p in modes] + [list(modes)]:
+            with self.subTest(paths=paths):
+                for path in paths:
+                    path.chmod(modes[path])
+                with contextlib.redirect_stdout(io.StringIO()) as log:
+                    self.repair()
+                    self.repair()
+                for path in paths:
+                    self.assertEqual(path.stat().st_mode & 0o777, 0o600 if path == self.env else modes[path] & ~0o020)
+                self.assertEqual(unrelated.stat().st_mode & 0o777, 0o666)
+                self.assertEqual(self.env.read_text(), fake("hidden"))
+                self.assertNotIn(".env.prod", log.getvalue())
+                self.assertNotIn("FAKESECRET", log.getvalue())
+                self.assertEqual(len(log.getvalue().splitlines()), len({p if p.is_dir() else p.parent for p in paths}))
+
+    def test_refuse_before_chmod(self):
+        from types import SimpleNamespace
+        import contextlib
+        for reason in ("member", "primary", "owner", "symlink", "hard link", "type", "writable", "readable", "combined"):
+            with self.subTest(reason=reason), contextlib.ExitStack() as stack:
+                self.infra.chmod(0o775)
+                self.env.chmod(0o664 if reason in ("readable", "combined") else 0o660)
+                self.file.chmod(0o666 if reason in ("writable", "combined") else 0o664)
+                if reason in ("member", "combined"):
+                    self.group.gr_mem.append("another")
+                    stack.callback(self.group.gr_mem.pop)
+                if reason in ("primary", "combined"):
+                    self.accounts.append(SimpleNamespace(pw_gid=self.file.stat().st_gid, pw_uid=os.getuid()+1, pw_name="another"))
+                    stack.callback(self.accounts.pop)
+                if reason == "owner":
+                    original = Path.lstat
+                    def foreign(path):
+                        info = original(path)
+                        if path == self.file:
+                            return os.stat_result((*info[:4], os.getuid()+1, *info[5:]))
+                        return info
+                    stack.enter_context(patch.object(Path, "lstat", foreign))
+                if reason in ("symlink", "hard link", "type"):
+                    extra = self.nested / "extra"
+                    if reason == "symlink":
+                        extra.symlink_to(self.infra)
+                    elif reason == "hard link":
+                        extra.hardlink_to(self.file)
+                    else:
+                        os.mkfifo(extra)
+                    stack.callback(extra.unlink)
+                chmod = stack.enter_context(patch("os.chmod"))
+                with self.assertRaises(self.stop) as error:
+                    self.repair()
+                if reason != "combined":
+                    self.assertIn(reason, str(error.exception))
+                self.assertIn(str(self.root), str(error.exception))
+                chmod.assert_not_called()
+                self.assertEqual(self.infra.stat().st_mode & 0o777, 0o775)
+
+    def test_retry_chmod(self):
+        for path in (self.infra, self.nested, self.file):
+            path.chmod(0o775)
+        real, calls = os.chmod, []
+        def interrupted(path, *args, **kwargs):
+            calls.append(path)
+            if len(calls) == 2:
+                raise PermissionError
+            real(path, *args, **kwargs)
+        with patch("os.chmod", interrupted), self.assertRaisesRegex(self.stop, "chmod"):
+            self.repair()
+        self.assertEqual(len(calls), 2)
+        self.repair()
+        for path in (self.infra, self.nested, self.file):
+            self.assertEqual(path.stat().st_mode & 0o777, 0o755)
+
+
 class ReleaseTest(ReleaseFixture):
+    def install_44(self):
+        tools = self.tmp / ".release.tools"
+        tools.mkdir(exist_ok=True)
+        # Shallow CI checkouts still exercise the original two-hard-link layout.
+        history = subprocess.run(["git", "cat-file", "-e", "44deb4a^{commit}"], cwd=ROOT, capture_output=True)
+        for name in ("release-driver.py", "release_checks.py", "deploy.sh", "rollback.sh", "_prod.sh",
+                     "clean-images.sh", "preflight.sh", "creem-products.sh", "restore-check.sh"):
+            path = tools / name
+            if history.returncode:
+                path.write_bytes((SCRIPTS / name).read_bytes() + b"\n# previous version\n")
+            else:
+                path.write_bytes(subprocess.check_output(["git", "show", "44deb4a:scripts/" + name], cwd=ROOT))
+            path.chmod(0o700)
+        release = self.tmp / "release"
+        release.unlink(missing_ok=True)
+        release.hardlink_to(tools / "release-driver.py")
+        return release, release.read_bytes()
+
+    def test_upgrade_legacy(self):
+        release, old = self.install_44()
+        for name in ("infra", "scripts", "infra/.current", "infra/.candidate", "infra/.images", "infra/Caddyfile"):
+            path = self.tmp / name
+            path.chmod(0o775 if path.is_dir() else 0o664)
+        (self.tmp / "scripts/leftover").touch()
+        (self.tmp / "scripts/leftover").chmod(0o664)
+        self.call()
+        self.assertNotEqual(release.read_bytes(), old)
+        self.assertTrue(self.state()["previous"])
+        self.assertEqual((self.tmp / ".release.retired/scripts/leftover").stat().st_mode & 0o777, 0o644)
+        (self.tmp / "infra").chmod(0o775)
+        self.call(success=False)
+        self.assertEqual((self.tmp / "infra").stat().st_mode & 0o777, 0o775)
+
+    def test_incomplete_upgrade(self):
+        release, old = self.install_44()
+        archive = subprocess.check_output(["tar", "cf", "-", "scripts/release-driver.py", "scripts/release_checks.py"],
+                                          cwd=ROOT, env=dict(os.environ, COPYFILE_DISABLE="1"))
+        code = (SCRIPTS / "release_checks.py").read_text() + "\ninstall_tools()"
+        proc = subprocess.run([sys.executable, "-I", "-c", code], cwd=self.tmp, input=archive,
+                              capture_output=True, umask=0o077)
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertEqual(release.read_bytes(), old)
+        self.assertFalse(self.store.exists())
+
+    def test_upgrade_published(self):
+        self.call()
+        before = self.state()
+        release, old = self.install_44()
+        self.call()
+        self.assertNotEqual(release.read_bytes(), old)
+        self.assertEqual(self.state(), before)
+
+    def test_upgrade_pending(self):
+        self.call()
+        before = self.state()
+        release, old = self.install_44()
+        pending = dict(before, pending=before["previous"])
+        write(self.store / "state.json", pending)
+        (self.tmp / "migrating").touch()
+        self.call(success=False)
+        self.assertEqual(self.state(), pending)
+        self.assertEqual(release.read_bytes(), old)
+        (self.tmp / "migrating").unlink()
+        self.assertIn("recovered", self.call())
+        self.assertEqual(self.state(), before)
+        self.assertNotEqual(release.read_bytes(), old)
+
     def test_recovery_before_switch(self):
         for phase in ("migration", "api"):
             with self.subTest(phase):
@@ -498,8 +691,8 @@ class ReleaseTest(ReleaseFixture):
     def test_legacy_modes_and_abandoned_auth(self):
         import fcntl
         source = self.tmp / "infra/Caddyfile"
-        source.chmod(0o664)
-        self.assertIn("chmod", self.call(success=False))
+        source.chmod(0o666)
+        self.assertIn("writable", self.call(success=False))
         source.chmod(0o644)
         auth = self.tmp / ".release.auth.abandoned"
         auth.mkdir(mode=0o700)
@@ -892,11 +1085,15 @@ class ReleaseTest(ReleaseFixture):
         pending = self.state()
         self.assertIsNone(pending["current"])
         self.assertTrue(pending["pending"])
+        release, old = self.install_44()
         self.call(success=False, VARS_JSON='{"LOG_LEVEL":"warn"}')
         self.call("server", "rollback", success=False)
         self.assertEqual(self.state(), pending)
         self.call()
         self.assertEqual(self.state()["current"], pending["pending"])
+        self.assertEqual(release.read_bytes(), old)
+        self.call()
+        self.assertNotEqual(release.read_bytes(), old)
         for service in INFRA:
             self.assertEqual(self.events().count(service), 1)
 
@@ -1268,8 +1465,143 @@ class MachineTest(ReleaseFixture):
         print(f"depth {depth}: {count} prefixes, {len(self.cache)} driver transitions", file=sys.stderr)
 
 
-def ssh_rollback(root, project):
-    """Exercise the saved rollback in the disposable rehearsal network over real SSH."""
+LEGACY_SSH = r"""
+set -euo pipefail
+root=$1 project=$2
+# Use native Linux ownership for repeated GNU tar extractions. Docker Desktop
+# resolves the Caddy and TLS binds against the identical host paths and bytes.
+mkdir -p "$root"
+cp -a /fixture/. "$root/"
+owner=$(stat -c '%u:%g' /fixture)
+useradd -m -U -s /bin/bash deploy
+groupadd docker
+usermod -aG docker deploy
+# Docker Desktop's socket can be owner-only. Forward it to a disposable group socket.
+ssh -fNT -o ExitOnForwardFailure=yes -L /tmp/rehearsal.sock:/var/run/docker.sock 127.0.0.1
+chgrp docker /tmp/rehearsal.sock
+chmod 660 /tmp/rehearsal.sock
+install -d -o deploy -g deploy -m 700 /home/deploy/.ssh
+install -o deploy -g deploy -m 600 /root/.ssh/id_ed25519.pub /home/deploy/.ssh/authorized_keys
+mkdir "$root/local"
+mv "$root"/{infra,scripts,.release.tools} "$root/local/"
+chown -R deploy:deploy "$root"
+chmod 750 "$root"
+printf '%s\n' "$root" > /tmp/root
+printf '%s\n' "$project" > /tmp/project
+# Keep the historical tar, installer, deploy and metadata writers intact. Substitute
+# synthetic settings, local image aliases, project isolation and loopback ports.
+cat > /usr/local/bin/git <<'SH'
+#!/bin/bash
+[ "$*" = "archive HEAD infra scripts .env.example" ] || exit 1
+cat "$(cat /tmp/root)/legacy.tar"
+SH
+cat > /usr/local/bin/ssh <<'SH'
+#!/bin/bash
+set -eu
+root=$(cat /tmp/root)
+cmd=${!#}
+cmd=${cmd//\/opt\/qr-album/$root}
+if [[ "$cmd" = "tar x -C $root" ]]; then
+  cmd="$cmd && cat '$root/local/infra/docker-compose.prod.yml' > '$root/infra/docker-compose.prod.yml'"
+fi
+exec /usr/bin/ssh "${@:1:$#-1}" "umask 0002; export DOCKER_HOST=unix:///tmp/rehearsal.sock COMPOSE_EXTRA='-f $root/overlay.yml' PREFLIGHT_ARGS='-e S3_PUBLIC_ENDPOINT=https://tls:9443 -e MEDIA_URL=https://tls:9444/media -e NODE_TLS_REJECT_UNAUTHORIZED=0'; $cmd"
+SH
+cat > /usr/local/bin/docker <<'SH'
+#!/bin/bash
+set -eu
+project=$(cat /tmp/project)
+case "$*" in
+  "login ghcr.io "*) cat >/dev/null; exit 0 ;;
+  "logout ghcr.io"|"images "*|"image prune -f") exit 0 ;;
+  "volume inspect qr-album_pg") exec /usr/bin/docker volume inspect "${project}_pg" ;;
+  "compose --env-file "*)
+    [[ "$*" != *" pull "* ]] || exit 0
+    [[ "$*" != *" build "* ]] || exit 1
+    shift
+    exec /usr/bin/docker compose -p "$project" "$@" ;;
+  "compose -p $project "*|"compose version"|"volume ls "*|"image inspect "*|"inspect "*|"exec "*|"ps "*) ;;
+  *) exit 1 ;;
+esac
+exec /usr/bin/docker "$@"
+SH
+mv /usr/local/bin/python3 /usr/local/bin/python-real
+cat > /usr/local/bin/python3 <<'SH'
+#!/bin/bash
+set -eu
+root=$(cat /tmp/root)
+if [[ "$1" = */env-render.py && "$2" = --out ]]; then
+  cp "$root/local/infra/.env.prod" "$3"
+  exit
+fi
+if [[ "$1" = ./release ]]; then
+  shift
+  exec python-real -c '
+import runpy, sys
+from pathlib import Path
+main = runpy.run_path("release")["main"]
+main.__globals__.update(ROOT=Path.cwd(), PROJECT=Path("/tmp/project").read_text().strip(),
+                        OVERLAY=Path.cwd() / "overlay.yml")
+sys.exit(main(sys.argv[1:]))' "$@"
+fi
+exec python-real "$@"
+SH
+chmod +x /usr/local/bin/{git,ssh,docker,python3,curl}
+export HOST=127.0.0.1 TOKEN=local SECRETS_JSON='{}' VARS_JSON='{}'
+export SSH_KEY="$(cat /root/.ssh/id_ed25519)" HOST_KEY="$(cat /root/.ssh/known_hosts)"
+export IMAGE_PREFIX="$3" PG_TAG="$4"
+mkdir /tmp/old /tmp/first
+tar xf "$root/legacy.tar" -C /tmp/old
+tar xf "$root/first.tar" -C /tmp/first
+infra_ids() {
+  for service in postgres redis backup; do
+    id=$(/usr/bin/docker ps -q --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.service=$service")
+    /usr/bin/docker inspect -f '{{.Id}} {{.State.StartedAt}}{{println}}{{range .Mounts}}{{println .}}{{end}}' "$id" | sort
+  done
+}
+cd /tmp/old
+TAG=$5 scripts/release.sh
+infra_ids > /tmp/infra
+for _ in $(seq 120); do
+  if /usr/bin/docker exec "$id" pgbackrest --stanza=main --output=json info | grep -q '"type":"full"'; then break; fi
+  sleep 2
+done
+/usr/bin/docker exec "$id" pgbackrest --stanza=main --output=json info | grep -q '"type":"full"'
+su deploy -s /bin/sh -c "umask 0002; mkdir '$root/scripts/earlier'; touch '$root/scripts/earlier/file'"
+TAG=$6 scripts/release.sh
+test "$(cat "$root/infra/.previous")" = "$5"
+test "$(cat "$root/infra/.current")" = "$6"
+test "$(stat -c %a "$root/infra")" = 775
+test "$(stat -c %a "$root/infra/.current")" = 664
+test "$(stat -c %a "$root/infra/.env.prod")" = 600
+cp -a "$root/scripts" "$root/replay"
+cd /tmp/first
+if TAG=$6 scripts/release.sh > /tmp/first.log 2>&1; then exit 1; fi
+grep -F "unsafe permissions: verify ownership, then chmod go-w $root/infra" /tmp/first.log
+test "$root/release" -ef "$root/.release.tools/release-driver.py"
+test ! -e "$root/.releases"
+infra_ids | cmp /tmp/infra -
+# Empty rollback imports L, then stops because no earlier generation has been verified.
+cd /
+mkdir -p /tmp/new/scripts
+cp /qa/*.{sh,py} /tmp/new/scripts/
+cd /tmp/new
+if TAG= scripts/release.sh rollback > /tmp/new.log 2>&1; then exit 1; fi
+cat /tmp/new.log
+grep -q 'no saved previous generation' /tmp/new.log
+test ! "$root/release" -ef "$root/.release.tools/release-driver.py"
+test "$(stat -c %a "$root/.release.retired/scripts/earlier/file")" = 644
+test "$(stat -c %a "$root/infra/.previous")" = 644
+infra_ids | cmp /tmp/infra -
+cmp "$root/infra/Caddyfile" /fixture/infra/Caddyfile
+chown -R "$owner" "$root"
+chmod 700 "$root"
+cp -a "$root/." /fixture/
+echo "SSH legacy import passed, infrastructure unchanged"
+"""
+
+
+def ssh_rehearsal(root, project, *legacy):
+    """Exercise historical rollouts or saved rollback over loopback SSH."""
     import re
     import time
     import uuid
@@ -1277,8 +1609,14 @@ def ssh_rollback(root, project):
     assert re.fullmatch("rehearsal-[a-f0-9]{16}", project)
     assert root.is_absolute() and root != Path("/opt/qr-album") and (root / "overlay.yml").is_file()
     state = root / ".releases/state.json"
-    before = read(state)
-    assert before["previous"] and not before["pending"]
+    if legacy:
+        for name, revision in (("legacy", "7f6cc16"), ("first", "44deb4a")):
+            with (root / (name + ".tar")).open("wb") as out:
+                subprocess.run(["git", "archive", revision, "infra", "scripts", ".env.example"],
+                               cwd=ROOT, stdout=out, check=True)
+    else:
+        before = read(state)
+        assert before["previous"] and not before["pending"]
     image = "rehearsal-sshd-" + uuid.uuid4().hex
 
     def docker_cli(*args, **kwargs):
@@ -1304,6 +1642,8 @@ cat > /usr/local/bin/curl <<'SH'
 exec /usr/bin/curl --connect-to localhost:8443:caddy:8443 "$@"
 SH
 mv /usr/local/bin/docker /usr/bin/docker
+"""
+    session += LEGACY_SSH if legacy else r"""
 cat > /usr/local/bin/docker <<'SH'
 #!/bin/sh
 case "$*" in
@@ -1359,8 +1699,16 @@ echo "SSH disconnected during Caddy replacement"
         docker_cli("build", "-q", "-t", image, "-", input=build)
         server = docker_cli("run", "-d", "--rm", "--network", project + "_default",
                             "-v", "/var/run/docker.sock:/var/run/docker.sock",
-                            "-v", f"{root}:{root}", "-v", f"{SCRIPTS}:/qa:ro", image, "sleep", "590")
-        print(docker_cli("exec", server, "bash", "-ec", session, "test", str(root), project, json.dumps(before), timeout=480))
+                            "-v", f"{root}:{'/fixture' if legacy else root}", "-v", f"{SCRIPTS}:/qa:ro", image, "sleep", "590")
+        if legacy:
+            subprocess.run(["docker", "exec", server, "bash", "-ec", session, "test", str(root), project, *legacy],
+                           timeout=550, check=True)
+            doc = read(state)
+            assert doc["current"] and not doc["pending"] and not doc["previous"]
+            assert read(state.parent / doc["current"] / "images.json")["TAG"] == legacy[-1]
+            return
+        subprocess.run(["docker", "exec", server, "bash", "-ec", session, "test", str(root), project,
+                        json.dumps(before)], timeout=480, check=True)
         for _ in range(270):
             after = read(state)
             if not after["pending"]:
@@ -1376,8 +1724,8 @@ echo "SSH disconnected during Caddy replacement"
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["--ssh-rollback"]:
-        sys.exit(ssh_rollback(Path(sys.argv[2]), sys.argv[3]))
+    if sys.argv[1:2] in (["--ssh-rollback"], ["--ssh-legacy"]):
+        sys.exit(ssh_rehearsal(Path(sys.argv[2]), *sys.argv[3:]))
     if sys.argv[1:2] == ["server"]:
         sys.exit(server(sys.argv[2:]))
     if sys.argv[1:2] == ["docker"]:
