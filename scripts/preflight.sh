@@ -7,4 +7,4 @@ if [ -n "${RELEASE_OVERLAY:-}" ]; then
 else
   set --
 fi
-dc run --rm --no-deps -T "$@" --entrypoint node api dist/preflight.js
+dc --profile tools run --rm --no-deps -T "$@" preflight

@@ -1,8 +1,10 @@
+import { resolve } from 'node:path'
 import { z } from 'zod'
 
 const bool = z.enum(['true', 'false']).default('false').transform((v) => v === 'true')
 const optional = z.string().optional().transform((v) => v || undefined)
 
+const positiveInt = z.coerce.number().int().positive()
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().default(4000),
@@ -42,16 +44,19 @@ const schema = z.object({
   CREEM_WEBHOOK_SECRET: z.string().default('whsec_local'),
   CREEM_LIVE: bool,
   /** JSON map {"start:month":"prod_..."} */
-  CREEM_PRODUCTS: z.string().default('{}').transform((v) => z.record(z.string(), z.string()).parse(JSON.parse(v || '{}'))),
+  CREEM_PRODUCTS: z.string().default('{}').transform((v, ctx) => {
+    try { return JSON.parse(v) as unknown } catch { ctx.addIssue({ code: 'custom', message: 'invalid JSON' }); return z.NEVER }
+  }).pipe(z.record(z.string(), z.string())),
 
   /** Lets photographers move shoots from an open Google Drive folder. Empty: only archives by link. */
   GOOGLE_API_KEY: optional,
   GOOGLE_DRIVE_URL: z.url().default('https://www.googleapis.com/drive/v3'),
   /** Largest archive an import may download. It is kept on the worker's disk while files are read. */
-  IMPORT_MAX_GB: z.coerce.number().default(50),
+  IMPORT_MAX_GB: z.coerce.number().positive().default(50),
   /** Tests only: allows http and private addresses in import links. */
   IMPORT_ALLOW_LOCAL: bool,
 
+  ARCHIVE_MONTHS: positiveInt.default(12),
   ARCHIVE_DRIVER: z.enum(['delete', 'bucket']).default('bucket'),
   FACES_URL: z.url().default('http://127.0.0.1:8100'),
   FACES_TOKEN: z.string().default('dev-faces-token'),
@@ -63,28 +68,43 @@ const schema = z.object({
   CLOUDFLARE_API_TOKEN: optional,
   SENTRY_DSN: optional,
   METRICS_TOKEN: optional,
-  IMAGE_CONCURRENCY: z.coerce.number().default(4),
-  VIDEO_CONCURRENCY: z.coerce.number().default(1),
+  IMAGE_CONCURRENCY: positiveInt.default(4),
+  VIDEO_CONCURRENCY: positiveInt.default(1),
   LOG_LEVEL: z.string().default('info'),
-}).superRefine((v, ctx) => {
-  if (v.NODE_ENV !== 'production') return
-  const need = (ok: unknown, key: string) => { if (!ok) ctx.addIssue({ code: 'custom', path: [key], message: 'required in production' }) }
-  need(!v.APP_SECRET.startsWith('dev-only'), 'APP_SECRET')
-  need(!v.IMPORT_ALLOW_LOCAL, 'IMPORT_ALLOW_LOCAL')
-  need(v.FACES_TOKEN !== 'dev-faces-token', 'FACES_TOKEN')
-  need(v.S3_SECRET_KEY !== 'localsecret123', 'S3_SECRET_KEY')
-  if (v.MEDIA_S3_ENDPOINT) { need(v.MEDIA_S3_ACCESS_KEY, 'MEDIA_S3_ACCESS_KEY'); need(v.MEDIA_S3_SECRET_KEY, 'MEDIA_S3_SECRET_KEY') }
-  // Local stand-ins would give paid plans away and lose every letter without a word.
-  need(v.BILLING_DRIVER === 'creem' || process.env.REHEARSAL === 'yes', 'BILLING_DRIVER')
-  need(v.MAIL_DRIVER === 'brevo' || !v.SMTP_URL.includes('127.0.0.1'), 'MAIL_DRIVER')
-  if (v.MAIL_DRIVER === 'brevo') need(v.BREVO_API_KEY, 'BREVO_API_KEY')
-  if (v.BILLING_DRIVER === 'creem') { need(v.CREEM_API_KEY, 'CREEM_API_KEY'); need(v.CREEM_WEBHOOK_SECRET !== 'whsec_local', 'CREEM_WEBHOOK_SECRET') }
 })
 
-// An empty line in the env file means "use the default", not an empty value.
-const parsed = schema.safeParse(Object.fromEntries(Object.entries(process.env).filter(([, v]) => v !== '')))
+// Only these two compiled entry points may omit the other service's credentials.
+// Preflight, node -e and any unknown entry point validate the complete set.
+export function parseEnv(input: NodeJS.ProcessEnv, entry?: string) {
+  const script = entry && resolve(entry)
+  const api = script === resolve(__dirname, '../../dist/main.js')
+  const worker = script === resolve(__dirname, '../../dist/worker.js')
+  const production = schema.superRefine((v, ctx) => {
+    if (v.NODE_ENV !== 'production') return
+    const need = (ok: unknown, key: string) => { if (!ok) ctx.addIssue({ code: 'custom', path: [key], message: 'required in production' }) }
+    if (!worker) need(!v.APP_SECRET.startsWith('dev-only'), 'APP_SECRET')
+    need(!v.IMPORT_ALLOW_LOCAL, 'IMPORT_ALLOW_LOCAL')
+    need(v.FACES_TOKEN !== 'dev-faces-token', 'FACES_TOKEN')
+    need(v.S3_SECRET_KEY !== 'localsecret123', 'S3_SECRET_KEY')
+    if (v.MEDIA_S3_ENDPOINT) { need(v.MEDIA_S3_ACCESS_KEY, 'MEDIA_S3_ACCESS_KEY'); need(v.MEDIA_S3_SECRET_KEY, 'MEDIA_S3_SECRET_KEY') }
+    // Local stand-ins would give paid plans away and lose every letter without a word.
+    need(v.BILLING_DRIVER === 'creem' || input.REHEARSAL === 'yes', 'BILLING_DRIVER')
+    if (!api) {
+      need(v.MAIL_DRIVER === 'brevo' || !v.SMTP_URL.includes('127.0.0.1'), 'SMTP_URL')
+      if (v.MAIL_DRIVER === 'brevo') need(v.BREVO_API_KEY, 'BREVO_API_KEY')
+    }
+    if (v.BILLING_DRIVER === 'creem') {
+      need(v.CREEM_API_KEY, 'CREEM_API_KEY')
+      if (!worker) need(v.CREEM_WEBHOOK_SECRET !== 'whsec_local', 'CREEM_WEBHOOK_SECRET')
+    }
+  })
+  // An empty line in the env file means "use the default".
+  return production.safeParse(Object.fromEntries(Object.entries(input).filter(([, v]) => v !== '')))
+}
+
+const parsed = parseEnv(process.env, process.argv[1])
 if (!parsed.success) {
-  console.error('Invalid environment:\n' + parsed.error.issues.map((i) => `  ${i.path.join('.')}: ${i.message}`).join('\n'))
+  console.error('Invalid environment:\n' + parsed.error.issues.map((i) => `  ${String(i.path[0])}`).join('\n'))
   process.exit(1)
 }
 export const env = parsed.data

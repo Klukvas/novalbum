@@ -50,9 +50,35 @@ pbpaste | scripts/github-env.sh CREEM_PRODUCTS
 
 Выкатка останавливается до активации и называет имена, если: не хватает обязательного значения; имя задано и секретом, и переменной; секретное имя задано переменной; задана переменная `NEXT_PUBLIC_*` (она вшита в страницы при сборке, менять в `.env.example`); в значении перевод строки, одинарная кавычка (подойдёт типографский апостроф ’), пробел в начале или конце или пробел перед `#`; `MEDIA_S3_ENDPOINT` отличается от `S3_ENDPOINT`, а ключи медиа не заданы отдельно. Лишние имена в environment только перечисляются в журнале.
 
-Новое имя: одна строка в `.env.example` и при необходимости пометка в `scripts/env-prod.spec`; workflow и скрипты не меняются. Обновление с текущим тегом собирает файл по списку из `main`, поэтому имя сначала добавляют, а убирают через релиз, как и столбцы в миграциях.
+Для нового имени добавьте строку в `.env.example`, при необходимости пометку в `scripts/env-prod.spec`, затем укажите потребителей в Compose и обновите проверку в `scripts/test_release.py`. Обновление с текущим тегом собирает файл по списку из `main`, поэтому имя сначала добавляют, а убирают через релиз, как и столбцы в миграциях.
 
 Колонка «Прод»: **код** означает, что без значения в проде процесс не стартует; **да** означает, что процесс стартует, но работать не будет как надо; **нет** означает, что значение по умолчанию годится. Пустая строка равна отсутствию значения (для API и воркера).
+
+## Настройки по сервисам
+
+Compose подставляет значения из закрытого файла поколения только в перечисленные поля. Для сверки используйте [списки в Compose](../infra/docker-compose.prod.yml). Не печатайте полный вывод `config` и `inspect`.
+
+- В группу **бренд** входят `NEXT_PUBLIC_BRAND_NAME`, `NEXT_PUBLIC_BRAND_DOMAIN`, `NEXT_PUBLIC_BRAND_SUPPORT_EMAIL`, `NEXT_PUBLIC_BRAND_ABUSE_EMAIL` и `NEXT_PUBLIC_BRAND_LEGAL_ENTITY`. Их же передают при сборке Node-образов.
+- **Общие настройки** API и воркера включают все `S3_*` и `MEDIA_S3_*` из раздела «Хранилище», `NODE_ENV`, `DATABASE_URL`, `REDIS_URL`, `APP_URL`, `MEDIA_URL`, `FACES_URL`, `FACES_TOKEN`, `FACE_THRESHOLD`, `BILLING_DRIVER`, `CREEM_API_KEY`, `CREEM_LIVE`, `CREEM_PRODUCTS`, `GOOGLE_API_KEY`, `CLOUDFLARE_ZONE_ID`, `CLOUDFLARE_API_TOKEN`, `SENTRY_DSN` и `LOG_LEVEL`.
+- **Страницы** используют `TURNSTILE_SITE_KEY`, `LEGAL_PUBLISHED`, `LEGAL_ADDRESS` и `LEGAL_DATE`.
+
+| Сервис | Настройки |
+| --- | --- |
+| api | Общие, бренд, `PORT`, `APP_SECRET`, `TRUST_PROXY`, `METRICS_TOKEN`, `TURNSTILE_SECRET`, `FACES_EU_ENABLED`, `CREEM_WEBHOOK_SECRET`, `YEARLY_BILLING` |
+| worker | Общие, `NEXT_PUBLIC_BRAND_NAME`, `WORKER_PORT`, `MAIL_DRIVER`, `MAIL_FROM`, `SMTP_URL`, `BREVO_API_KEY`, `IMAGE_CONCURRENCY`, `VIDEO_CONCURRENCY`, `IMPORT_MAX_GB`, `ARCHIVE_DRIVER`, `ARCHIVE_MONTHS` |
+| web | Бренд, страницы, `NODE_ENV`, `PORT`, `HOSTNAME`, `API_URL`, `APP_URL`, `MEDIA_URL`, `S3_PUBLIC_ENDPOINT`, `S3_PATH_STYLE`, `SENTRY_DSN_WEB`, `YEARLY_BILLING`, `BILLING_DRIVER`, `FACES_EU_ENABLED`, `ARCHIVE_MONTHS`, `DEMO_ALBUM_TOKEN`, `GOOGLE_SITE_VERIFICATION`, `BING_SITE_VERIFICATION`, `INDEXNOW_KEY` |
+| faces | `FACES_TOKEN`, `SENTRY_DSN`. Compose фиксирует значения по умолчанию для `FACE_MIN_SCORE`, `FACE_MIN_SIZE`, `ORT_THREADS` |
+| caddy | `APP_HOST`, `ACME_EMAIL` |
+| migrate | `NODE_ENV`, `DATABASE_URL` для Prisma и seed |
+| products | `CREEM_API_KEY`, `NEXT_PUBLIC_BRAND_NAME`, `YEARLY_BILLING` |
+| preflight | Все настройки api и worker, страницы, `APP_HOST`, `POSTGRES_PASSWORD`, `BACKUP_PASSPHRASE`, `BACKUP_PING_URL` и пять параметров `BACKUP_S3_*` для подключения и доступа к бакету |
+| postgres | `POSTGRES_USER`, `POSTGRES_DB`, `POSTGRES_PASSWORD`, `PGDATA` и параметры pgBackRest из группы `x-pg` |
+| backup | `PGDATA`, параметры pgBackRest из `x-pg`, `BACKUP_HOUR`, `BACKUP_PING_URL` |
+| redis | Настройки запуска заданы командой Compose |
+
+Режим production, внутренние адреса, адрес прослушивания web и порты проверок заданы в Compose. Только в репетиции api, worker и preflight получают `REHEARSAL=yes`. Для проверки настроек неизвестная точка входа требует полный набор, как preflight. Число одновременных задач и возраст архива задавайте целыми положительными числами, предел импорта — положительным числом.
+
+Новое поколение должно сохранить `ARCHIVE_DRIVER` и срок `ARCHIVE_MONTHS` текущего поколения. Срок сравнивается по числу месяцев, поэтому `12` и `12.0` равны. Изменение политики архива согласуйте отдельно и запланируйте окно обслуживания. При откате, восстановлении и повторном выборе сохранённого поколения действуют его собственные настройки.
 
 ## Бренд и адреса
 
@@ -83,7 +109,7 @@ pbpaste | scripts/github-env.sh CREEM_PRODUCTS
 | --- | --- | --- | --- | --- |
 | `APP_SECRET` | подпись cookie, PIN-proof; не короче 16 знаков | dev-значение | код | `openssl rand -hex 32` |
 | `FACES_TOKEN` | токен между API/воркером и faces | dev-значение | код | `openssl rand -hex 32` |
-| `METRICS_TOKEN` | доступ к `/api/metrics` | нет | нет (без него метрики 404) | `openssl rand -hex 32` |
+| `METRICS_TOKEN` | доступ к `/api/metrics` | нет | обязателен для выкатки, минимум 32 символа | `openssl rand -hex 32` |
 | `POSTGRES_PASSWORD` | пароль БД | нет | да | `openssl rand -hex 32` |
 | `POSTGRES_USER` | пользователь БД | `app` | нет | |
 | `POSTGRES_DB` | имя БД | `app` | нет | |
@@ -112,7 +138,7 @@ pbpaste | scripts/github-env.sh CREEM_PRODUCTS
 | `ARCHIVE_DRIVER` | `bucket` или `delete` | `bucket` | нет | |
 | `ARCHIVE_MONTHS` | возраст для архива | `12` | нет | |
 
-## Бэкапы (только compose)
+## Бэкапы
 
 | Переменная | Назначение | По умолчанию | Прод | Где взять |
 | --- | --- | --- | --- | --- |
@@ -189,7 +215,7 @@ pbpaste | scripts/github-env.sh CREEM_PRODUCTS
 | `IMAGE_PREFIX`, `PG_TAG` | compose, `_prod.sh` | откуда образы и тег образа базы; ставит GitHub Actions, на сервере хранит `images.json` поколения |
 | `TEST_JOBS` | `scripts/test.sh` | сколько частей тестов сразу |
 | `ENV_FILE` | `scripts/_prod.sh` | путь к файлу выбранного поколения |
-| `APP_ENV_FILE` | compose, ставит `_prod.sh` | `env_file` сервисов |
+| `APP_ENV_FILE` | драйвер и `_prod.sh` | файл поколения для подстановки Compose и совместимости при откате |
 | `API`, `INSECURE_TLS` | `scripts/lib.mjs`, `e2e/kit.mjs` | адрес API для скриптов; игнор TLS в репетиции |
 | `TEST_SLOT` | тесты API | отдельные БД, порты и бакеты |
 

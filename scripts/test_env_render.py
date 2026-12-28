@@ -267,14 +267,19 @@ class ComposeTest(Case):
         self.assertEqual(self.render("--out", str(path), secrets=secrets, variables=variables).returncode, 0)
         proc = subprocess.run(
             ["docker", "compose", "--env-file", str(path), "-f", str(ROOT / "infra/docker-compose.prod.yml"),
-             "config", "--format", "json"],
+             "--profile", "tools", "config", "--format", "json"],
             env={k: os.environ[k] for k in ("PATH", "HOME")} | {"APP_ENV_FILE": str(path)}, capture_output=True, text=True,
         )
         self.assertEqual(proc.returncode, 0, "docker compose config failed")
         self.assertFalse("is not set" in proc.stderr, "missing Compose input")
         services = json.loads(proc.stdout)["services"]
         self.assertTrue(services["api"]["environment"]["CREEM_PRODUCTS"] == CREEM_PRODUCTS, "products differ")
-        self.assertTrue(services["api"]["environment"]["LEGAL_ADDRESS"] == SPACED_ADDRESS, "address differs")
+        for name, service in services.items():
+            env = service.get("environment", {})
+            if name in ("web", "preflight"):
+                self.assertTrue(env["LEGAL_ADDRESS"] == SPACED_ADDRESS, "address differs")
+            else:
+                self.assertNotIn("LEGAL_ADDRESS", set(env))
         key = services["postgres"]["environment"]["PGBACKREST_REPO1_S3_KEY_SECRET"]
         # config prints a literal dollar escaped as $$ so its own output stays valid compose.
         expected = secrets["BACKUP_S3_SECRET_KEY"]

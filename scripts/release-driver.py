@@ -80,13 +80,15 @@ def save(path, data):
 def run(*cmd, env=None, data=b"", timeout=None, label="Docker"):
     remaining = min(timeout or PROBE_TIMEOUT, DEADLINE - time.monotonic())
     require(remaining > 0, "release timeout")
-    with subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                          env=env or BASE) as proc:
+    stderr = subprocess.PIPE if label == "offline" else subprocess.DEVNULL
+    with subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=stderr, env=env or BASE) as proc:
         try:
-            out = proc.communicate(data, timeout=remaining)[0]
+            out, errors = proc.communicate(data, timeout=remaining)
         except BaseException:
             proc.kill()
             raise
+    if proc.returncode and label == "offline":
+        checks["offline_failure"](errors)
     require(proc.returncode == 0, label + " failed")
     return out
 
@@ -95,13 +97,13 @@ def volumes():
     return run("docker", "volume", "ls", "--format", "{{.Name}}", label="volume inventory").decode().splitlines()
 
 
-def install(stage, baseline, data):
+def install(stage, baseline, data, *, standalone=False):
     check(stage, True, 0o700)
     require(re.fullmatch(r"\.incoming\.[A-Za-z0-9_-]+", stage.name), "private staging required")
     target = check(stage / "infra", True) / ".env.prod"
     new = settings(data)
-    for key in ("POSTGRES_USER", "POSTGRES_DB"):
-        require(re.fullmatch(r"[a-zA-Z_][a-zA-Z_0-9]{0,62}", new.get(key) or "app"), "invalid " + key)
+    if standalone:
+        checks["database_names"](new)
     present = PROJECT + "_pg" in volumes()
     if present or os.path.lexists(baseline):
         require(baseline.is_file(), "missing guarded baseline")
@@ -228,6 +230,8 @@ class Generation:
     def tool(self, name, *args):
         env = dict(self.env, RELEASE_PROJECT=PROJECT, RELEASE_BASE=str(ROOT / "infra"),
                    RELEASE_OVERRIDE=str(self.runtime), RELEASE_OVERLAY=str(OVERLAY or ""))
+        if name == "creem-products.sh":
+            checks["tool_service"]("products", self.config["services"], self.values)
         script = check(self.path / "scripts" / name)
         output = run(script, *args, env=env, label=name, timeout=150)
         if name == "creem-products.sh":
@@ -237,10 +241,10 @@ class Generation:
         # Even compose run --no-deps can create every volume in a new project.
         # Use the rendered service environment without creating project resources.
         products = name == "products"
-        service = name if name in self.config["services"] else ("migrate" if products else "api")
+        service = checks["tool_service"](name, self.config["services"], self.values)
         model = self.config["services"][service]
         inputs = model["environment"]
-        require(not BASE.keys() & inputs.keys(), "unexpected tool settings")
+        checks["tool_inputs"](BASE, inputs)
         env = checks["environment"](model, self.values)
         flags = [arg for key in env for arg in ("-e", key)]
         if products:
@@ -256,8 +260,7 @@ class Generation:
             checks["products"](output)
 
     def validate_candidate(self, initial):
-        require(self.values.get("DEPLOY_CONFIRMED") == "yes", "DEPLOY_CONFIRMED required")
-        require(self.values.get("APP_URL"), "APP_URL required")
+        checks["confirmation"](self.values, OVERLAY)
         hook = self.path / "scripts/validate-release.sh"
         if hook.exists() or hook.is_symlink():
             self.tool(hook.name)
@@ -266,7 +269,6 @@ class Generation:
         run("docker", "run", "--rm", "--pull", "never", "--network", "none",
             "-v", f"{self.caddy}:/etc/caddy/Caddyfile:ro", "-e", "APP_HOST", "-e", "ACME_EMAIL",
             self.ids["caddy"], "caddy", "validate", "--config", "/etc/caddy/Caddyfile", env=env, label="caddy")
-        require(OVERLAY or self.values.get("REHEARSAL") != "yes", "unexpected rehearsal settings")
         print("preflight generation", self.path.name, flush=True)
         self.initial_tool("offline")
         if self.values.get("SKIP_PREFLIGHT") != "yes":
@@ -528,6 +530,7 @@ def prepare(proposal, current, previous, token, auth):
                 return saved
     path = STORE / str(uuid.uuid4())
     snapshot(source, path, data)
+    checks["candidate_settings"](path, values, current)
     target = Generation(path, meta)
     target.scripts = scripts
     if current:
@@ -675,6 +678,8 @@ def execute(args, token, auth):
         require(not doc["pending"] and len(args) in (2, 3), "staged generation required")
         target = generation(args[1])
         target.verify_images()
+        if args[1] not in (doc["current"], doc["previous"]):
+            checks["candidate_settings"](target.path, target.values, current)
         if current:
             target.compatible(current)
         require(args[2:] in ([], ["--live"]) and (action == "products" or len(args) == 2), "invalid arguments")
@@ -769,7 +774,7 @@ def main(args):
     require(sys.version_info >= (3, 12), "Python 3.12 required")
     if args[0] == "--install" and Path(__file__).name == "release-driver.py":
         BASE = {"PATH": os.environ["PATH"], "HOME": os.environ["HOME"]}
-        install(Path(args[1]).absolute(), Path(args[2]), sys.stdin.buffer.read())
+        install(Path(args[1]).absolute(), Path(args[2]), sys.stdin.buffer.read(), standalone=True)
         return 0
     if args[0] == "--rehearsal":
         require(Path(__file__).name == "release-driver.py", "local rehearsal only")

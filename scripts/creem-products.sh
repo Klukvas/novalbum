@@ -4,4 +4,4 @@
 #   scripts/creem-products.sh --live    real products, needs the live key
 set -euo pipefail
 source "$(dirname "$0")/_prod.sh"
-dc --profile tools run --rm --no-deps -T -w /app --entrypoint node migrate scripts/creem-products.mjs "$@"
+dc --profile tools run --rm --no-deps -T products "$@"
