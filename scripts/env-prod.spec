@@ -73,3 +73,5 @@ SKIP_PREFLIGHT
 WORKER_MEMORY
 POSTGRES_MEMORY
 PG_SHARED_BUFFERS
+# public key of the visit counter, so a variable; empty means off, and local development leaves it unset (docs/ENV.md)
+METRILARK_KEY

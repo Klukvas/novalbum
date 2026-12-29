@@ -95,7 +95,7 @@ class RendererTest(Case):
         example = [l.split("=", 1)[0] for l in (ROOT / ".env.example").read_text().splitlines() if re.match(r"[A-Z_][A-Z0-9_]*=", l)]
         written = [l.split("=", 1)[0] for l in lines[1:-1]]
         self.assertEqual(written[: len(example)], example)
-        self.assertEqual(written[len(example):], ["SKIP_PREFLIGHT", "WORKER_MEMORY", "POSTGRES_MEMORY", "PG_SHARED_BUFFERS"])
+        self.assertEqual(written[len(example):], ["SKIP_PREFLIGHT", "WORKER_MEMORY", "POSTGRES_MEMORY", "PG_SHARED_BUFFERS", "METRILARK_KEY"])
         self.assertRegex(proc.stderr, r"\d+ names: 13 from secrets, 0 from variables")
 
     def test_r2_derived_values(self) -> None:
@@ -205,6 +205,7 @@ class RendererTest(Case):
         self.assertTrue(all(kinds[n] == ("secret", "no") for n in optional))
         self.assertEqual(kinds["CREEM_PRODUCTS"], ("var", "no"))
         self.assertEqual(kinds["SKIP_PREFLIGHT"], ("var", "no"))
+        self.assertEqual(kinds["METRILARK_KEY"], ("var", "no"))
         for name, value in (("CREEM_PRODUCTS", CREEM_PRODUCTS), ("LEGAL_ADDRESS", SPACED_ADDRESS)):
             self.assertEqual(self.render("--check", name, stdin=value).returncode, 0)
         for name, value in (("LEGAL_ADDRESS", "O'Brien"), ("APP_URL", ""), ("NEXT_PUBLIC_BRAND_NAME", "Zqv-brand"),
@@ -225,6 +226,17 @@ class RendererTest(Case):
                 self.assertEqual(proc.returncode, 1, value)
                 self.assertIn(f"{name} not saved: the value has the wrong format", proc.stderr)
                 self.assertNotIn(value, proc.stdout + proc.stderr)
+
+    def test_metrilark_key_shape(self) -> None:
+        body = "0123456789abcdefghjkmnpqrstvwxyz0"
+        for value in (f"mlk_prod_pk_{body}", f"mlk_stg_pk_{body}", f"mlk_prod_pk_{body.upper()}"):
+            self.assertEqual(self.render("--check", "METRILARK_KEY", stdin=value).returncode, 0, value)
+        for value in (f"{SENTINEL}-key", f"mlk_prod_pk_{SENTINEL}", f"mlk_prod_pk_{body[1:]}", f"mlk_prod_pk_{body}0", f"mlk_dev_pk_{body}",
+                      f"mlk_prod_dt_{body}", f"mlk_prod_pk_{body[1:]}u", f"mlk_prod_pk_{body}#{SENTINEL}"):
+            proc = self.render("--check", "METRILARK_KEY", stdin=value)
+            self.assertEqual(proc.returncode, 1, value)
+            self.assertIn("METRILARK_KEY not saved: the value has the wrong format", proc.stderr)
+            self.assertNotIn(value, proc.stdout + proc.stderr)
 
     def test_r12_environment_input_errors_hold_no_value(self) -> None:
         cases = [({"env": {"SECRETS_JSON": f'{{"A": "{fake("broken")}"'}, "variables": {}}, "not valid JSON"),
