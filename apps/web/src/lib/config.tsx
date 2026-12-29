@@ -1,15 +1,21 @@
 'use client'
 import { createContext, useContext, useEffect, type ReactNode } from 'react'
+import { fromOwnScript } from '@app/shared/dist/report'
+import { report } from './report'
 
 export interface RuntimeConfig { media: string; brand: { name: string; domain: string; supportEmail: string; abuseEmail: string; legalEntity: string }; turnstile: string | null; sentry: string | null; yearly: boolean; demo: string | null; fakeBilling: boolean; legal: boolean; facesEu: boolean }
 const Ctx = createContext<RuntimeConfig | null>(null)
 export const useConfig = () => useContext(Ctx)!
 export function ConfigProvider({ value, children }: { value: RuntimeConfig; children: ReactNode }) {
   useEffect(() => {
-    if (!value.sentry) return
-    // Loaded after the page is usable, so monitoring never delays the first photo.
-    const t = setTimeout(() => void import('@sentry/browser').then((s) => s.init({ dsn: value.sentry!, sendDefaultPii: false, beforeSend: (e) => { if (e.request?.url) e.request.url = e.request.url.replace(/\/(a|live|download|unsubscribe)\/[^/?#]+/, '/$1/[token]').split('?')[0]!; return e } })), 4000)
-    return () => clearTimeout(t)
+    const dsn = value.sentry
+    if (!dsn) return
+    // Only our own scripts: extensions and other sites' code also raise errors on the page.
+    const onError = (e: ErrorEvent) => { if (e.filename?.startsWith(`${location.origin}/_next/`)) report(dsn, e.error, 'error') }
+    const onRejection = (e: PromiseRejectionEvent) => { if (fromOwnScript(e.reason, location.origin)) report(dsn, e.reason, 'rejection') }
+    addEventListener('error', onError)
+    addEventListener('unhandledrejection', onRejection)
+    return () => { removeEventListener('error', onError); removeEventListener('unhandledrejection', onRejection) }
   }, [value.sentry])
   return <Ctx value={value}>{children}</Ctx>
 }

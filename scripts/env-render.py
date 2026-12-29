@@ -37,6 +37,9 @@ NOT_SETTINGS = {"DEPLOY_SSH_KEY", "DEPLOY_HOST", "DEPLOY_HOST_KEY", "DEPLOY_ENAB
 # The media keys default to the storage keys, which only works when both point at the same account.
 MEDIA_KEYS = ("MEDIA_S3_ACCESS_KEY", "MEDIA_S3_SECRET_KEY")
 MEDIA_ENDPOINTS = ("MEDIA_S3_ENDPOINT", "S3_ENDPOINT")
+# Values the services ignore when malformed: refusing them at entry is the only place the owner hears of it.
+SENTRY_DSN_RE = re.compile(r"https://[0-9a-f]{32}@o\d+\.ingest(\.[a-z]{2})?\.sentry\.io/\d+")
+FORMATS = {"SENTRY_DSN": SENTRY_DSN_RE, "SENTRY_DSN_WEB": SENTRY_DSN_RE}
 
 # Which name was being handled when something unexpected broke: the crash report names it instead of quoting data.
 _current_name = ""
@@ -303,7 +306,11 @@ def run_check(entries: list[Entry], name: str) -> int:
     if not value:
         return reject("the value is empty")
     problem = value_problem(value)
-    return reject(f"the value {problem}") if problem else 0
+    if problem:
+        return reject(f"the value {problem}")
+    if name in FORMATS and not FORMATS[name].fullmatch(value):
+        return reject("the value has the wrong format, see docs/ENV.md")
+    return 0
 
 
 def run_spec(entries: list[Entry]) -> int:

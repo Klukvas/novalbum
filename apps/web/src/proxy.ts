@@ -1,10 +1,11 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { sentryDsn } from '@app/shared/dist/report'
 
 const origin = (v: string | undefined) => { try { return v ? new URL(v).origin : '' } catch { return '' } }
 /** Per-request nonce CSP. Hosts come from runtime env, so one image works in every environment. */
 export function proxy(req: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64')
-  const media = origin(process.env.MEDIA_URL ?? 'http://127.0.0.1:9000'), s3 = origin(process.env.S3_PUBLIC_ENDPOINT ?? 'http://127.0.0.1:9000'), sentry = origin(process.env.SENTRY_DSN_WEB)
+  const media = origin(process.env.MEDIA_URL ?? 'http://127.0.0.1:9000'), s3 = origin(process.env.S3_PUBLIC_ENDPOINT ?? 'http://127.0.0.1:9000'), sentry = origin(sentryDsn(process.env.SENTRY_DSN_WEB) ?? undefined)
   const s3Wild = process.env.S3_PATH_STYLE === 'false' && s3 ? s3.replace('://', '://*.') : ''
   const turnstile = process.env.TURNSTILE_SITE_KEY ? 'https://challenges.cloudflare.com' : ''
   const dev = process.env.NODE_ENV === 'development'

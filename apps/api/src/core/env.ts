@@ -1,5 +1,6 @@
 import { resolve } from 'node:path'
 import { z } from 'zod'
+import { sentryDsn } from '@app/shared'
 
 const bool = z.enum(['true', 'false']).default('false').transform((v) => v === 'true')
 const optional = z.string().optional().transform((v) => v || undefined)
@@ -66,7 +67,8 @@ const schema = z.object({
   TURNSTILE_SECRET: optional,
   CLOUDFLARE_ZONE_ID: optional,
   CLOUDFLARE_API_TOKEN: optional,
-  SENTRY_DSN: optional,
+  /** A malformed value counts as empty, so it never reaches the SDK. */
+  SENTRY_DSN: z.string().optional().transform((v) => sentryDsn(v) ?? undefined),
   METRICS_TOKEN: optional,
   IMAGE_CONCURRENCY: positiveInt.default(4),
   VIDEO_CONCURRENCY: positiveInt.default(1),
