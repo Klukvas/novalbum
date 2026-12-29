@@ -39,7 +39,9 @@ MEDIA_KEYS = ("MEDIA_S3_ACCESS_KEY", "MEDIA_S3_SECRET_KEY")
 MEDIA_ENDPOINTS = ("MEDIA_S3_ENDPOINT", "S3_ENDPOINT")
 # Values the services ignore when malformed: refusing them at entry is the only place the owner hears of it.
 SENTRY_DSN_RE = re.compile(r"https://[0-9a-f]{32}@o\d+\.ingest(\.[a-z]{2})?\.sentry\.io/\d+")
-FORMATS = {"SENTRY_DSN": SENTRY_DSN_RE, "SENTRY_DSN_WEB": SENTRY_DSN_RE}
+# The shape metrilarkKey() in packages/shared/src/visits.ts accepts.
+METRILARK_KEY_RE = re.compile(r"mlk_(prod|stg)_pk_[0-9a-hjkmnp-tv-z]{33}", re.IGNORECASE)
+FORMATS = {"SENTRY_DSN": SENTRY_DSN_RE, "SENTRY_DSN_WEB": SENTRY_DSN_RE, "METRILARK_KEY": METRILARK_KEY_RE}
 
 # Which name was being handled when something unexpected broke: the crash report names it instead of quoting data.
 _current_name = ""

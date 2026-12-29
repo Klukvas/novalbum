@@ -36,7 +36,7 @@ Smoke не проверяет ключи хранилища, почты и пл�
 | `generated` | наш секрет, `scripts/github-env.sh` создаёт его один раз (`openssl rand -hex 32`); всегда обязателен |
 | `prod=ЗНАЧЕНИЕ` | значение для прода, если ничего не задано. `{{ИМЯ}}` подставляет другое значение, например `DATABASE_URL` собирается из пароля |
 
-Обязательных 13: пять наших (`APP_SECRET`, `FACES_TOKEN`, `METRICS_TOKEN`, `POSTGRES_PASSWORD`, `BACKUP_PASSPHRASE`) и восемь ключей сервисов (`S3_ACCESS_KEY`, `S3_SECRET_KEY`, `CLOUDFLARE_API_TOKEN`, `BACKUP_S3_ACCESS_KEY`, `BACKUP_S3_SECRET_KEY`, `BREVO_API_KEY`, `CREEM_API_KEY`, `CREEM_WEBHOOK_SECRET`). Необязательные секреты: `DATABASE_URL`, `MEDIA_S3_ACCESS_KEY`, `MEDIA_S3_SECRET_KEY` (по умолчанию равны `S3_*`), `BACKUP_PING_URL`, `SMTP_URL`, `GOOGLE_API_KEY`, `TURNSTILE_SECRET`, `SENTRY_DSN`, `SENTRY_DSN_WEB`. Всё остальное открытые переменные: адреса, бакеты, `CREEM_PRODUCTS`, `LEGAL_*`, `DEMO_ALBUM_TOKEN`, `INDEXNOW_KEY`.
+Обязательных 13: пять наших (`APP_SECRET`, `FACES_TOKEN`, `METRICS_TOKEN`, `POSTGRES_PASSWORD`, `BACKUP_PASSPHRASE`) и восемь ключей сервисов (`S3_ACCESS_KEY`, `S3_SECRET_KEY`, `CLOUDFLARE_API_TOKEN`, `BACKUP_S3_ACCESS_KEY`, `BACKUP_S3_SECRET_KEY`, `BREVO_API_KEY`, `CREEM_API_KEY`, `CREEM_WEBHOOK_SECRET`). Необязательные секреты: `DATABASE_URL`, `MEDIA_S3_ACCESS_KEY`, `MEDIA_S3_SECRET_KEY` (по умолчанию равны `S3_*`), `BACKUP_PING_URL`, `SMTP_URL`, `GOOGLE_API_KEY`, `TURNSTILE_SECRET`, `SENTRY_DSN`, `SENTRY_DSN_WEB`. Всё остальное открытые переменные: адреса, бакеты, `CREEM_PRODUCTS`, `LEGAL_*`, `DEMO_ALBUM_TOKEN`, `INDEXNOW_KEY`, `METRILARK_KEY`.
 
 Задаются со своего компьютера, значение уходит в `gh` через stdin и нигде не печатается:
 
@@ -66,7 +66,7 @@ Compose подставляет значения из закрытого файл
 | --- | --- |
 | api | Общие, бренд, `PORT`, `APP_SECRET`, `TRUST_PROXY`, `METRICS_TOKEN`, `TURNSTILE_SECRET`, `FACES_EU_ENABLED`, `CREEM_WEBHOOK_SECRET`, `YEARLY_BILLING` |
 | worker | Общие, `NEXT_PUBLIC_BRAND_NAME`, `WORKER_PORT`, `MAIL_DRIVER`, `MAIL_FROM`, `SMTP_URL`, `BREVO_API_KEY`, `IMAGE_CONCURRENCY`, `VIDEO_CONCURRENCY`, `IMPORT_MAX_GB`, `ARCHIVE_DRIVER`, `ARCHIVE_MONTHS` |
-| web | Бренд, страницы, `NODE_ENV`, `PORT`, `HOSTNAME`, `API_URL`, `APP_URL`, `MEDIA_URL`, `S3_PUBLIC_ENDPOINT`, `S3_PATH_STYLE`, `SENTRY_DSN_WEB`, `YEARLY_BILLING`, `BILLING_DRIVER`, `FACES_EU_ENABLED`, `ARCHIVE_MONTHS`, `DEMO_ALBUM_TOKEN`, `GOOGLE_SITE_VERIFICATION`, `BING_SITE_VERIFICATION`, `INDEXNOW_KEY` |
+| web | Бренд, страницы, `NODE_ENV`, `PORT`, `HOSTNAME`, `API_URL`, `APP_URL`, `MEDIA_URL`, `S3_PUBLIC_ENDPOINT`, `S3_PATH_STYLE`, `SENTRY_DSN_WEB`, `METRILARK_KEY`, `YEARLY_BILLING`, `BILLING_DRIVER`, `FACES_EU_ENABLED`, `ARCHIVE_MONTHS`, `DEMO_ALBUM_TOKEN`, `GOOGLE_SITE_VERIFICATION`, `BING_SITE_VERIFICATION`, `INDEXNOW_KEY` |
 | faces | `FACES_TOKEN`, `SENTRY_DSN`. Compose фиксирует значения по умолчанию для `FACE_MIN_SCORE`, `FACE_MIN_SIZE`, `ORT_THREADS` |
 | caddy | `APP_HOST`, `ACME_EMAIL` |
 | migrate | `NODE_ENV`, `DATABASE_URL` для Prisma и seed |
@@ -201,6 +201,7 @@ Compose подставляет значения из закрытого файл
 | `TURNSTILE_SECRET` | проверка на сервере | нет | нет. Секрет без site key отклонит всех новых гостей | Turnstile |
 | `SENTRY_DSN` | ошибки API, воркера, faces. Порядок включения ниже | нет | нет | Sentry, проект Node |
 | `SENTRY_DSN_WEB` | ошибки браузера, тот же порядок | нет | нет | Sentry, проект Browser |
+| `METRILARK_KEY` | подсчёт посещений публичных страниц (web). Выключен, пока не выполнены условия ниже | нет | нет | Metrilark, публичный ключ проекта |
 | `LOG_LEVEL` | уровень логов | `info` | нет | |
 | `IMAGE_CONCURRENCY` | параллельных задач картинок | `4` | нет | по числу ядер; в проде `4` из `scripts/env-prod.spec`, после смены сервера задайте переменной |
 | `VIDEO_CONCURRENCY` | параллельных видео | `1` | нет | |
@@ -213,9 +214,24 @@ Compose подставляет значения из закрытого файл
 
 Порядок для владельца:
 1. Задавать DSN можно только тогда, когда и текущая версия, и предыдущее сохранённое поколение (на него идёт автоматический откат) уже собирают отчёт по списку разрешённых полей. Это значит: после второй выкатки, считая выкатку с этим разделом.
-2. Пока DSN задан, не применяйте свежие настройки к более старой версии (Actions → Rollback с её тегом). Откат с пустым тегом берёт сохранённые настройки того поколения и безопасен.
+2. Пока DSN задан, не применяйте свежие настройки к более старой версии. Свежие настройки применяет только Actions → Rollback с текущим тегом (`scripts/release-driver.py`), поэтому, если после отката работает версия без этого раздела, не запускайте Rollback с её тегом: теперь он текущий. Откат с пустым тегом или с тегом предыдущего поколения берёт сохранённые настройки того поколения и безопасен.
 3. В обоих проектах Sentry: хранение IP-адресов выключено, стандартные фильтры данных (default scrubbers) включены, Allowed Domains остаются `*`, потому что у студий свои домены.
 4. `scripts/github-env.sh SENTRY_DSN SENTRY_DSN_WEB`, затем выкатка: следующий пуш в `main` или Actions → Rollback с текущим тегом.
+
+### Metrilark
+
+Подсчёт посещений публичных страниц. Сейчас выключен. Код включает его, только когда выполнены все три условия:
+1. `METRILARK_KEY` задан и имеет вид `mlk_prod_pk_…` или `mlk_stg_pk_…`: после префикса 33 знака, цифры и латинские буквы без `i`, `l`, `o`, `u`. `github-env.sh` не сохранит значение другого вида, а web считает такое значение пустым.
+2. `LEGAL_PUBLISHED=true`.
+3. Во всех трёх `legal/{uk,pl,en}/privacy-policy.md` есть слово «Metrilark». Тексты политики и панели cookie меняются только по решению владельца.
+
+Пока хотя бы одно условие не выполнено, страница и Content-Security-Policy такие же, как без ключа (кроме nonce). Ключ публичный, поэтому это открытая переменная, а не секрет. В `.env.example` этого имени нет, оно объявлено только в `scripts/env-prod.spec`. При локальной разработке его не задают. Compose передаёт его только в web.
+
+Где считается. Только на основном домене (`APP_URL`). Только в документе, который открылся с адреса `/{uk|pl|en}`, `/{l}/blog`, `/{l}/blog/{slug}`, `/{l}/for/{slug}`, `/{l}/privacy`, `/{l}/terms` или `/{l}/dpa` без параметра `ref`. Только если браузер не прислал Do Not Track или Global Privacy Control. Альбомы, live, скачивание, отписка, вход и регистрация, студия, уведомления и домены студий не считаются никогда. Если документ открылся с другого адреса, скрипт не загружается вовсе, даже после перехода на публичную страницу. Решение принимает `proxy.ts` через `packages/shared/src/visits.ts`. Он же добавляет `https://in.metrilark.com` в `script-src` и `connect-src`, и только при загрузке такой страницы, а не для запросов RSC и prefetch.
+
+Скрипт работает в ручном режиме. Сайт отправляет один просмотр на каждый разрешённый адрес, в том числе при переходе внутри сайта. На другие адреса сайт ничего не отправляет. Адрес и хэш скрипта (`integrity`, версия 0.2.0) зашиты в код: если поставщик изменит файл, браузер его не загрузит. Сам скрипт в ручном режиме отправляет ещё два вида событий. Первое: `engagement`. Проверено на настоящем скрипте: это миллисекунды от последнего посчитанного просмотра до момента, когда вкладку скрывают или закрывают, или до следующего посчитанного просмотра. Если посетитель ушёл переходом внутри сайта на страницу, которая не считается (вход, студия), её время тоже входит в это число. Событие уходит, когда вкладку скрывают или закрывают, когда посетитель уходит с полной загрузкой страницы, и вместе со следующим посчитанным просмотром. В нём есть id события, id просмотра, время и миллисекунды; адреса, заголовка и кодов нет. Своими настройками сайт его не выключит, поэтому до включения счётчика о нём должен говорить текст политики конфиденциальности. Второе: диагностический просмотр, если адрес открыт с `#mlk_diag=<токен>`.
+
+Включение (владелец): решение по текстам, затем `scripts/github-env.sh METRILARK_KEY` и выкатка. Выключение: `gh variable delete METRILARK_KEY --env production` и выкатка, или `LEGAL_PUBLISHED=false`.
 
 ## Служебные (скрипты и тесты)
 
