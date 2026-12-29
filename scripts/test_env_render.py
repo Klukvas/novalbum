@@ -214,6 +214,18 @@ class RendererTest(Case):
             self.assertIn(f"{name} not saved", proc.stderr)
             self.assertNotIn(value or "\0", proc.stderr)
 
+    def test_sentry_dsn_shape(self) -> None:
+        key = "ab" * 16
+        for name in ("SENTRY_DSN", "SENTRY_DSN_WEB"):
+            for value in (f"https://{key}@o4508123.ingest.de.sentry.io/4508123456789", f"https://{key}@o1.ingest.sentry.io/2"):
+                self.assertEqual(self.render("--check", name, stdin=value).returncode, 0, value)
+            for value in (f"{SENTINEL}-dsn", f"https://{SENTINEL.lower()}@o1.ingest.de.sentry.io/2", f"http://{key}@o1.ingest.de.sentry.io/2",
+                          f"https://{key}@o1.ingest.de.sentry.io.{SENTINEL}.test/2", f"http://{key}@127.0.0.1:9999/{SENTINEL}"):
+                proc = self.render("--check", name, stdin=value)
+                self.assertEqual(proc.returncode, 1, value)
+                self.assertIn(f"{name} not saved: the value has the wrong format", proc.stderr)
+                self.assertNotIn(value, proc.stdout + proc.stderr)
+
     def test_r12_environment_input_errors_hold_no_value(self) -> None:
         cases = [({"env": {"SECRETS_JSON": f'{{"A": "{fake("broken")}"'}, "variables": {}}, "not valid JSON"),
                  ({"variables": {}}, "SECRETS_JSON is not set"),
