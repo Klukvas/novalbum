@@ -11,12 +11,13 @@ from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 
 from engine import VERSION, Engine, crop
+from report_limit import ReportLimit
 
 # The same shapes as sentryDsn() in packages/shared: any other value counts as empty.
 DSN = re.compile(r"https://[0-9a-f]{32}@o\d+\.ingest(\.[a-z]{2})?\.sentry\.io/\d+|http://[0-9a-f]{32}@(127\.0\.0\.1|localhost):\d{2,5}/\d+")
 
 
-def before_send(event: dict, _hint: dict) -> dict | None:
+def scrub(event: dict) -> dict | None:
     """Rebuilds the event from an allow-list: no request, texts or values, only where an error of which type happened."""
     values = (event.get("exception") or {}).get("values") or []
     if not values:
@@ -40,6 +41,13 @@ def before_send(event: dict, _hint: dict) -> dict | None:
         "contexts": {"runtime": {k: runtime[k] for k in ("name", "version") if k in runtime}},
         "exception": {"values": [exception(v) for v in values]},
     }
+
+
+limit = ReportLimit()
+
+
+def before_send(event: dict, _hint: dict) -> dict | None:
+    return limit(scrub(event))
 
 
 if DSN.fullmatch(os.environ.get("SENTRY_DSN", "")):
