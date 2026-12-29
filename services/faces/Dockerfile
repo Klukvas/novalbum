@@ -2,7 +2,7 @@ FROM python:3.12-slim
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY engine.py main.py ./
+COPY engine.py main.py report_limit.py ./
 COPY models ./models
 USER nobody
 EXPOSE 8100

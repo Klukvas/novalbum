@@ -34,7 +34,7 @@ if sys.argv[1] == "init-fails":
         raise ValueError("bad value " + __import__("os").environ["SENTRY_DSN"])
     sentry_sdk.init = boom
 import main
-if sys.argv[1] == "request":
+if sys.argv[1] in ("request", "repeat"):
     scope = {{"type": "http", "asgi": {{"version": "3.0"}}, "http_version": "1.1", "method": "POST", "scheme": "http", "path": "/detect",
              "raw_path": b"/detect", "query_string": b"crops=1&email={EMAIL}", "root_path": "", "client": ({IP!r}, 1234), "server": ("faces", 8100),
              "headers": [(b"authorization", b"Bearer {TOKEN}"), (b"cookie", {COOKIE!r}.encode()), (b"x-forwarded-for", b"{IP}"),
@@ -49,6 +49,12 @@ if sys.argv[1] == "request":
         asyncio.run(main.app(scope, receive, send))
     except RuntimeError:
         pass
+    for _ in range(7 if sys.argv[1] == "repeat" else 0):
+        body.append({{"type": "http.request", "body": b"FACEBYTES", "more_body": False}})
+        try:
+            asyncio.run(main.app(scope, receive, send))
+        except RuntimeError:
+            pass
     sentry_sdk.flush(5)
     print(json.dumps({{"status": sent[0]["status"]}}))
 else:
@@ -110,3 +116,10 @@ def test_failed_init_never_stops_the_service(ingest) -> None:
     proc = run("init-fails", ingest[0])
     assert (proc.returncode, proc.stdout, proc.stderr) == (0, "", "")
     assert ingest[1] == []
+
+
+def test_same_error_raised_8_times_sends_5_events(ingest) -> None:
+    dsn, bodies = ingest
+    proc = run("repeat", dsn)
+    assert proc.returncode == 0, proc.stderr
+    assert len(bodies) == 5

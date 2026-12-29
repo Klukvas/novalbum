@@ -148,3 +148,13 @@ Sentry.flush(5000).then(() => Sentry.close(2000))`)
   expect(frames.map((f) => f.filename)).toEqual(['[other]', '[other]', '[other]', 'dist/guest/guest.controller.js'])
   expect(sent[0]!.raw).not.toContain(app)
 })
+
+test('the same error raised 8 times sends 5 events', async () => {
+  const { code, out } = await run('worker', { NODE_ENV: 'development', SENTRY_DSN: `http://${hex}@127.0.0.1:${port}/1` }, `
+const fail = (n) => { try { throw new Error('job ' + n + ' failed') } catch (err) { capture(err, { queue: 'photos', job: 'process' }) } }
+for (let n = 0; n < 8; n++) fail(n)
+Sentry.flush(5000).then(() => Sentry.close(2000))`)
+  expect(code, out).toBe(0)
+  await new Promise((ok) => setTimeout(ok, 200))
+  expect(envelopes().filter((e) => e.items.some((i) => i.type === 'event'))).toHaveLength(5)
+})
