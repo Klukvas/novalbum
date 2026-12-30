@@ -32,7 +32,7 @@ export async function startWorkers() {
       if ((name === 'images' && job?.name === 'thumb') || name === 'video') void images.fail((job!.data as { photoId: string }).photoId, 'processing_failed')
       if (name === 'voice') void voice.fail((job!.data as { id: string }).id)
       if (name === 'imports') void imports.finish((job!.data as { id: string }).id, { status: 'FAILED', error: 'import_failed' })
-      if (name === 'exports') void db.export.updateMany({ where: { id: (job!.data as { id: string }).id }, data: { status: 'FAILED' } })
+      if (name === 'exports' && job) void db.export.updateMany({ where: { status: { in: ['QUEUED', 'RUNNING'] }, id: (job.data as { id: string }).id }, data: { status: 'FAILED' } }).catch((error) => capture(error, { queue: name, job: job.name, id: job.id }))
     })
     w.on('error', (err) => log.error({ err, queue: name }, 'worker error'))
     return w

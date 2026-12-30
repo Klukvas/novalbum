@@ -1,6 +1,6 @@
 import { brand as product } from '@app/config'
 import { PAPER, safeAccent, type Locale } from '@app/shared'
-import { mailCopy } from './copy'
+import { deletionSubscription, mailCopy } from './copy'
 
 export type MailKind = keyof (typeof mailCopy)['en']
 export type MailData = Record<string, string | number | null | undefined>
@@ -9,6 +9,7 @@ const fill = (s: string, d: MailData, html: boolean) => s.replace(/\{(\w+)\}/g, 
 
 /** One quiet layout: studio name, a sentence, one button. Photographer's accent, tables for old clients. */
 export function renderMail(kind: MailKind, locale: Locale, d: MailData, look: { name: string; accent?: string | null }, footer?: { unsubscribe?: string }) {
+  if (kind === 'deletion' && d.subscribed) d = { ...d, subscription: deletionSubscription[locale] }
   const c = mailCopy[locale][kind], common = mailCopy[locale]
   const { accent, onAccent } = safeAccent(look.accent ?? '#171513', PAPER)
   const lines = c.body.map((l) => fill(l, d, true)).filter((l) => l.trim())

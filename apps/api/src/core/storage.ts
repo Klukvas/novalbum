@@ -9,6 +9,7 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import { createWriteStream } from 'node:fs'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
+import { sign } from './crypto'
 import { env } from './env'
 import { log } from './log'
 
@@ -33,13 +34,22 @@ export class Storage {
     })
   }
 
-  async put(bucket: Bucket, Key: string, Body: Buffer | Readable, ContentType: string) {
+  async put(bucket: Bucket, Key: string, Body: Buffer | Readable, ContentType: string, source?: string, IfNoneMatch?: '*') {
     const CacheControl = bucket === 'media' ? IMMUTABLE : undefined
-    if (Buffer.isBuffer(Body)) await this.of(bucket).send(new PutObjectCommand({ Bucket: names[bucket], Key, Body, ContentType, CacheControl }))
-    else await new Upload({ client: this.of(bucket), params: { Bucket: names[bucket], Key, Body, ContentType, CacheControl }, partSize: 16 << 20, queueSize: 3 }).done()
+    // Authenticate the source independently of how the S3 provider handles unsigned metadata headers.
+    const Metadata = source ? { 'source-sha256': source, 'source-signature': sign(`original:${Key}:${source}`) } : undefined
+    const params = { Bucket: names[bucket], Key, Body, ContentType, CacheControl, Metadata, IfNoneMatch }
+    if (Buffer.isBuffer(Body)) await this.of(bucket).send(new PutObjectCommand(params))
+    else await new Upload({ client: this.of(bucket), params, partSize: 16 << 20, queueSize: 3 }).done()
   }
-  async stream(bucket: Bucket, Key: string) { return (await this.of(bucket).send(new GetObjectCommand({ Bucket: names[bucket], Key }))).Body as Readable }
-  async download(bucket: Bucket, key: string, file: string) { await pipeline(await this.stream(bucket, key), createWriteStream(file)) }
+  private get(bucket: Bucket, Key: string) { return this.of(bucket).send(new GetObjectCommand({ Bucket: names[bucket], Key })) }
+  async stream(bucket: Bucket, key: string) { return (await this.get(bucket, key)).Body as Readable }
+  async download(bucket: Bucket, key: string, file: string) {
+    const { Body, Metadata } = await this.get(bucket, key)
+    await pipeline(Body as Readable, createWriteStream(file))
+    const source = Metadata?.['source-sha256']
+    return source && Metadata?.['source-signature'] === sign(`original:${key}:${source}`) ? source : undefined
+  }
   async size(bucket: Bucket, Key: string): Promise<number | null> {
     try { return (await this.of(bucket).send(new HeadObjectCommand({ Bucket: names[bucket], Key }))).ContentLength ?? 0 } catch (e) { if (isMissing(e)) return null; throw e }
   }

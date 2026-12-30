@@ -14,7 +14,7 @@ interface Ctx {
   /** Asks a viewer without a name for one, then resolves. False when the step was closed. */
   introduce: () => Promise<boolean>
   rename: () => void
-  favourites: Set<string>; toggleFavourite: (id: string) => boolean
+  favourites: Set<string>; favouriteIds: React.RefObject<Set<string>>; toggleFavourite: (id: string) => boolean
   /** The album link is already promised to this device's email. */
   subscribed: boolean; markSubscribed: () => void
 }
@@ -47,15 +47,17 @@ export function AlbumProvider({ initial, children }: { initial: AlbumPublic; chi
 
   const favKey = `fav:${album.token}`
   const [favourites, setFav] = useState<Set<string>>(() => { if (typeof window === 'undefined') return new Set(); try { return new Set(JSON.parse(localStorage.getItem(favKey) ?? '[]') as string[]) } catch { return new Set() } })
+  // Section requests can start before React renders the new heart.
+  const favouriteIds = useRef(favourites)
   const toggleFavourite = useCallback((id: string) => {
-    const next = new Set(favourites), on = !next.delete(id)
+    const next = new Set(favouriteIds.current), on = !next.delete(id)
     if (on) next.add(id)
-    setFav(next)
+    favouriteIds.current = next; setFav(next)
     try { localStorage.setItem(favKey, JSON.stringify([...next])) } catch { /* storage blocked */ }
     return on
-  }, [favourites, favKey])
+  }, [favKey])
 
-  const value = useMemo(() => ({ album, setAlbum, base, begin, introduce, rename, favourites, toggleFavourite, subscribed, markSubscribed }), [album, base, begin, introduce, rename, favourites, toggleFavourite, subscribed, markSubscribed])
+  const value = useMemo(() => ({ album, setAlbum, base, begin, introduce, rename, favourites, favouriteIds, toggleFavourite, subscribed, markSubscribed }), [album, base, begin, introduce, rename, favourites, toggleFavourite, subscribed, markSubscribed])
   return (
     <C value={value}>
       {children}

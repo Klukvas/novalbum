@@ -9,3 +9,7 @@ export type FontPair = (typeof FONT_PAIRS)[number]
 export const ANIMALS = ['otter', 'hedgehog', 'owl', 'fox', 'bear', 'rabbit', 'cat', 'panda', 'penguin', 'squirrel'] as const
 export type Animal = (typeof ANIMALS)[number]
 export const NICKNAMES_PER_ANIMAL = 3
+
+export const FACE_CONSENT_VERSION = '2'
+const EU = new Set('AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE IS LI NO'.split(' '))
+export const facesAllowed = (country: string, enabled: boolean, eu: boolean) => enabled && (eu || !EU.has(country))

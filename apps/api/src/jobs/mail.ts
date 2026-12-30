@@ -11,7 +11,7 @@ export class MailProcessor {
   constructor(private readonly db: Db, private readonly transport: MailTransport) {}
   async run(job: MailJob, id: string) {
     // Checked again right before sending: someone may have unsubscribed while the letter waited.
-    if (job.unsubToken && (await this.db.subscriber.count({ where: { unsubToken: job.unsubToken, unsubscribed: true } }))) return
+    if (job.unsubToken && !(await this.db.subscriber.count({ where: { unsubToken: job.unsubToken, unsubscribed: false } }))) return
     const studio = job.photographerId ? await this.db.brand.findUnique({ where: { photographerId: job.photographerId } }) : null
     const unsubscribe = job.unsubToken ? `${env.APP_URL}/unsubscribe/${job.unsubToken}` : undefined
     const look = studio ? { name: studio.studioName, accent: studio.accent } : { name: product.name }

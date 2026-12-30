@@ -86,6 +86,7 @@ export async function SiteFoot({ locale, path = '' }: { locale: string; path?: s
         <>
           {a('/terms', t('terms'))}
           {a('/privacy', t('privacy'))}
+          {a('/dpa', t('dpa'))}
         </>
       )}
       <span className="site-foot-langs">

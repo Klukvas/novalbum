@@ -20,6 +20,10 @@ export const Me = createParamDecorator((_: unknown, ctx: ExecutionContext) => ct
 export const AlbumParam = createParamDecorator((_: unknown, ctx: ExecutionContext) => ctx.switchToHttp().getRequest<AppRequest>().album!)
 export const GuestParam = createParamDecorator((_: unknown, ctx: ExecutionContext) => ctx.switchToHttp().getRequest<AppRequest>().guest!)
 
+export function checkStudioWrite(req: Request, me: Photographer) {
+  if (me.deletionStartedAt && req.method !== 'GET' && req.method !== 'HEAD') throw new AppError(409, 'deletion_started')
+}
+
 /** Signed-in photographer. When the route has `:albumId` the album must belong to them. */
 @Injectable()
 export class StudioGuard implements CanActivate {
@@ -30,6 +34,7 @@ export class StudioGuard implements CanActivate {
     const session = token && (await this.db.session.findUnique({ where: { id: hash(token) }, include: { photographer: true } }))
     if (!session || session.expiresAt < new Date()) throw new AppError(401, 'signed_out')
     req.me = session.photographer
+    if (req.route.path !== '/api/auth/me/restore') checkStudioWrite(req, req.me)
     const albumId = req.params.albumId as string | undefined
     if (albumId) {
       if (!/^[0-9a-f-]{36}$/i.test(albumId)) throw notFound()

@@ -36,8 +36,17 @@ export class BrandController {
     try { out = await sharp(req.body, { limitInputPixels: 40_000_000, density: 200 }).resize({ width: 640, height: 240, fit: 'inside', withoutEnlargement: true }).png({ compressionLevel: 9 }).toBuffer() } catch { throw badRequest('unsupported_file') }
     const logoKey = `logos/${me.id}/${randomToken(9)}.png`
     await this.storage.put('media', logoKey, out, 'image/png')
-    const old = await this.db.brand.findUniqueOrThrow({ where: { photographerId: me.id } })
-    await this.db.brand.update({ where: { photographerId: me.id }, data: { logoKey } })
+    const old = await this.db.$transaction(async (tx) => {
+      const [owner] = await tx.$queryRaw<Pick<Photographer, 'deletionStartedAt'>[]>`SELECT "deletionStartedAt" FROM "Photographer" WHERE id = ${me.id}::uuid FOR UPDATE`
+      if (!owner || owner.deletionStartedAt) return null
+      const previous = await tx.brand.findUniqueOrThrow({ where: { photographerId: me.id } })
+      await tx.brand.update({ where: { photographerId: me.id }, data: { logoKey } })
+      return previous
+    })
+    if (!old) {
+      await this.storage.remove('media', [logoKey])
+      throw new AppError(409, 'deletion_started')
+    }
     if (old.logoKey) { await this.storage.remove('media', [old.logoKey]); await this.cdn.forget(old.logoKey) }
     return { logo: `${env.MEDIA_URL}/${logoKey}` }
   }

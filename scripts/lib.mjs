@@ -11,6 +11,7 @@ export const arg = (name, fallback) => { const i = process.argv.indexOf(`--${nam
 export function client() {
   const jar = new Map(), ip = `10.${randomBytes(3).join('.')}`
   const call = async (method, path, body) => {
+    if (path === '/auth/register' && process.env.TEST_TERMS_VERSION) body = { termsVersion: process.env.TEST_TERMS_VERSION, ...body }
     const res = await fetch(API + path, { method, headers: { origin: ORIGIN, 'x-forwarded-for': ip, cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; '), ...(body === undefined ? {} : { 'content-type': Buffer.isBuffer(body) ? 'application/octet-stream' : 'application/json' }) }, body: body === undefined ? undefined : Buffer.isBuffer(body) ? body : JSON.stringify(body) })
     for (const c of res.headers.getSetCookie()) { const [kv] = c.split(';'), i = kv.indexOf('='); jar.set(kv.slice(0, i), kv.slice(i + 1)) }
     const text = await res.text(), data = text ? JSON.parse(text) : null

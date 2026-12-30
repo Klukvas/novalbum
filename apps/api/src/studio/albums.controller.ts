@@ -17,12 +17,11 @@ import { Quota } from '../core/quota'
 import { Notifier } from '../notify/notifier'
 import { phrases } from '../notify/copy'
 import { FacesService } from '../faces/faces.service'
-import { albumTitle, AlbumService, mediaPath } from './album.service'
-import { isEu } from './eu'
+import { albumTitle, AlbumService, mediaPath, VISIBLE } from './album.service'
+import { canProcessFaces } from './eu'
 import { ProfileService } from './profile.service'
 import { qrCard } from './qr-card'
 
-const VISIBLE = { status: 'READY', visibility: 'VISIBLE', faceHidden: false } as const
 
 @Controller('api/studio/albums')
 @UseGuards(StudioGuard)
@@ -42,7 +41,7 @@ export class AlbumsController {
     return albums.map((a) => ({ id: a.id, token: a.token, nameA: a.nameA, nameB: a.nameB, eventDate: a.eventDate, stage: a.stage, usedBytes: a.usedBytes, cover: covers.get(a.id) ?? null, photographer: n(a.id, 'PHOTOGRAPHER'), guests: n(a.id, 'GUEST'), views: views.find((v) => v.albumId === a.id)?._sum.views ?? 0 }))
   }
   private async covers(albums: Album[]) {
-    const chosen = await this.db.photo.findMany({ where: { id: { in: albums.flatMap((a) => (a.coverId ? [a.coverId] : [])) }, status: 'READY' } })
+    const chosen = await this.db.photo.findMany({ where: { id: { in: albums.flatMap((a) => (a.coverId ? [a.coverId] : [])) }, kind: 'PHOTO', ...VISIBLE } })
     const rest = albums.filter((a) => !chosen.some((p) => p.id === a.coverId)).map((a) => a.id)
     const first = rest.length ? await this.db.photo.findMany({ where: { albumId: { in: rest }, kind: 'PHOTO', ...VISIBLE }, orderBy: [{ albumId: 'asc' }, { source: 'asc' }, { sortAt: 'asc' }], distinct: ['albumId'] }) : []
     return new Map([...chosen, ...first].map((p) => [p.albumId, { k: mediaPath(albums.find((a) => a.id === p.albumId)!, p), r: p.width! / p.height!, h: p.thumbhash }]))
@@ -55,7 +54,8 @@ export class AlbumsController {
     const { guestAlbumGb, locale, ...preset } = me.template ? templateInput.parse(me.template) : ({} as ReturnType<typeof templateInput.parse>)
     const album = await this.db.$transaction(async (tx) => {
       // Serialises creations per account, so two tabs cannot exceed the plan.
-      await tx.$executeRaw`SELECT 1 FROM "Photographer" WHERE id = ${me.id}::uuid FOR UPDATE`
+      const [owner] = await tx.$queryRaw<Pick<Photographer, 'deletionStartedAt'>[]>`SELECT "deletionStartedAt" FROM "Photographer" WHERE id = ${me.id}::uuid FOR UPDATE`
+      if (!owner || owner.deletionStartedAt) throw new AppError(409, 'deletion_started')
       const count = await tx.album.count({ where: { photographerId: me.id, deletedAt: null, passUntil: null } })
       if (q.plan.albums !== null && count >= q.plan.albums) throw new AppError(409, 'album_limit', { limit: q.plan.albums })
       return tx.album.create({ data: { ...this.albums.newTokens(), photographerId: me.id, nameA: v.nameA, nameB: v.nameB, eventDate: new Date(v.eventDate), videoSeconds: limits.videoSeconds, ...preset, locale: v.locale ?? locale ?? me.locale, guestAlbumBytes: guestAlbumGb ? BigInt(guestAlbumGb) * BigInt(GB) : BigInt(limits.guestAlbumBytes) } })
@@ -80,10 +80,10 @@ export class AlbumsController {
       this.db.import.findFirst({ where: { albumId: a.id }, orderBy: { createdAt: 'desc' }, omit: { url: true, albumId: true } }),
     ])
     const n = (s: string) => groups.find((g) => g.source === s)?._count ?? 0
-    const { pinHash, mediaKey: _m, faceConsentAt, ...rest } = a
+    const { pinHash, mediaKey: _m, faceConsentAt, faceCleanup: _cleanup, ...rest } = a
     return {
       ...rest, title: albumTitle(a, a.locale), hasPin: !!pinHash, link, invite: `${env.APP_URL}/a/${a.token}/join?i=${a.inviteToken}`, live: `${env.APP_URL}/live/${a.liveToken}`,
-      facesAvailable: env.FACES_EU_ENABLED || !isEu(me.country), faceConsentAt, cover: cover.get(a.id) ?? null, guestAlbumGb: Math.round(Number(a.guestAlbumBytes) / GB),
+      facesAvailable: canProcessFaces(me.country), faceConsentAt, cover: cover.get(a.id) ?? null, guestAlbumGb: Math.round(Number(a.guestAlbumBytes) / GB),
       counts: { photographer: n('PHOTOGRAPHER'), guests: n('GUEST'), pending, reports, selected, comments, processing, couple, wishes }, import: moving, driveImport: !!env.GOOGLE_API_KEY,
       stats: { views: stats._sum.views ?? 0, visitors: stats._sum.visitors ?? 0, guests, uploads: n('GUEST'), searches: stats._sum.searches ?? 0, leads, won },
       checklist: { peek: n('PHOTOGRAPHER') > 0, couple: couple > 0, faces: a.faceSearchMode !== 'off' },
@@ -128,7 +128,7 @@ export class AlbumsController {
   async facesMode(@Me() me: Photographer, @AlbumParam() a: Album, @Body() body: unknown) {
     const v = parse(facesEnable, body)
     if (!v.enabled) { await this.faces.disable(a); return }
-    if (!env.FACES_EU_ENABLED && isEu(me.country)) throw new AppError(403, 'faces_region')
+    if (!canProcessFaces(me.country)) throw new AppError(403, 'faces_region')
     if (!v.coupleAgreed || !v.guestsNotified) throw badRequest('faces_consent')
     await this.faces.enable(a)
   }
@@ -160,7 +160,7 @@ export class AlbumsController {
     const url = `${env.APP_URL}/a/${a.token}/join?i=${a.inviteToken}`
     if (email) {
       const brand = await this.db.brand.findUniqueOrThrow({ where: { photographerId: me.id } })
-      await this.db.subscriber.upsert({ where: { albumId_email: { albumId: a.id, email } }, create: { albumId: a.id, email, role: 'COUPLE', locale: a.locale, unsubToken: randomToken() }, update: { role: 'COUPLE', unsubscribed: false } })
+      await this.db.subscriber.upsert({ where: { albumId_email: { albumId: a.id, email } }, create: { albumId: a.id, email, role: 'COUPLE', locale: a.locale, unsubToken: randomToken() }, update: { role: 'COUPLE' } })
       await this.notifier.send({ kind: 'coupleInvite', to: email, locale: a.locale as Locale, photographerId: me.id, replyTo: me.email, data: { album: albumTitle(a, a.locale), studio: brand.studioName, url } }, `invite-${a.id}-${email}-${Math.floor(Date.now() / 60_000)}`)
     }
     return { url }
@@ -197,8 +197,8 @@ export class AlbumsController {
     for (const s of subs) {
       const locale = s.locale as Locale
       const what = stage === 'PEEK' ? phrases[locale].peek : phrases[locale].full
-      await this.notifier.send({ kind: s.role === 'COUPLE' ? 'albumReady' : 'guestReady', to: s.email, locale, photographerId: me.id, albumId: a.id, unsubToken: s.unsubToken, data: { album: albumTitle(a, locale), studio: brand.studioName, what, url: link + (s.role === 'COUPLE' || a.faceSearchMode === 'off' ? '' : '?tab=mine') } }, `${stage}-${s.id}`)
-      await this.db.subscriber.update({ where: { id: s.id }, data: { [field]: new Date() } })
+      await this.notifier.send({ kind: s.role === 'COUPLE' ? 'albumReady' : 'guestReady', to: s.email, locale, photographerId: me.id, albumId: a.id, unsubToken: s.unsubToken, data: { album: albumTitle(a, locale), studio: brand.studioName, what, url: link + (s.role === 'COUPLE' || !canProcessFaces(me.country) || a.faceSearchMode === 'off' ? '' : '?tab=mine') } }, `${stage}-${s.id}`)
+      await this.db.subscriber.updateMany({ where: { id: s.id }, data: { [field]: new Date() } })
     }
     return { sent: subs.length }
   }

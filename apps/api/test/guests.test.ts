@@ -99,6 +99,41 @@ describe('one name per album', () => {
 })
 
 describe('what guests see', () => {
+  test('a hidden selection still occupies the last place for the couple, studio and Lightroom', async () => {
+    const s = await studio(), a = await album(s, { selectionLimit: 1 }), c = await guest(a.token)
+    const base = `/g/${a.token}`, path = `/studio/albums/${a.id}`
+    await c.post(`${base}/join`, { invite: a.invite })
+    const first = await ready(s, path), second = await ready(s, path)
+    const pick = (id: string) => c.put(`${base}/selection/${id}`, { selected: true })
+    expect((await pick(first)).body.count).toBe(1)
+    await w.db.photo.update({ where: { id: first }, data: { visibility: 'HIDDEN' } })
+    expect(await items(c, a.token, 'section=selection')).toEqual([])
+    expect.soft((await c.get(base)).body.selection.count).toBe(1)
+    expect.soft((await pick(second)).body.error).toBe('selection_full')
+    expect.soft((await s.get(`${path}/selection`)).body.items).toMatchObject([{ id: first }])
+    expect.soft((await s.get(`${path}/selection/export?format=csv`)).body.trim().split('\r\n')).toHaveLength(2)
+    const { key } = (await s.post('/studio/lightroom')).body
+    const lr = await new Client().req('GET', `/lightroom/albums/${a.id}/selection`, undefined, { authorization: `Bearer ${key}` })
+    expect(lr.body.items).toMatchObject([{ id: first }])
+  })
+  test('face-hidden uploads stay out of the uploader and couple views', async () => {
+    const a = await album(await studio()), base = `/g/${a.token}`, owner = await guest(a.token), couple = new Client()
+    await couple.post(`${base}/join`, { invite: a.invite, name: 'Леся' })
+    const id = await ready(owner, base)
+    await w.db.selection.create({ data: { albumId: a.id, photoId: id } })
+    const lists = () => Promise.all([items(owner, a.token, 'section=uploads'), items(owner, a.token, 'section=guests'), items(couple, a.token, 'section=pending')])
+    await w.db.photo.update({ where: { id }, data: { visibility: 'PENDING' } })
+    expect(await lists()).toMatchObject([[{ id }], [{ id }], [{ id }]])
+    for (const visibility of ['PENDING', 'VISIBLE'] as const) {
+      await w.db.photo.update({ where: { id }, data: { visibility, faceHidden: true } })
+      expect.soft(await lists()).toEqual([[], [], []])
+      for (const c of [owner, couple]) {
+        expect.soft((await c.get(`${base}/photos/${id}`)).status).toBe(404)
+        expect.soft((await c.get(`${base}/photos/${id}/download`)).status).toBe(404)
+      }
+      expect.soft((await couple.get(base)).body.selection.count).toBe(1)
+    }
+  })
   test('ready-made names carry an animal; with nicknames off the animal is dropped', async () => {
     const s = await studio(), a = await album(s), g = await named(a.token, 'Мудра сова', 'owl')
     expect((await g.get(`/g/${a.token}`)).body).toMatchObject({ nicknames: true, viewer: { name: 'Мудра сова', animal: 'owl' } })

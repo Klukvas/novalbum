@@ -2,7 +2,7 @@
 import { useLocale, useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { useRef, useState } from 'react'
-import { LOCALES } from '@app/shared/dist/constants'
+import { FACE_CONSENT_VERSION, LOCALES } from '@app/shared/dist/constants'
 import { api, ApiError } from '@/lib/api'
 import { setCookie, shrinkSelfie } from '@/lib/prefs'
 import { Alert, Check, Field, Select, Switch, useAction, useToast } from '@/ui/controls'
@@ -39,22 +39,23 @@ export function NotifySheet({ open, onClose }: P) {
 }
 
 /** Face search and "hide me" share the consent step. The box is never ticked in advance. */
-export function FaceSheet({ mode, onClose, onDone }: { mode: 'find' | 'hide' | null; onClose: () => void; onDone: (n: number) => void }) {
-  const { base, begin, setAlbum, album } = useAlbum(), t = useTranslations('guest'), a = useAction(), toast = useToast(), [ok, setOk] = useState(false), [young, setYoung] = useState(false)
+export function FaceSheet({ mode, onClose, cancelSearch, runFace }: { mode: 'find' | 'hide' | null; onClose: () => void; cancelSearch: () => void; runFace: (mode: 'find' | 'hide' | 'under16', work: (signal?: AbortSignal) => Promise<void>) => Promise<void> }) {
+  const { base, begin, setAlbum, album } = useAlbum(), locale = useLocale(), t = useTranslations('guest'), a = useAction(), toast = useToast(), [ok, setOk] = useState(false), [young, setYoung] = useState(false)
   const cam = useRef<HTMLInputElement>(null), gal = useRef<HTMLInputElement>(null), hide = mode === 'hide'
   const close = () => { setOk(false); setYoung(false); a.setError(null); onClose() }
-  const go = (file?: File) => file && a.run(async () => {
+  const go = (file?: File) => file && mode && a.run(() => runFace(mode, async (signal) => {
     const selfie = await shrinkSelfie(file)
+    if (signal?.aborted) return
     if (!selfie) throw new ApiError('unsupported_file', 0)
     await begin()
-    const r = await api<{ found?: number; hidden?: number }>('POST', `${base}/faces/${hide ? 'hide' : 'search'}`, selfie, { 'x-biometric-consent': 'yes' })
-    onDone(r.found ?? r.hidden ?? 0)
+    const r = await api<{ found?: number; hidden?: number }>('POST', `${base}/faces/${hide ? 'hide' : 'search'}`, selfie, { 'x-biometric-consent': 'yes', 'x-biometric-version': FACE_CONSENT_VERSION, 'x-biometric-locale': locale }, signal)
+    if (signal?.aborted) return
     if (hide) toast(t('hideDone', { n: r.hidden ?? 0 }))
     close()
-  })
-  const under = () => a.run(async () => { await api('POST', `${base}/session`, { under16: true }); setAlbum((x) => ({ ...x, faces: false, viewer: { ...x.viewer, started: true, role: x.viewer.role ?? 'GUEST', under16: true } })); toast(t('under16Text')); close() })
+  }))
+  const under = () => a.run(() => runFace('under16', async () => { await api('POST', `${base}/session`, { under16: true }); setAlbum((x) => ({ ...x, faces: false, viewer: { ...x.viewer, started: true, role: x.viewer.role ?? 'GUEST', under16: true } })); toast(t('under16Text')); close() }))
   return (
-    <Sheet open={!!mode} onClose={close} label={t(hide ? 'hideTitle' : 'consentTitle')}>
+    <Sheet open={!!mode} onClose={() => { cancelSearch(); close() }} label={t(hide ? 'hideTitle' : 'consentTitle')}>
       <div className="stack">
         <h2 className="d-m">{t(hide ? 'hideTitle' : 'consentTitle')}</h2>
         {a.busy ? <div className="stack" role="status"><p className="t-l">{t('searching', { n: album.counts.photographer + album.counts.guests })}</p><div className="sk" style={{ height: 120 }} /></div> : <>
@@ -73,21 +74,27 @@ export function FaceSheet({ mode, onClose, onDone }: { mode: 'find' | 'hide' | n
 }
 
 export type Scope = 'ALL' | 'PHOTOGRAPHER' | 'GUESTS' | 'MINE' | 'SELECTED'
-export function DownloadSheet({ open, onClose, preset, ids, mine }: P & { preset?: Scope; ids?: string[]; mine: number }) {
+type DownloadOptions = { preset?: Scope; ids?: string[]; mine: number }
+export function DownloadSheet({ open, onClose, ...options }: P & DownloadOptions) {
+  const t = useTranslations('guest')
+  return <Sheet open={open} onClose={onClose} label={t('downloadTitle')}><DownloadForm {...options} /></Sheet>
+}
+
+function DownloadForm({ preset, ids, mine }: DownloadOptions) {
   const { album, base, begin } = useAlbum(), t = useTranslations('guest'), tc = useTranslations('common'), a = useAction(), router = useRouter(), locale = useLocale()
   const all = album.downloadScope === 'ALL', options = ([['ALL', 'dlAll', all && album.counts.photographer > 0 && album.counts.guests > 0], ['PHOTOGRAPHER', 'dlPhotographer', all && album.counts.photographer > 0], ['GUESTS', 'dlGuests', album.counts.guests > 0], ['MINE', 'dlMine', mine > 0]] as const).filter((o) => o[2])
-  const [picked, setPicked] = useState<Scope | null>(null), fixed = preset === 'SELECTED', scope: Scope = fixed ? 'SELECTED' : (picked ?? (preset && options.some((o) => o[0] === preset) ? preset : options[0]?.[0]) ?? 'ALL')
-  const go = (email: string) => a.run(async () => { await begin(); const r = await api<{ token: string }>('POST', `${base}/exports`, { scope, ...(fixed ? { ids } : {}), email: email || null }); router.push(`/download/${r.token}?l=${locale}`) })
+  // Sheet mounts the form on each opening. A disappearing choice needs a new explicit pick.
+  const [scope, setPicked] = useState<Scope | undefined>(preset ?? options[0]?.[0]), fixed = preset === 'SELECTED'
+  if (scope && !fixed && !options.some(([k]) => k === scope)) setPicked(undefined)
+  const go = (scope: Scope, email: string) => a.run(async () => { await begin(); const r = await api<{ token: string }>('POST', `${base}/exports`, { scope, ...(fixed ? { ids } : {}), email: email || null }); router.push(`/download/${r.token}?l=${locale}`) })
   return (
-    <Sheet open={open} onClose={onClose} label={t('downloadTitle')}>
-      <form className="stack" onSubmit={(e) => { e.preventDefault(); void go(String(new FormData(e.currentTarget).get('email'))) }}>
-        <h2 className="d-m">{fixed ? tc('photos', { n: ids?.length ?? 0 }) : t('downloadTitle')}</h2>
-        {!fixed && <div role="radiogroup" aria-label={t('downloadTitle')}>{options.map(([k, label]) => <Check key={k} type="radio" name="scope" checked={scope === k} onChange={() => setPicked(k)}>{t(label)}</Check>)}</div>}
-        <p className="mute">{t('dlText')}</p>
-        <Field label={tc('email')} name="email" type="email" autoComplete="email" inputMode="email" error={a.error} />
-        <button className="btn full" aria-busy={a.busy}>{t('dlStart')}</button>
-      </form>
-    </Sheet>
+    <form className="stack" onSubmit={(e) => { e.preventDefault(); if (scope) void go(scope, String(new FormData(e.currentTarget).get('email'))) }}>
+      <h2 className="d-m">{fixed ? tc('photos', { n: ids?.length ?? 0 }) : t('downloadTitle')}</h2>
+      {!fixed && <div role="radiogroup" aria-label={t('downloadTitle')}>{options.map(([k, label]) => <Check key={k} type="radio" name="scope" checked={scope === k} onChange={() => setPicked(k)}>{t(label)}</Check>)}</div>}
+      <p className="mute">{t('dlText')}</p>
+      <Field label={tc('email')} name="email" type="email" autoComplete="email" inputMode="email" error={a.error} />
+      <button className="btn full" disabled={!scope} aria-busy={a.busy}>{t('dlStart')}</button>
+    </form>
   )
 }
 

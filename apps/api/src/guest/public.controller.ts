@@ -34,7 +34,7 @@ export class PublicController {
   }
 
   @Post('unsubscribe/:token') @HttpCode(200)
-  async unsubscribe(@Param('token') token: string) { await this.db.subscriber.updateMany({ where: { unsubToken: token }, data: { unsubscribed: true } }) }
+  async unsubscribe(@Param('token') token: string) { await this.db.subscriber.deleteMany({ where: { unsubToken: token, unsubscribed: false } }) }
 
   /** DSA notice and action. Stored first, then both sides get a letter. */
   @Post('legal/notice')

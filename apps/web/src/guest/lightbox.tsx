@@ -1,7 +1,7 @@
 'use client'
 import { ArrowLeft, ArrowRight, BookmarkCheck, BookmarkPlus, Download, EllipsisVertical, Heart, Play, Share, SmilePlus, X } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as PE, type ReactNode } from 'react'
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as PE, type ReactNode } from 'react'
 import { REACTIONS } from '@app/shared/dist/constants'
 import type { CommentView, GalleryItem, PhotoDetail } from '@app/shared'
 import { api } from '@/lib/api'
@@ -12,6 +12,7 @@ import { Alert, Area, Check, Confirm, useAction, useErrorText, useToast } from '
 import { Sheet } from '@/ui/sheet'
 import { placeholder } from '@/ui/tile'
 import { useAlbum } from './context'
+import { SectionChange } from './use-sections'
 import { GuestShare } from './share'
 
 const EMOJI: Record<string, string> = { laugh: '😂', wow: '😮', tears: '😢', clap: '👏' }
@@ -159,6 +160,7 @@ function Slide({ item, offset, zoomed, label }: { item: GalleryItem; offset: num
 }
 
 function Panel({ item, index, total, tall, setTall, lead, onLead, onRemoved, onReject }: { item: GalleryItem; index: number; total: number; tall: boolean; setTall: (v: boolean) => void; lead: boolean; onLead?: () => void; onRemoved: (id: string) => void; onReject?: (id: string) => void }) {
+  const change = useContext(SectionChange)!
   const { album, setAlbum, base, begin, introduce, favourites, toggleFavourite } = useAlbum(), t = useTranslations('guest'), tc = useTranslations('common'), locale = useLocale(), toast = useToast(), text = useErrorText()
   const [d, setD] = useState<PhotoDetail | null>(null), [smile, setSmile] = useState(false), [body, setBody] = useState(''), [reply, setReply] = useState<CommentView | null>(null), [menu, setMenu] = useState(false), [hit, setHit] = useState(false), [report, setReport] = useState<{ target: 'PHOTO' | 'COMMENT'; id: string } | null>(null)
   const say = useAction(), box = useRef<HTMLTextAreaElement>(null), couple = album.viewer.role === 'COUPLE', fav = favourites.has(item.id), path = `${base}/photos/${item.id}`
@@ -171,15 +173,15 @@ function Panel({ item, index, total, tall, setTall, lead, onLead, onRemoved, onR
     if (d) { const r = { ...d.reactions }; if (d.myReaction) r[d.myReaction] = Math.max(0, (r[d.myReaction] ?? 1) - 1); if (kind) r[kind] = (r[kind] ?? 0) + 1; setD({ ...d, reactions: r, myReaction: kind }) }
     try { await begin(); await api('PUT', `${path}/reaction`, { kind }) } catch (e) { setD(before); toast(text(e)) }
   }
-  const heart = () => { setHit(false); requestAnimationFrame(() => setHit(true)); navigator.vibrate?.(8); const on = toggleFavourite(item.id); if (on && d?.myReaction !== 'heart') void react('heart'); if (!on && d?.myReaction === 'heart') void react(null) }
+  const heart = () => { setHit(false); requestAnimationFrame(() => setHit(true)); navigator.vibrate?.(8); void change(() => toggleFavourite(item.id)).then((on) => { if (on && d?.myReaction !== 'heart') void react('heart'); if (!on && d?.myReaction === 'heart') void react(null) }) }
   const [sharing, setSharing] = useState(false), canSave = d ? d.canDownload : album.download !== 'OFF' && album.downloadScope === 'ALL'
   const send = () => say.run(async () => { if (!body.trim() || !(await introduce())) return; await api('POST', `${path}/comments`, { body: body.trim(), parentId: reply?.id }); setBody(''); setReply(null); await load() })
   const remove = async (c: CommentView) => { try { await api('DELETE', `${base}/comments/${c.id}`); await load() } catch (e) { toast(text(e)) } }
   const pick = async (selected: boolean, note = d?.note ?? null) => {
-    try { const r = await api<{ count: number }>('PUT', `${base}/selection/${item.id}`, { selected, note }); setD((x) => x && { ...x, selected, note: selected ? note : null }); setAlbum((a) => ({ ...a, selection: a.selection && { ...a.selection, count: r.count } })) } catch (e) { toast(text(e)) }
+    try { const r = await change(() => api<{ count: number }>('PUT', `${base}/selection/${item.id}`, { selected, note }), { reveal: 'selection' }); setD((x) => x && { ...x, selected, note: selected ? note : null }); setAlbum((a) => ({ ...a, selection: a.selection && { ...a.selection, count: r.count } })) } catch (e) { toast(text(e)) }
   }
-  const moderate = async (action: 'HIDE' | 'DELETE' | 'APPROVE') => { try { await api('POST', `${base}/moderate`, { target: 'PHOTO', ids: [item.id], action }); setMenu(false); toast(t(action === 'HIDE' ? 'hidden' : action === 'DELETE' ? 'deleted' : 'published')); if (action !== 'APPROVE') onRemoved(item.id) } catch (e) { toast(text(e)) } }
-  const removeOwn = async () => { try { await api('DELETE', path); setMenu(false); toast(t('deleted')); onRemoved(item.id) } catch (e) { toast(text(e)) } }
+  const moderate = async (action: 'HIDE' | 'DELETE' | 'APPROVE') => { try { await change(() => api('POST', `${base}/moderate`, { target: 'PHOTO', ids: [item.id], action }), { remove: [item.id], only: action === 'APPROVE' ? 'pending' : undefined, metadata: true }); setMenu(false); toast(t(action === 'HIDE' ? 'hidden' : action === 'DELETE' ? 'deleted' : 'published')); if (action !== 'APPROVE') onRemoved(item.id) } catch (e) { toast(text(e)) } }
+  const removeOwn = async () => { try { await change(() => api('DELETE', path), { remove: [item.id], metadata: true }); setMenu(false); toast(t('deleted')); onRemoved(item.id) } catch (e) { toast(text(e)) } }
   const roots = d?.comments.filter((c) => !c.parentId) ?? [], hearts = d?.reactions.heart ?? 0
   const line = (c: CommentView, root: CommentView) => (
     <div key={c.id}>
@@ -242,8 +244,9 @@ function Panel({ item, index, total, tall, setTall, lead, onLead, onRemoved, onR
 }
 
 function ReportSheet({ what, onClose }: { what: { target: 'PHOTO' | 'COMMENT'; id: string } | null; onClose: () => void }) {
+  const change = useContext(SectionChange)!
   const t = useTranslations('guest'), { base, begin } = useAlbum(), toast = useToast(), a = useAction(), [reason, setReason] = useState<'ME' | 'OFFENSIVE' | 'ILLEGAL' | 'OTHER'>('ME'), [note, setNote] = useState('')
-  const send = () => a.run(async () => { await begin(); await api('POST', `${base}/reports`, { target: what!.target, targetId: what!.id, reason, note }); toast(t('reportDone')); setNote(''); onClose() })
+  const send = () => a.run(async () => { await begin(); const report = () => api('POST', `${base}/reports`, { target: what!.target, targetId: what!.id, reason, note }); await (what!.target === 'PHOTO' ? change(report) : report()); toast(t('reportDone')); setNote(''); onClose() })
   return (
     <Sheet open={!!what} onClose={onClose} label={t('reportTitle')}>
       <form className="stack" onSubmit={(e) => { e.preventDefault(); void send() }}>
