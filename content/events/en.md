@@ -18,7 +18,7 @@ A birthday, an anniversary, a christening, a graduation. Everyone takes photos, 
 ## How it works
 
 1. You create an album: a name, a date, a cover. A second name is optional, so one person's birthday works just as well as a couple's day.
-2. You download a card with the QR code and print it. There are four designs, in A6, A5, A3 or an A4 sheet.
+2. You download a card with the QR code and print it. There are five designs, in A6, A5, A3 or an A4 sheet.
 3. Guests point their phone camera at the code and the album opens in the browser. Nothing to install, no account.
 4. Everyone adds photos and videos up to a minute long, leaves hearts and comments. You see it all at once.
 

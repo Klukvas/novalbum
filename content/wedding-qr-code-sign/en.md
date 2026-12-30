@@ -47,4 +47,4 @@ One sentence about who will see the photos: “Anyone with this code can see the
 
 Ask one person, a coordinator or a witness, to set out the cards and check that the code opens. Five minutes before the start save the whole evening.
 
-With us the cards make themselves: four designs, from A6 to an A3 poster. [See how it works](/en/for/weddings).
+With us the cards make themselves: five designs, from A6 to an A3 poster. [See how it works](/en/for/weddings).

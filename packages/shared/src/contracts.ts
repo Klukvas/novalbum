@@ -66,7 +66,8 @@ export const albumUpdate = z.object({
 export const TEMPLATE_KEYS = ['locale', 'guestUploads', 'premoderate', 'comments', 'wishes', 'download', 'downloadScope', 'watermark', 'keepGps', 'selectionLimit', 'guestAlbumGb', 'videoSeconds', 'nicknames'] as const
 export const templateInput = albumUpdate.pick({ guestUploads: true, premoderate: true, comments: true, wishes: true, download: true, downloadScope: true, watermark: true, keepGps: true, selectionLimit: true, guestAlbumGb: true, videoSeconds: true, nicknames: true }).extend({ locale: locale.optional() })
 export type AlbumTemplate = z.infer<typeof templateInput> & { savedAt: string }
-export const CARD_DESIGNS = ['journal', 'classic', 'photo', 'colour'] as const
+/** Every card design, in the order the studio offers them. `CardDesign` (card.ts) is derived from this list. */
+export const CARD_DESIGNS = ['journal', 'classic', 'photo', 'colour', 'table'] as const
 /** `sheet` is A4 with four A6 cards, for a printer at home. */
 export const CARD_SIZES = ['A6', 'A5', 'A3', 'sheet'] as const
 export const cardQuery = z.object({ size: z.enum(CARD_SIZES).catch('A6'), design: z.enum(CARD_DESIGNS).catch('journal') })

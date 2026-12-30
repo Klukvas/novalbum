@@ -1,6 +1,7 @@
 /**
  * Evidence for the landing hero's tables: frames of one change, the five tables side by side, a recording of a full
- * cycle, a check that the card never moves, and the card's QR code read from a screenshot.
+ * cycle, a check that the card never moves (only its paper takes the next table's light), and the card's QR code read
+ * from a screenshot.
  *   node e2e/site-hero.mjs [locale]          default uk; APP_URL (default localhost:3000), HERO_OUT (default <tmp>/qr-album-e2e/site-hero)
  * Needs the web app, and services/faces/.venv (OpenCV) for the QR check. Writes frames-{390,1440}/NN.png,
  * sheet-{360,768,1440}.png, qr-*.png, cycle-1440.webm and card-check.json.
@@ -23,6 +24,10 @@ const QR_SIZES = [{ width: 1100, height: 700, scale: 1 }, { width: 1440, height:
 const PYTHON = join(import.meta.dirname, '../services/faces/.venv/bin/python')
 const READ_QR = 'import sys, cv2\nprint(cv2.QRCodeDetectorAruco().detectAndDecode(cv2.imread(sys.argv[1]))[0])'
 const FRAMES = 12, INSET = 2
+/** The paper's tint crossfades with the photo (light.ts): the most a card pixel may change between two tables' light.
+ * A move or a jump of the card changes edges and text by far more; the code's dark modules may change only by the one
+ * level the compositor rounds once the fade runs on the GPU. */
+const TINT = 16, DARK = 80
 // First change 2 s after load with the table in view, then five tables of 0.62 s change and 3 s rest, and a margin.
 const CYCLE_MS = 2000 + 5 * 3620 + 1500
 // The cookie note is fixed to the bottom of the screen; the evidence is about the table.
@@ -69,20 +74,28 @@ async function frames(size) {
   const { whole, ends } = await startPaused(page)
   ok(ends.length >= 1, `${size.width}: the change runs ${ends.length} animations, paused`)
   ok(whole, `${size.width}: the new photo is whole at the first frame of its fade`)
-  const total = Math.max(...ends), dir = join(OUT, `frames-${size.width}`), box = await cardBox(page, size.scale), cards = []
+  const total = Math.max(...ends), dir = join(OUT, `frames-${size.width}`), box = await cardBox(page, size.scale), cards = [], places = []
   rmSync(dir, { recursive: true, force: true }); mkdirSync(dir)
+  // The code is the layer over the tint, so its dark modules keep their exact pixels; printed text takes the tint.
+  const code = await page.evaluate(() => ['.site-tbl-card', '.site-tbl-qr'].map((s) => document.querySelector(s).getBoundingClientRect().toJSON()))
   for (let i = 0; i < FRAMES; i++) {
     const at = Math.round((total * i) / (FRAMES - 1))
     await page.evaluate((t) => { for (const a of window.heroChange) a.currentTime = t }, at)
     const shot = await page.locator('.site-tbl').screenshot({ animations: 'allow' })
     writeFileSync(join(dir, `${String(i + 1).padStart(2, '0')}-${at}ms.png`), shot)
-    cards.push(await sharp(shot).extract(box).raw().toBuffer())
+    cards.push(await sharp(shot).extract(box).removeAlpha().raw().toBuffer())
+    places.push(JSON.stringify(await cardBox(page, size.scale)))
   }
+  ok(places.every((p) => p === places[0]), `${size.width}: the card's place is the same in all ${FRAMES} frames`)
   await page.evaluate(() => { for (const a of window.heroChange) a.finish() })
   await ctx.close()
-  const changed = cards.map((c) => { let n = 0; for (let k = 0; k < c.length; k++) if (c[k] !== cards[0][k]) n++; return n })
-  ok(changed.every((n) => n === 0), `${size.width}: card pixels identical in all ${FRAMES} frames inside a ${INSET}px inset (${box.width}×${box.height} device px)`)
-  return { width: size.width, frames: FRAMES, changeMs: total, card: box, differingBytes: changed }
+  const most = cards.map((c) => { let m = 0; for (let k = 0; k < c.length; k++) m = Math.max(m, Math.abs(c[k] - cards[0][k])); return m })
+  const qx0 = Math.round((code[1].left - code[0].left - INSET) * size.scale), qy0 = Math.round((code[1].top - code[0].top - INSET) * size.scale), qs = Math.round(code[1].width * size.scale)
+  const inCode = (k) => { const p = Math.floor(k / 3), x = p % box.width, y = Math.floor(p / box.width); return x >= qx0 && x < qx0 + qs && y >= qy0 && y < qy0 + qs }
+  const ink = cards.map((c) => { let n = 0; for (let k = 0; k < c.length; k++) if (cards[0][k] < DARK && inCode(k) && Math.abs(c[k] - cards[0][k]) > 1) n++; return n })
+  ok(most.every((m) => m <= TINT), `${size.width}: card pixels within ${TINT} levels of the first frame in all ${FRAMES} frames inside a ${INSET}px inset (${box.width}×${box.height} device px), most ${Math.max(...most)}`)
+  ok(ink.every((n) => n === 0), `${size.width}: the code's dark modules (darker than ${DARK}) unchanged in all ${FRAMES} frames, within the compositor's 1 level of rounding`)
+  return { width: size.width, frames: FRAMES, changeMs: total, card: box, mostLevels: most, inkChanged: ink }
 }
 
 /** Every table at rest, laid straight into place, side by side. */
@@ -91,7 +104,7 @@ async function sheet(size) {
   const ids = await page.$$eval('[data-scene]', (layers) => layers.map((l) => l.dataset.scene)), shots = []
   for (const id of ids) {
     await page.evaluate(async (on) => {
-      for (const l of document.querySelectorAll('[data-scene]')) l.toggleAttribute('data-on', l.dataset.scene === on)
+      for (const l of document.querySelectorAll('[data-scene],[data-light]')) l.toggleAttribute('data-on', (l.dataset.scene ?? l.dataset.light) === on)
       // A hidden table keeps its addresses in data-* until the island arms it (table.tsx); this does the same.
       const layer = document.querySelector(`[data-scene="${on}"]`)
       for (const el of layer.querySelectorAll('[data-srcset]')) { el.srcset = el.dataset.srcset; delete el.dataset.srcset }
@@ -114,18 +127,27 @@ async function qrReads() {
   const reads = []
   for (const size of QR_SIZES) {
     const { ctx, page } = await open(size, { reducedMotion: 'reduce' })
-    await page.evaluate(() => document.querySelector('[data-scene] img').decode())
     const expected = await page.evaluate(() => {
       const link = document.querySelector('a.site-tbl-card')
       return link ? new URL(link.getAttribute('href'), location.href).pathname : location.pathname
     })
-    const file = join(OUT, `qr-${size.width}x${size.height}@${size.scale}.png`)
-    await page.locator('.site-tbl-card').screenshot({ path: file })
+    // Read on every table: each one gives the paper its own tint and shadow.
+    for (const id of await page.$$eval('[data-scene]', (layers) => layers.map((l) => l.dataset.scene))) {
+      await page.evaluate(async (on) => {
+        for (const l of document.querySelectorAll('[data-scene],[data-light]')) l.toggleAttribute('data-on', (l.dataset.scene ?? l.dataset.light) === on)
+        const layer = document.querySelector(`[data-scene="${on}"]`)
+        for (const el of layer.querySelectorAll('[data-srcset]')) { el.srcset = el.dataset.srcset; delete el.dataset.srcset }
+        for (const img of layer.querySelectorAll('img[data-src]')) { img.src = img.dataset.src; delete img.dataset.src }
+        await layer.querySelector('img').decode()
+      }, id)
+      const file = join(OUT, `qr-${size.width}x${size.height}@${size.scale}-${id}.png`)
+      await page.locator('.site-tbl-card').screenshot({ path: file })
+      const text = execFileSync(PYTHON, ['-c', READ_QR, file]).toString().trim(), line = `${size.width}×${size.height}@${size.scale}x ${id}: the card's code reads ${text || 'nothing'}`
+      if (size.report) console.log(`  --  ${line} (reported, not checked)`)
+      else ok(text.endsWith(expected), line)
+      reads.push({ size: `${size.width}x${size.height}@${size.scale}`, scene: id, text, checked: !size.report })
+    }
     await ctx.close()
-    const text = execFileSync(PYTHON, ['-c', READ_QR, file]).toString().trim(), line = `${size.width}×${size.height}@${size.scale}x: the card's code reads ${text || 'nothing'}`
-    if (size.report) console.log(`  --  ${line} (reported, not checked)`)
-    else ok(text.endsWith(expected), line)
-    reads.push({ size: `${size.width}x${size.height}@${size.scale}`, text, checked: !size.report })
   }
   return reads
 }

@@ -14,7 +14,7 @@ export function Faq({ t, f }: { t: T; f: Facts }) {
     { key: 'faces', q: t('faq.facesQ'), a: !f.facesEnabled ? t('faces.unavailable') : f.facesEu ? t('faq.facesA') : `${t('faq.facesA')} ${t('faces.eu')}` },
   ]
   return <section id="faq" className="ld-sec ld-split" aria-labelledby="ld-faq">
-    <div className="ld-head"><h2 id="ld-faq">{t('faq.title')}</h2></div>
+    <div className="ld-head"><h2 id="ld-faq" data-m="head">{t('faq.title')}</h2></div>
     <div className="ld-faq">{items.map((x) => <details key={x.key}>
       <summary><h3 className="t-l">{x.q}</h3><ChevronDown className="ld-faq-chev" size={20} strokeWidth={1.5} aria-hidden /></summary>
       <p className="mute measure num">{x.a}</p>

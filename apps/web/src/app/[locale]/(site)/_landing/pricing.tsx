@@ -12,7 +12,7 @@ export async function Pricing({ t, f }: { t: T; f: Facts }) {
   return (
     <section id="prices" className="ld-sec" aria-labelledby="ld-prices">
       <div className="ld-head">
-        <h2 id="ld-prices">{t('prices')}</h2>
+        <h2 id="ld-prices" data-m="head">{t('prices')}</h2>
         <p className="t-l mute measure num">
           {t('plans.guests', f.guests)}
           {has && <> {t('plans.usd')}</>}
@@ -21,7 +21,7 @@ export async function Pricing({ t, f }: { t: T; f: Facts }) {
       {has && (
         <>
           <NextIntlClientProvider locale={f.locale} messages={{ studio: all.studio, common: all.common }}>
-            <div className="plans">
+            <div className="plans" data-m="seq">
               {f.plans.map((p) => (
                 <div className={`plan${p.id === 'pro' ? ' best' : ''}`} key={p.id}>
                   {p.id === 'pro' && <span className="tip">{all.studio.planTip}</span>}

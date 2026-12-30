@@ -1,9 +1,12 @@
 import type { Locale } from './constants'
 import { INK, PAPER, safeAccent } from './color'
 import { fitNames } from './names'
+// Type-only: erased at run time, so card.ts never loads contracts.ts (and zod), and there is no import cycle.
+import type { CARD_DESIGNS } from './contracts'
 
-/** One layout for the printed file and for the picture on screen, so what is chosen is what comes out of the printer. */
-export type CardDesign = 'journal' | 'classic' | 'photo' | 'colour'
+/** One layout for the printed file and for the picture on screen, so what is chosen is what comes out of the printer.
+ * Every design `contracts.ts` CARD_DESIGNS lists, and no other: derived, so the compiler keeps the two equal. */
+export type CardDesign = (typeof CARD_DESIGNS)[number]
 export type CardFont = 'd' | 'i' | 't'
 export type CardItem =
   | { is: 'rect'; x: number; y: number; w: number; h: number; fill: string }
@@ -18,6 +21,8 @@ export type Measure = (text: string, font: CardFont, size: number, tight?: boole
 export const CARD_W = 297.64, CARD_H = 419.53
 export const TIGHT = -0.02
 const SOFT = '#5E5952', LINE = '#DBD7D0', M = 26
+/** The `table` design's own stock: warm paper and a mid-grey hairline frame. Only that design uses them. */
+const WARM = '#F7F3EC', RULE = '#9A9389'
 const copy: Record<Locale, { scan: string; hint: string; faces: string; and: string }> = {
   uk: { scan: 'Наведіть камеру телефона', hint: 'Дивіться фото й додавайте свої. Без застосунку й реєстрації.', faces: 'В альбомі може працювати пошук за обличчям. Він вмикається лише за вашою згодою, а приховати себе можна в розділі «Мої фото».', and: 'і' },
   pl: { scan: 'Skieruj aparat telefonu na kod', hint: 'Oglądaj zdjęcia i dodawaj swoje. Bez aplikacji i rejestracji.', faces: 'W albumie może działać wyszukiwanie po twarzy. Uruchamia się tylko za Twoją zgodą, a ukryć się możesz w sekcji „Moje zdjęcia”.', and: 'i' },
@@ -61,6 +66,22 @@ export function cardLayout(c: CardInput, measure: Measure): CardItem[] {
   }
   const notice = (align: Align = 'l') => para(t.faces, M, H - M - 13.6, inner, 6.4, 1.3, soft, align)
 
+  if (c.design === 'table') {
+    // Stationery for the table itself (owner's request, 2026-12-30): warm stock, a hairline frame inside the edge, the
+    // title centred over a code 58 % of the card wide, one line under it and the small print at the foot.
+    rect(0, 0, W, H, WARM)
+    const F = 13, hair = 0.6, box = 172, top = 150
+    for (const [x, y, w, h] of [[F, F, W - 2 * F, hair], [F, H - F - hair, W - 2 * F, hair], [F, F, hair, H - 2 * F], [W - F - hair, F, hair, H - 2 * F]] as const) rect(x, y, w, h, RULE)
+    // The title block is centred between the frame and the code: one line sits on 84 + its x-height, two share it.
+    const s = size(inner, 32), lines = rest ? 2 : 1
+    names(inner, 84 + s * 0.27 - ((lines - 1) * s) / 2, s, true)
+    out.push({ is: 'qr', x: (W - box) / 2, y: top, s: box, fill: INK })
+    line(t.scan, M, top + box + 26, inner, 10.5, 't', INK, 'c')
+    const small = [c.date, c.studio].filter(Boolean).join(' · ')
+    if (small) line(cut(small, inner, 7.5), M, H - M - 25, inner, 7.5, 't', SOFT, 'c')
+    notice('c')
+    return out
+  }
   rect(0, 0, W, H, back)
   if (c.design === 'classic') {
     line(c.studio ? cut(c.studio, inner, 8) : c.date, M, M + 8, inner, 8, 't', c.studio ? ink : soft, 'c')

@@ -6,9 +6,9 @@ export const EuNote = ({ t, f }: { t: T; f: Facts }) => !f.facesEu && <p classNa
 export function Faces({ t, f }: { t: T; f: Facts }) {
   if (!f.facesEnabled) return null
   return <section id="faces" className="ld-sec ld-split" aria-labelledby="ld-faces">
-    <div className="ld-head"><h2 id="ld-faces">{t('faces.title')}</h2><p className="t-l mute measure">{t('faces.text')}</p><EuNote t={t} f={f} /></div>
+    <div className="ld-head"><h2 id="ld-faces" data-m="head">{t('faces.title')}</h2><p className="t-l mute measure">{t('faces.text')}</p><EuNote t={t} f={f} /></div>
     <div className="ld-faces-side">
-      <ul className="ld-facts">
+      <ul className="ld-facts" data-m="rule">
         <li>{t('faces.off')}</li>
         <li>{t('faces.consent')}</li>
         <li>{t('faces.erase')}</li>

@@ -47,4 +47,4 @@ Jedno zdanie o tym, kto zobaczy zdjęcia: „Album widzi każdy, kto ma ten kod�
 
 Poproście jedną osobę, koordynatorkę lub świadka, o rozłożenie kart i sprawdzenie, czy kod się otwiera. Pięć minut przed początkiem ratuje cały wieczór.
 
-U nas karty przygotowują się same: cztery wzory, od A6 po plakat A3. [Zobaczcie, jak to działa](/pl/for/weddings).
+U nas karty przygotowują się same: pięć wzorów, od A6 po plakat A3. [Zobaczcie, jak to działa](/pl/for/weddings).

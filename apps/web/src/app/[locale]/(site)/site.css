@@ -17,16 +17,29 @@
 .site-phone{aspect-ratio:1/2;border:1px solid var(--field);border-radius:24px;overflow:hidden;background:var(--bg)}.site-phone img{display:block;width:100%;height:100%;object-fit:cover}
 /* The hero's table (_landing/table). Full bleed, a photo per event cut around its empty middle (photos.json); the card
    is its own layer in the exact centre, sized from the table's height (scenes.ts CARD_FIT mirrors 30cqh and 204px) and
-   never moved. Its 1 px rim and a neutral shadow falling down-right, as the photos are lit from the upper left, lay it on
-   the cloth. Nothing is written over the table. */
+   never moved. Nothing is written over the table.
+   The card lies in each photo's light (light.ts, owner's request 2026-12-30). These shades imitate the photo, so they
+   are the one place the site draws gradients and coloured shadows: never outside .site-tbl. Each table's layer holds a
+   shadow of the card at its place (.site-tbl-shade): a soft rim, a 1 px edge at the lower right for the paper's
+   thickness, a tight contact shadow and a longer soft one cast down-right like the glasses', in that photo's shadow
+   colour (--lt-*). It fades with its photo. On the card: the paper, that table's tint multiplied in (one [data-light]
+   layer per table, crossfaded with the photos by play.tsx), a fine grain and a very slight warm falloff from the lit
+   upper left; the code sits on top, untinted. */
 .site-tbl-wrap{margin-inline:calc(var(--margin)*-1)}
 .site-tbl{position:relative;overflow:hidden;aspect-ratio:4/3;container-type:size;background:var(--raised)}
 /* One layer per table; the island (table/play.tsx) fades the next one in on top once its photo is decoded, then drops the old one. */
 .site-tbl-scene{position:absolute;inset:0;isolation:isolate}
 .site-tbl-scene>[data-scene]{position:absolute;inset:0}.site-tbl-scene img{display:block;width:100%;height:100%;object-fit:cover}
 .site-tbl-scene>[data-scene]:not([data-on]){display:none}.site-tbl-scene>[data-top]{z-index:1}
-.site-tbl-card{--card-w:min(30cqh,204px);position:absolute;inset:0;margin:auto;display:block;width:var(--card-w);height:calc(var(--card-w)*1.40952);background:var(--tbl-paper);box-shadow:0 0 0 1px var(--tbl-rim),var(--tbl-lay)}
+.site-tbl-card,.site-tbl-shade{--card-w:min(30cqh,204px);position:absolute;inset:0;margin:auto;display:block;width:var(--card-w);height:calc(var(--card-w)*1.40952)}
+/* The card and its shadows turn together by --tbl-turn (tokens.css, 0 for now), about the same centre, so the shadow
+   stays under it. Only straight are the code's modules whole pixels. */
+.site-tbl-card,.site-tbl-shade{rotate:var(--tbl-turn,0deg)}
+.site-tbl-card{background:var(--tbl-paper);isolation:isolate}
+.site-tbl-shade{--reach:calc(var(--card-w)*var(--lt-reach));pointer-events:none;box-shadow:0 0 0 .5px rgb(var(--lt-shade)/calc(var(--lt-depth)*.5)),1px 1px 0 rgb(var(--lt-shade)/calc(var(--lt-depth)*.85)),.5px 1px 2px rgb(var(--lt-shade)/var(--lt-depth)),calc(var(--reach)*.6) calc(var(--reach)*.7) calc(var(--reach)*1.2) calc(var(--reach)*-.2) rgb(var(--lt-shade)/calc(var(--lt-depth)*.8)),calc(var(--reach)*1.3) calc(var(--reach)*1.5) calc(var(--reach)*2.6) calc(var(--reach)*-.4) rgb(var(--lt-shade)/calc(var(--lt-depth)*.4))}
 .site-tbl-paper{display:block;width:100%;height:100%}
+.site-tbl-card>[data-light]{position:absolute;inset:0;pointer-events:none;background:rgb(var(--lt-tint)/var(--lt-tone));mix-blend-mode:multiply}.site-tbl-card>[data-light]:not([data-on]){display:none}
+.site-tbl-card::after{content:'';position:absolute;inset:0;z-index:1;pointer-events:none;mix-blend-mode:multiply;opacity:.32;background:linear-gradient(135deg,rgb(255 255 255/0) 30%,rgb(150 110 60/.16)),image-set(url(/demo/tables/paper.avif) type('image/avif'),url(/demo/tables/paper.webp) type('image/webp')) 0 0/160px}
 /* The code is its own layer on the card at the printed place (--qr-x, --qr-y and --qr-s as shares of the card's width,
    --qr-n modules a side, from table.tsx). */
 .site-tbl-qr{position:absolute;left:calc(var(--card-w)*var(--qr-x));top:calc(var(--card-w)*var(--qr-y));width:calc(var(--card-w)*var(--qr-s));height:calc(var(--card-w)*var(--qr-s))}
@@ -35,7 +48,7 @@
    Each module of the code is a whole number of pixels, centred on its printed place: a module of 2.4 px draws as a mix of
    2 and 3 px ones, and OpenCV's Aruco detector, like some phone cameras, then misses the code. --qr-grow lets the code run
    up to 10 % past its printed square before a module drops a pixel; the quiet zone to the text keeps about two modules. */
-@supports (left:round(down,50%,1px)){.site-tbl-card{--card-w:round(down,min(30cqh,204px),2px);--card-h:round(down,calc(var(--card-w)*1.40952),1px);inset:auto;margin:0;height:var(--card-h);left:round(down,calc(50% - var(--card-w)/2),1px);top:round(down,calc(50% - var(--card-h)/2),1px)}
+@supports (left:round(down,50%,1px)){.site-tbl-card,.site-tbl-shade{--card-w:round(down,min(30cqh,204px),2px);--card-h:round(down,calc(var(--card-w)*1.40952),1px);inset:auto;margin:0;height:var(--card-h);left:round(down,calc(50% - var(--card-w)/2),1px);top:round(down,calc(50% - var(--card-h)/2),1px)}
   .site-tbl-qr{--qr-box:calc(var(--card-w)*var(--qr-s));--qr-grow:1.1;--qr-side:calc(max(1px,round(down,calc(var(--qr-box)*var(--qr-grow)/var(--qr-n)),1px))*var(--qr-n));width:var(--qr-side);height:var(--qr-side);left:round(nearest,calc(var(--card-w)*var(--qr-x) + (var(--qr-box) - var(--qr-side))/2),1px);top:round(nearest,calc(var(--card-w)*var(--qr-y) + (var(--qr-box) - var(--qr-side))/2),1px)}}
 /* Reserved for the event's name and, once the island wakes, its buttons: nothing shifts. Phones give the name its own line. */
 .site-tbl-bar{display:flex;align-items:center;gap:12px;min-height:44px;padding-inline:var(--margin)}
@@ -63,7 +76,9 @@
 .ld-sec>h2,.ld-head>h2{font:var(--display-weight) clamp(34px,4.6vw,68px)/1 var(--font-display),serif;letter-spacing:-.03em;max-width:14em}.ld-sec>h2{margin-bottom:40px}
 .ld-head{display:grid;gap:20px;align-content:start;justify-items:start;margin-bottom:40px}.ld-note{font-weight:500;max-width:46ch}
 .ld-split{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:32px clamp(40px,6vw,96px);align-items:start}.ld-split>.ld-head{margin-bottom:0}
-.ld-facts>li{border-top:1px solid var(--line);padding:16px 0;font:var(--text-l)}.ld-facts>li:last-child{border-bottom:1px solid var(--line)}
+.ld-facts>li{position:relative;border-top:1px solid transparent;padding:16px 0;font:var(--text-l)}.ld-facts>li:last-child{border-bottom:1px solid var(--line)}
+/* The divider is a line of its own over the transparent border (same box, same place), so motion can draw it from the left. */
+.ld-facts>li::before{content:'';position:absolute;left:0;right:0;top:-1px;height:1px;background:var(--line);transform-origin:0 0}
 .ld-faces-side{display:grid;gap:40px;min-width:0}
 /* M2: the grid narrows to the selfie's face as the section scrolls through (DESIGN.md Motion). The narrowed grid is the
    static state; the scroll timeline only plays the way there, so no-support and reduced motion get the result. */
@@ -137,9 +152,19 @@
 .site-note-space{flex:0 0 100%}
 @media (prefers-reduced-motion:reduce){.site-note{animation:none}}
 
-/* Only pictures and step rows marked .reveal come up as they are scrolled to; headings, prices and the FAQ never move.
-   Without scroll timelines, or with reduced motion, everything is simply there. */
-@supports (animation-timeline:view()){@media (prefers-reduced-motion:no-preference){.reveal{animation:come linear both;animation-timeline:view();animation-range:entry 0% entry 40%}@keyframes come{from{opacity:0;translate:0 16px}}}}
+/* Motion while the landing scrolls (_landing/motion.tsx, owner's request 2026-12-30). Only the island sets data-mo, on
+   what is still below the screen: "wait" draws the start, "go" plays the entry once on --spring, after --mo-delay inside
+   a group. Each role moves its own way, and only opacity, translate, scale and clip-path move, so nothing reflows.
+   Screens only, and never with reduced motion: print and reduced motion get everything in place. */
+@media screen and (prefers-reduced-motion:no-preference){
+  [data-m=head][data-mo]{opacity:0;translate:0 14px}[data-m=head][data-mo=go]{animation:mo-rise 560ms var(--spring) both}
+  [data-m=pic][data-mo]{clip-path:inset(100% 0 0 0)}[data-m=pic][data-mo] img{scale:1.06}
+  [data-m=pic][data-mo=go]{animation:mo-open 700ms var(--spring) both}[data-m=pic][data-mo=go] img{animation:mo-settle 700ms var(--spring) both}
+  [data-m=seq]>[data-mo]{opacity:0;translate:0 20px}[data-m=seq]>[data-mo=go]{animation:mo-rise 600ms var(--spring) var(--mo-delay,0ms) both}
+  [data-m=slide]>[data-mo]{opacity:0;translate:56px 0}[data-m=slide]>[data-mo=go]{animation:mo-rise 640ms var(--spring) var(--mo-delay,0ms) both}
+  [data-m=rule]>[data-mo]::before{scale:0 1}[data-m=rule]>[data-mo=go]::before{animation:mo-draw 640ms var(--spring) var(--mo-delay,0ms) both}
+  @keyframes mo-rise{to{opacity:1;translate:0 0}}@keyframes mo-open{to{clip-path:inset(0 0 0 0)}}@keyframes mo-settle{to{scale:1}}@keyframes mo-draw{to{scale:1 1}}
+}
 
 /* Blog and articles. */
 .post-h{max-width:920px;padding-block:clamp(28px,6vh,64px) 32px;display:grid;gap:16px}.post-h h1{font:var(--display-l)}.post-pic{width:100%;height:auto;aspect-ratio:21/9;object-fit:cover;background:var(--raised)}.post .prose{padding-block:40px 48px}.post .prose>p:first-child{font:var(--display-m);line-height:1.35;margin-bottom:28px}
