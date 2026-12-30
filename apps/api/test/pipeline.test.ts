@@ -42,16 +42,33 @@ const tags = (data: Buffer) => {
 
 // heif-enc writes one item with a 32-bit base offset and one extent.
 // Add a hidden JPEG item to iinf and iloc and append its bytes to mdat.
-function withPreview(base: Buffer, jpeg: Buffer) {
+function withPreview(base: Buffer, jpeg: Buffer, width: number, height: number) {
   const location = Buffer.from('000200000000000000010000000000000000', 'hex')
   const info = Buffer.from('00000015696e666502000001000200006a70656700', 'hex')
-  const shift = location.length + info.length
+  // Give the JPEG its own dimensions and share the RGB channel depths.
+  // Property indices are one-based and heif-enc may also write a colour profile.
+  const size = Buffer.from('0000001469737065000000000000000000000000', 'hex')
+  size.writeUInt32BE(width, 12)
+  size.writeUInt32BE(height, 16)
+  const association = Buffer.from([0, 2, 2, 0, 0])
+  const shift = location.length + info.length + size.length + association.length
   const grow = (name: string, by: number) => {
     const start = base.indexOf(name) - 4, size = base.readUInt32BE(start)
     base.writeUInt32BE(size + by, start)
     return start + size
   }
   const loc = grow('iloc', location.length), end = grow('iinf', info.length)
+  const props = grow('ipco', size.length), associations = grow('ipma', association.length)
+  let next = 1, pixi = 0
+  for (let p = base.indexOf('ipco') + 4; p < props; p += base.readUInt32BE(p)) {
+    if (base.toString('ascii', p + 4, p + 8) === 'pixi') pixi = next
+    next++
+  }
+  expect(pixi).toBeGreaterThan(0)
+  association[3] = next
+  association[4] = pixi
+  base.writeUInt32BE(2, base.indexOf('ipma') + 8)
+  grow('iprp', size.length + association.length)
   grow('meta', shift)
   grow('mdat', jpeg.length)
   base.writeUInt16BE(2, base.indexOf('iloc') + 10)
@@ -59,7 +76,8 @@ function withPreview(base: Buffer, jpeg: Buffer) {
   base.writeUInt32BE(base.readUInt32BE(loc - 14) + shift, loc - 14)
   location.writeUInt32BE(base.length + shift, 4)
   location.writeUInt32BE(jpeg.length, 14)
-  return Buffer.concat([base.subarray(0, loc), location, base.subarray(loc, end), info, base.subarray(end), jpeg])
+  return Buffer.concat([base.subarray(0, loc), location, base.subarray(loc, end), info, base.subarray(end, props), size,
+    base.subarray(props, associations), association, base.subarray(associations), jpeg])
 }
 
 async function attached(base: Buffer, layout: string, gps: boolean) {
@@ -618,11 +636,11 @@ describe('processing', () => {
       return sharp(out).raw().toBuffer()
     }
     const base = await technicalImage('heic', 'still'), main = await pixels(base)
-    const preview = await sharp(photoFile('found-1.jpg')).resize(64).jpeg().toBuffer()
+    const { data: preview, info } = await sharp(photoFile('found-1.jpg')).resize(64).jpeg().toBuffer({ resolveWithObject: true })
     for (const gps of [false, true]) {
       writeFileSync(thumb, preview)
       if (gps) execFileSync('exiftool', ['-overwrite_original', '-GPSLatitude=50.45', '-GPSLongitude=30.52', '-SerialNumber=Device123', '-XMP-dc:Title=Caption', thumb])
-      const embedded = readFileSync(thumb), data = withPreview(Buffer.from(base), embedded)
+      const embedded = readFileSync(thumb), data = withPreview(Buffer.from(base), embedded, info.width, info.height)
       writeFileSync(file, data)
       expect(execFileSync('exiftool', ['-b', '-PreviewImage', file]).equals(embedded)).toBe(true)
       const { photoId } = await upload(client, path, data, 'preview.heic', 'image/heic')
