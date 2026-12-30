@@ -1,21 +1,27 @@
 import { Injectable } from '@nestjs/common'
 import {
-  AbortMultipartUploadCommand, CompleteMultipartUploadCommand, CopyObjectCommand, CreateBucketCommand, CreateMultipartUploadCommand, DeleteObjectsCommand,
+  AbortMultipartUploadCommand, CompleteMultipartUploadCommand, CopyObjectCommand, CreateBucketCommand, CreateMultipartUploadCommand, DeleteObjectCommand, DeleteObjectsCommand,
   GetObjectCommand, HeadBucketCommand, HeadObjectCommand, ListObjectsV2Command, ListPartsCommand, PutBucketCorsCommand, PutBucketLifecycleConfigurationCommand,
   PutBucketPolicyCommand, PutObjectCommand, S3Client, UploadPartCommand,
 } from '@aws-sdk/client-s3'
 import { Upload } from '@aws-sdk/lib-storage'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
+import { createHmac, randomUUID } from 'node:crypto'
 import { createWriteStream } from 'node:fs'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
-import { sign } from './crypto'
+import { safeEqual } from './crypto'
 import { env } from './env'
 import { log } from './log'
 
 export type Bucket = 'originals' | 'media' | 'archive'
 const names: Record<Bucket, string> = { originals: env.S3_BUCKET_ORIGINALS, media: env.S3_BUCKET_MEDIA, archive: env.S3_BUCKET_ARCHIVE }
 const IMMUTABLE = 'public, max-age=31536000, immutable'
+
+function sourceSignature(key: string, source: string) {
+  const secret = createHmac('sha256', env.S3_SECRET_KEY).update('novalbum:original-source:v1').digest()
+  return createHmac('sha256', secret).update(`original:${key}:${source}`).digest('base64url')
+}
 
 /**
  * S3-compatible storage. RustFS locally; in production everything is in Cloudflare R2. Originals may move to another S3 storage later.
@@ -34,21 +40,27 @@ export class Storage {
     })
   }
 
-  async put(bucket: Bucket, Key: string, Body: Buffer | Readable, ContentType: string, source?: string, IfNoneMatch?: '*') {
+  async put(bucket: Bucket, Key: string, Body: Buffer | Readable, ContentType: string, source?: string, condition?: '*' | { IfMatch: string; ContentLength: number; etag?: string }) {
     const CacheControl = bucket === 'media' ? IMMUTABLE : undefined
     // Authenticate the source independently of how the S3 provider handles unsigned metadata headers.
-    const Metadata = source ? { 'source-sha256': source, 'source-signature': sign(`original:${Key}:${source}`) } : undefined
-    const params = { Bucket: names[bucket], Key, Body, ContentType, CacheControl, Metadata, IfNoneMatch }
+    const Metadata = source ? { 'source-sha256': source, 'source-signature': sourceSignature(Key, source) } : undefined
+    const params = { Bucket: names[bucket], Key, Body, ContentType, CacheControl, Metadata, IfNoneMatch: condition === '*' ? condition : undefined }
+    if (condition && condition !== '*') {
+      const { IfMatch, ContentLength } = condition
+      condition.etag = (await this.of(bucket).send(new PutObjectCommand({ ...params, IfMatch, ContentLength }))).ETag
+      return
+    }
     if (Buffer.isBuffer(Body)) await this.of(bucket).send(new PutObjectCommand(params))
     else await new Upload({ client: this.of(bucket), params, partSize: 16 << 20, queueSize: 3 }).done()
   }
   private get(bucket: Bucket, Key: string) { return this.of(bucket).send(new GetObjectCommand({ Bucket: names[bucket], Key })) }
   async stream(bucket: Bucket, key: string) { return (await this.get(bucket, key)).Body as Readable }
-  async download(bucket: Bucket, key: string, file: string) {
-    const { Body, Metadata } = await this.get(bucket, key)
+  async download(bucket: Bucket, key: string, file: string, result?: { etag?: string }) {
+    const { Body, Metadata, ETag } = await this.get(bucket, key)
     await pipeline(Body as Readable, createWriteStream(file))
+    if (result) result.etag = ETag
     const source = Metadata?.['source-sha256']
-    return source && Metadata?.['source-signature'] === sign(`original:${key}:${source}`) ? source : undefined
+    return source && safeEqual(Metadata?.['source-signature'] ?? '', sourceSignature(key, source)) ? source : undefined
   }
   async size(bucket: Bucket, Key: string): Promise<number | null> {
     try { return (await this.of(bucket).send(new HeadObjectCommand({ Bucket: names[bucket], Key }))).ContentLength ?? 0 } catch (e) { if (isMissing(e)) return null; throw e }
@@ -57,6 +69,27 @@ export class Storage {
   async copy(from: Exclude<Bucket, 'media'>, key: string, to: Exclude<Bucket, 'media'>) { await this.s3.send(new CopyObjectCommand({ Bucket: names[to], Key: key, CopySource: `${names[from]}/${encodeURI(key)}` })) }
   /** Copy inside the public bucket. Type and cache headers travel along. */
   async copyMedia(from: string, to: string) { await this.media.send(new CopyObjectCommand({ Bucket: names.media, Key: to, CopySource: `${names.media}/${encodeURI(from)}` })) }
+  async checkOriginalIfMatch() {
+    const Key = 'clean-records/' + randomUUID(), target = { Bucket: names.originals, Key }
+    await this.s3.send(new PutObjectCommand({ ...target, Body: 'a', IfNoneMatch: '*' }))
+    try {
+      try { await this.s3.send(new PutObjectCommand({ ...target, Body: 'b', IfMatch: '"00000000000000000000000000000000"' })) }
+      catch (e) {
+        if (httpStatus(e) !== 412) throw e
+        const { Body } = await this.get('originals', Key)
+        return await Body?.transformToString() === 'a'
+      }
+      return false
+    } finally { await this.s3.send(new DeleteObjectCommand(target)) }
+  }
+  async removeOriginalIfMatch(Key: string, IfMatch: string) {
+    const target = { Bucket: names.originals, Key }
+    try {
+      if ((await this.s3.send(new HeadObjectCommand(target))).ETag !== IfMatch) return
+      await this.s3.send(new DeleteObjectCommand({ ...target, IfMatch }))
+    }
+    catch (e) { if (!isMissing(e) && !isConflict(e)) throw e }
+  }
   async remove(bucket: Bucket, keys: string[]) {
     for (let i = 0; i < keys.length; i += 1000) {
       const r = await this.of(bucket).send(new DeleteObjectsCommand({ Bucket: names[bucket], Delete: { Quiet: true, Objects: keys.slice(i, i + 1000).map((Key) => ({ Key })) } }))
@@ -127,6 +160,11 @@ export class Storage {
     }
     log.info('storage ready')
   }
+}
+const httpStatus = (e: unknown) => (e as { $metadata?: { httpStatusCode?: number } })?.$metadata?.httpStatusCode
+export const isConflict = (e: unknown) => {
+  const status = httpStatus(e)
+  return status === 409 || status === 412
 }
 const isMissing = (e: unknown) => { const x = e as { name?: string; $metadata?: { httpStatusCode?: number } }; return x?.$metadata?.httpStatusCode === 404 || x?.name === 'NoSuchKey' || x?.name === 'NoSuchUpload' || x?.name === 'NotFound' }
 
