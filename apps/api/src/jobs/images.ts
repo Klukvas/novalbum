@@ -146,10 +146,10 @@ async function cleanPreviews(file: string, data: Buffer, guest: boolean) {
   return changed
 }
 
-async function filterChunks(file: string, guest: boolean) {
-  const data = await readFile(file), type = sniff(data)
+function imageChunks(data: Buffer, guest: boolean) {
+  const type = sniff(data)
   const indexes: number[] = []
-  let end = 0, patched = false
+  let end = 0
   if (type === 'jpeg') end = jpegEnd(data, indexes)
   if (type === 'heif') {
     // HEIF has no end marker. Stop at an appended movie or non-box data.
@@ -165,8 +165,6 @@ async function filterChunks(file: string, guest: boolean) {
       if (name === 'meta' || name === 'mdat' || name === 'moov') end = p
     }
     if (!meta) throw new Unprocessable('broken_file')
-    patched = await cleanPreviews(file, data, guest)
-    if (patched && !guest) await writeFile(file, data)
   }
   const png = type === 'png', limit = type === 'webp' ? data.readUInt32LE(4) + 8 : data.length
   if (png || type === 'webp') end = png ? 8 : 12
@@ -184,7 +182,17 @@ async function filterChunks(file: string, guest: boolean) {
     pos = next
     if (png && name === 'IEND') break
   }
-  const tail = data.subarray(pos)
+  return { type, indexes, end, pos, tail: data.subarray(pos) }
+}
+
+export function imageTrailer(data: Buffer) { return imageChunks(data, false).tail }
+
+async function filterChunks(file: string, guest: boolean) {
+  const data = await readFile(file), chunks = imageChunks(data, guest)
+  const { type, indexes, pos, tail } = chunks
+  let end = chunks.end
+  const patched = type === 'heif' && await cleanPreviews(file, data, guest)
+  if (patched && !guest) await writeFile(file, data)
   let restore
   if (!guest && (!tail.length || await keepTrailer(file, tail))) {
     if (!tail.length || indexes.length !== 2 || await metadataClean(file)) return patched
