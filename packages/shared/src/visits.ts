@@ -4,12 +4,12 @@ import { LOCALES } from './constants'
 /** The integrity hash pins the vendor's file: a changed file is blocked by the browser, which only stops counting. */
 export const METRILARK = {
   origin: 'https://in.metrilark.com',
-  src: 'https://in.metrilark.com/js/v0.2.0/script.js',
-  integrity: 'sha384-Xbdm0QSKmP+HpNeh0h6m7EgSl+O6nGuaBn9MExl+2ncNlQfhpCgp7fUwLNbIGBm7',
+  src: 'https://in.metrilark.com/js/v0.2.1/script.js',
+  integrity: 'sha384-wPzAEGFzqxyC574UQ/m0XgWvsNsFYADMLzr0nHD6xdBLpXp+QgRVDqp6kemTGf4g',
   endpoint: 'https://in.metrilark.com/v1/events',
 } as const
 
-/** The shape script.js v0.2.0 accepts (it lowercases the key first); any other value counts as empty. */
+/** The shape script.js v0.2.1 accepts (it lowercases the key first); any other value counts as empty. */
 const KEY = /^mlk_(prod|stg)_pk_[0-9a-hjkmnp-tv-z]{33}$/i
 export const metrilarkKey = (v: string | null | undefined): string | null => (v && KEY.test(v) ? v : null)
 
@@ -56,6 +56,11 @@ export function visitsFor(r: VisitsInput): VisitsDecision {
 /** The vendor's host joins script-src and connect-src; every other directive stays as it was. */
 export const cspWithVisits = (csp: string, v: VisitsDecision) =>
   v.csp ? csp.replace(/(^|; )((?:script|connect)-src [^;]*)/g, `$1$2 ${METRILARK.origin}`) : csp
+
+/** The cookie bar says visits are counted only while the gate is open for this visitor. The text has its own key,
+ * so whoever closed the bar before counting started reads the new text once. */
+export const cookieNote = (counting: boolean) =>
+  counting ? ({ key: 'cookie-note-visits', text: 'cookies.visits' } as const) : ({ key: 'cookie-note', text: 'cookies.text' } as const)
 
 /** Do Not Track or Global Privacy Control as the browser reports them; older browsers keep DNT on `window`. */
 export const optedOut = (nav: { doNotTrack?: string | null; globalPrivacyControl?: unknown }, windowDoNotTrack?: unknown) =>
