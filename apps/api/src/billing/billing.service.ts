@@ -5,6 +5,7 @@ import type { Locale } from '@app/shared'
 import { Db, isUnique, Tx } from '../core/db'
 import { Quota } from '../core/quota'
 import { env } from '../core/env'
+import { AppError } from '../core/errors'
 import { log } from '../core/log'
 import { Notifier } from '../notify/notifier'
 import { PASS_PRODUCT, PaymentProvider, ProviderEvent, ProviderPass, ProviderSub } from './provider'
@@ -14,6 +15,96 @@ export type Outcome = 'applied' | 'duplicate' | 'stale' | 'ignored' | 'conflict'
 @Injectable()
 export class BillingService {
   constructor(private readonly db: Db, private readonly notifier: Notifier, private readonly quota: Quota, readonly provider: PaymentProvider) {}
+
+  // Serialize with apply(): a checkout completing on either side of the request must be covered.
+  async requestDeletion(photographerId: string) {
+    const result = await this.db.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT 1 FROM "Subscription" WHERE "photographerId" = ${photographerId}::uuid FOR UPDATE`
+      await tx.photographer.updateMany({ where: { id: photographerId, deleteAfter: null }, data: { deleteAfter: new Date(Date.now() + limits.deletionDays * 86_400_000) } })
+      const p = await tx.photographer.findUniqueOrThrow({ where: { id: photographerId }, include: { subscription: true } })
+      const sub = p.subscription, externalId = sub && sub.status !== 'CANCELED' ? sub.externalId : null
+      if (externalId) await tx.deletionCancellation.createMany({ data: [{ photographerId, externalId, retryAt: new Date() }], skipDuplicates: true })
+      return { deleteAfter: p.deleteAfter!, externalId }
+    })
+    if (result.externalId) await this.cancelOnce(result.externalId)
+    return result
+  }
+
+  async restore(photographerId: string) {
+    await this.db.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT 1 FROM "Subscription" WHERE "photographerId" = ${photographerId}::uuid FOR UPDATE`
+      const restored = await tx.photographer.updateMany({ where: { id: photographerId, deletionStartedAt: null }, data: { deleteAfter: null } })
+      if (!restored.count) throw new AppError(409, 'deletion_started')
+      await tx.deletionCancellation.deleteMany({ where: { photographerId } })
+    })
+  }
+
+  private async queueCancellation(tx: Tx, photographerId: string, externalId: string) {
+    const retryAt = new Date()
+    await tx.deletionCancellation.upsert({ where: { externalId }, create: { photographerId, externalId, retryAt }, update: { retryAt } })
+  }
+
+  private async cancelOnce(externalId: string) {
+    // A webhook during the provider call replaces the lease and requires a fresh check.
+    const lease = new Date(Date.now() + 60_000)
+    const claim = await this.db.deletionCancellation.updateMany({ where: { externalId, photographer: { deleteAfter: { not: null } }, retryAt: { lte: new Date() } }, data: { retryAt: lease } })
+    if (!claim.count) return
+    const renews = async () => {
+      const sub = await this.provider.fetch(externalId)
+      return sub && !sub.cancelAt && sub.status !== 'CANCELED'
+    }
+    try {
+      if (await renews()) {
+        if (!await this.db.deletionCancellation.count({ where: { externalId, retryAt: lease } })) return
+        try { await this.provider.cancel(externalId) }
+        catch (err) { if (await renews()) throw err }
+      }
+    } catch (err) {
+      log.error({ err, externalId }, 'billing: will retry cancellation')
+      await this.db.deletionCancellation.updateMany({ where: { externalId, retryAt: lease }, data: { retryAt: new Date() } })
+      return
+    }
+    const done = await this.db.deletionCancellation.updateMany({ where: { externalId, retryAt: lease }, data: { retryAt: null } })
+    if (!done.count) return 'recheck'
+  }
+
+  async verifyDeletion(photographerId: string) {
+    // A portal renewal can happen after the last reconcile, even with a completed receipt.
+    const ids = await this.db.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT 1 FROM "Subscription" WHERE "photographerId" = ${photographerId}::uuid FOR UPDATE`
+      await tx.$executeRaw`SELECT 1 FROM "Photographer" WHERE id = ${photographerId}::uuid FOR UPDATE`
+      const owner = await tx.photographer.findFirst({ where: { id: photographerId, deleteAfter: { lte: new Date() } }, select: { subscription: { select: { externalId: true } }, cancellations: true } })
+      if (!owner) return
+      const ids = new Set(owner.cancellations.map((r) => r.externalId))
+      if (owner.subscription?.externalId) ids.add(owner.subscription.externalId)
+      for (const id of ids) await this.queueCancellation(tx, photographerId, id)
+      return ids
+    })
+    if (!ids) return
+    for (const id of ids) {
+      // The scheduled_cancel webhook can arrive before cancel returns. Check once more in this job.
+      if (await this.cancelOnce(id) === 'recheck') await this.cancelOnce(id)
+    }
+    return ids
+  }
+
+  private async includeSubscriptions(photographerId?: string) {
+    // Include accounts already waiting for deletion when the worker starts.
+    await this.db.$executeRaw`
+      INSERT INTO "DeletionCancellation" ("photographerId", "externalId", "retryAt")
+      SELECT p.id, s."externalId", to_timestamp(0) FROM "Photographer" p JOIN "Subscription" s ON s."photographerId" = p.id
+      WHERE p."deleteAfter" IS NOT NULL AND (${photographerId ?? null}::uuid IS NULL OR p.id = ${photographerId ?? null}::uuid)
+        AND s."externalId" IS NOT NULL AND s.status <> 'CANCELED'
+        AND NOT EXISTS (SELECT 1 FROM "DeletionCancellation" c WHERE c."externalId" = s."externalId")
+      FOR UPDATE OF p ON CONFLICT DO NOTHING`
+  }
+
+  async retryCancellations(photographerId?: string) {
+    await this.includeSubscriptions(photographerId)
+    const due = await this.db.deletionCancellation.findMany({ where: { photographerId, photographer: { deleteAfter: { not: null } }, retryAt: { lte: new Date() } } })
+    for (const row of due) await this.cancelOnce(row.externalId)
+    return due.length
+  }
 
   /** The event claim and the state change share one transaction: a crash can neither lose nor repeat an event. */
   async handle(e: ProviderEvent): Promise<Outcome> {
@@ -47,11 +138,14 @@ export class BillingService {
   }
 
   async apply(tx: Tx, s: ProviderSub): Promise<{ outcome: Outcome; notify?: () => Promise<unknown> }> {
-    const row = (await tx.subscription.findUnique({ where: { externalId: s.id } })) ?? (s.photographerId ? await tx.subscription.findUnique({ where: { photographerId: s.photographerId } }) : null)
+    const row = await tx.subscription.findUnique({ where: { externalId: s.id } })
+      ?? await tx.deletionCancellation.findUnique({ where: { externalId: s.id } })
+      ?? (s.photographerId ? await tx.subscription.findUnique({ where: { photographerId: s.photographerId } }) : null)
     if (!row) return { outcome: 'ignored' }
     await tx.$executeRaw`SELECT 1 FROM "Subscription" WHERE "photographerId" = ${row.photographerId}::uuid FOR UPDATE`
     const cur = await tx.subscription.findUniqueOrThrow({ where: { photographerId: row.photographerId }, include: { photographer: true } })
     const other = cur.externalId && cur.externalId !== s.id
+    if (cur.photographer.deleteAfter) await this.queueCancellation(tx, cur.photographerId, s.id)
     if (other && cur.status !== 'CANCELED') return { outcome: s.status === 'CANCELED' ? 'stale' : 'conflict' }
     if (!other && cur.providerUpdatedAt && s.updatedAt < cur.providerUpdatedAt) return { outcome: 'stale' }
     if (!s.planId) throw new Error(`billing: product of ${s.id} is not mapped to a plan`)
@@ -108,6 +202,9 @@ export class BillingService {
         fixed++
       } catch (err) { log.error({ err, sub: r.externalId }, 'billing reconcile failed') }
     }
+    // Even an unchanged snapshot can hide a portal renewal. Include additional checkouts by receipt.
+    await this.includeSubscriptions()
+    await this.db.deletionCancellation.updateMany({ where: { photographer: { deleteAfter: { not: null } } }, data: { retryAt: new Date() } })
     return { checked: rows.length, fixed }
   }
 }

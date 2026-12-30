@@ -9,7 +9,7 @@
     "build": "pnpm build:libs && pnpm --filter @app/api --filter @app/web build",
     "db:migrate": "pnpm --filter @app/api exec prisma migrate deploy",
     "db:seed": "pnpm --filter @app/api seed",
-    "dev": "pnpm build:libs && pnpm --parallel --filter @app/api --filter @app/web dev",
+    "dev": "pnpm build:libs && FACES_ENABLED=${FACES_ENABLED:-true} pnpm --parallel --filter @app/api --filter @app/web dev",
     "typecheck": "pnpm build:libs && pnpm -r --parallel typecheck",
     "lint": "eslint .",
     "test": "pnpm --filter @app/shared test && pnpm --filter @app/api test"

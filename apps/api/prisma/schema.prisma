@@ -81,7 +81,20 @@ enum ExportStatus {
   EXPIRED
 }
 
+/// A null retryAt means the provider confirmed no renewal. Keep the receipt across repeated requests.
+model DeletionCancellation {
+  externalId     String       @id
+  photographerId String       @db.Uuid
+  photographer   Photographer @relation(fields: [photographerId], references: [id], onDelete: Cascade)
+  retryAt        DateTime?    @default(now()) @db.Timestamptz
+
+  @@index([retryAt])
+}
+
 model Photographer {
+  cancellations   DeletionCancellation[]
+  termsAcceptedAt DateTime? @db.Timestamptz
+  termsVersion    String?
   id              String    @id @default(uuid(7)) @db.Uuid
   email           String    @unique
   passwordHash    String
@@ -92,6 +105,7 @@ model Photographer {
   /// Sum of original bytes, reserved at upload start and released on delete.
   usedBytes       BigInt    @default(0)
   quotaWarned     Int       @default(0)
+  deletionStartedAt DateTime? @db.Timestamptz
   deleteAfter     DateTime? @db.Timestamptz
   createdAt       DateTime  @default(now()) @db.Timestamptz
   brand           Brand?
@@ -346,6 +360,8 @@ model Album {
   selections       Selection[]
   faces            Face[]
   stops            FaceStop[]
+  consents         FaceConsent[]
+  faceCleanup      Boolean        @default(false)
   leads            Lead[]
   stats            DailyStat[]
   passes           Pass[]
@@ -368,6 +384,7 @@ model Guest {
   bytes      BigInt     @default(0)
   files      Int        @default(0)
   under16    Boolean    @default(false)
+  faceRevision Int      @default(0)
   createdAt  DateTime   @default(now()) @db.Timestamptz
   photos     Photo[]
   comments   Comment[]
@@ -539,6 +556,7 @@ model Lead {
 }
 
 model Export {
+  studio    Boolean?
   id        String       @id @default(uuid(7)) @db.Uuid
   token     String       @unique
   albumId   String       @db.Uuid
@@ -554,7 +572,23 @@ model Export {
   createdAt DateTime     @default(now()) @db.Timestamptz
 }
 
-/// Crop only. Mode B needs these without stored embeddings, hence two tables.
+enum FaceConsentKind {
+  SEARCH
+  HIDE
+}
+
+model FaceConsent {
+  id        String          @id @default(uuid(7)) @db.Uuid
+  albumId   String          @db.Uuid
+  album     Album           @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  guestId   String          @db.Uuid
+  kind      FaceConsentKind
+  version   String
+  locale    String
+  createdAt DateTime        @default(now()) @db.Timestamptz
+  @@index([albumId, guestId])
+}
+
 model Face {
   id        String         @id @default(uuid(7)) @db.Uuid
   albumId   String         @db.Uuid

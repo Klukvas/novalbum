@@ -44,7 +44,10 @@ export class UploadService {
     if (!('photo' in c)) return c.plan.action === 'rejected' ? c.plan.reason : c.plan.action === 'done' && c.plan.photoId !== f.id ? 'duplicate' : 'added'
     const { photo } = c, key = originalKey(album.id, photo.id)
     if (photo.uploadId) { await this.storage.abortMultipart(key, photo.uploadId); await this.db.photo.updateMany({ where: { id: photo.id, status: 'UPLOADING' }, data: { uploadId: null } }) }
-    await this.storage.put('originals', key, createReadStream(file), photo.mime)
+    // Concurrent adds share this key. Only the first source write wins, even across retries.
+    try { await this.storage.put('originals', key, createReadStream(file), photo.mime, undefined, '*') } catch (e) {
+      if (!(e instanceof S3ServiceException) || e.$metadata.httpStatusCode !== 412) throw e
+    }
     await this.complete(who, photo.id, true)
     // The same picture twice in one archive: both workers may meet here, only one of them brought it in.
     return photo.id === f.id ? 'added' : 'duplicate'

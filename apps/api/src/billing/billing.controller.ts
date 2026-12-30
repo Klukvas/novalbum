@@ -21,6 +21,7 @@ export class BillingController {
 
   @Post('studio/billing/checkout') @HttpCode(200) @UseGuards(StudioGuard)
   async checkout(@Me() me: Photographer, @Body() body: unknown) {
+    if (me.deleteAfter) throw new AppError(409, 'deletion_pending')
     const v = parse(checkoutInput, body)
     const plan = await this.db.plan.findFirst({ where: { id: v.planId, active: true, priceMonth: { gt: 0 } } })
     if (!plan) throw notFound()
@@ -38,6 +39,7 @@ export class BillingController {
   /** One payment for one album. The album itself changes only when the provider confirms. */
   @Post('studio/albums/:albumId/pass') @HttpCode(200) @UseGuards(StudioGuard)
   async pass(@Me() me: Photographer, @AlbumParam() a: Album) {
+    if (me.deleteAfter) throw new AppError(409, 'deletion_pending')
     if (!this.billing.offer()) throw new AppError(503, 'billing_unavailable')
     const c = await this.billing.provider.checkoutPass({ photographerId: me.id, albumId: a.id, email: me.email, successUrl: `${env.APP_URL}/${me.locale}/studio/albums/${a.id}?paid=1` })
     await this.db.pass.upsert({ where: { checkoutId: c.id }, create: { photographerId: me.id, albumId: a.id, provider: this.billing.provider.name, checkoutId: c.id }, update: {} })

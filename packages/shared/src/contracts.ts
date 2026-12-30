@@ -14,7 +14,7 @@ const httpUrl = z.string().trim().max(500).pipe(z.url({ protocol: /^https?$/ }))
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/)
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((v) => !Number.isNaN(Date.parse(v)), 'date')
 
-export const registerInput = z.object({ email, password: z.string().min(10).max(200), studio: text(80), locale, country: z.string().length(2).toUpperCase().default('UA'), ref: z.string().max(40).optional(),
+export const registerInput = z.object({ email, termsVersion: z.string().optional(), password: z.string().min(10).max(200), studio: text(80), locale, country: z.string().length(2).toUpperCase().default('UA'), ref: z.string().max(40).optional(),
   /** The hosts themselves, without a photographer: nothing to book, so no enquiry button. */
   own: z.boolean().optional() })
 export const loginInput = z.object({ email, password: z.string().max(200) })

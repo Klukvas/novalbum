@@ -76,11 +76,14 @@ errors.many_faces	У кадрі кілька облич. Зробіть селф
 errors.faces_busy	Пошук зараз зайнятий. Спробуйте за хвилину.	Wyszukiwanie jest teraz zajęte. Spróbuj za minutę.	Search is busy. Try again in a minute.
 errors.faces_off	Пошук за обличчям у цьому альбомі вимкнено.	Wyszukiwanie po twarzy jest w tym albumie wyłączone.	Face search is off in this album.
 errors.faces_consent	Поставте позначку про згоду, щоб продовжити.	Zaznacz zgodę, aby kontynuować.	Tick the consent box to continue.
-errors.faces_region	Для акаунтів із ЄС пошук за обличчям поки недоступний.	Dla kont z UE wyszukiwanie po twarzy nie jest jeszcze dostępne.	Face search is not yet available for EU accounts.
+errors.faces_region	Пошук за обличчям зараз недоступний для цього акаунта.	Wyszukiwanie po twarzy jest teraz niedostępne na tym koncie.	Face search is currently unavailable for this account.
 errors.face_hidden	Ви просили не обробляти ваше обличчя, тому пошук нічого не покаже. Щоб змінити це, напишіть фотографу.	Prosisz o nieprzetwarzanie twarzy, więc wyszukiwanie nic nie pokaże. Aby to zmienić, napisz do fotografa.	You asked us not to process your face, so search shows nothing. To change that, write to the photographer.
 errors.selection_full	Ліміт вибраних фото заповнено. Приберіть одне, щоб додати інше.	Limit wybranych zdjęć jest pełny. Usuń jedno, aby dodać inne.	Your selection is full. Remove one photo to add another.
 errors.selection_sent	Вибір уже надіслано. Попросіть фотографа відкрити його знову.	Wybór został już wysłany. Poproś fotografa o ponowne otwarcie.	The selection was already sent. Ask the photographer to reopen it.
 errors.selection_empty	Спочатку виберіть хоча б одне фото.	Najpierw wybierz choć jedno zdjęcie.	Pick at least one photo first.
+errors.terms_changed	Оновіть сторінку й перечитайте умови перед реєстрацією.	Odśwież stronę i przeczytaj ponownie regulamin przed rejestracją.	Reload the page and review the terms before signing up.
+errors.deletion_started	Видалення акаунта вже почалося. Скасувати його більше не можна.	Usuwanie konta już się rozpoczęło. Nie można go już cofnąć.	Account deletion has started and can no longer be cancelled.
+errors.deletion_pending	Щоб оплатити, спершу скасуйте видалення акаунта.	Aby zapłacić, najpierw cofnij usunięcie konta.	Cancel account deletion before making a payment.
 errors.wrong_credentials	E-mail або пароль не підійшли. Перевірте розкладку або задайте новий пароль.	E-mail lub hasło się nie zgadza. Sprawdź klawiaturę albo ustaw nowe hasło.	The email or password did not match. Check the keyboard layout or set a new password.
 errors.email_taken	Такий акаунт уже є. Увійдіть або задайте новий пароль.	Takie konto już istnieje. Zaloguj się lub ustaw nowe hasło.	This account already exists. Sign in or set a new password.
 errors.album_limit	У вашому тарифі більше альбомів немає. Змініть тариф або оплатіть подію в наявному альбомі, тоді зможете створити ще один.	Twój plan nie pozwala na więcej albumów. Zmień plan lub opłać wydarzenie w istniejącym albumie, wtedy utworzysz kolejny.	Your plan has no more albums. Change the plan or pay for the event in your current album, then you can create another.
@@ -495,7 +498,9 @@ studio.facesOff	Вимкнути й стерти дані облич	Wyłącz i 
 studio.facesOffAsk	Стерти всі дані облич?	Usunąć wszystkie dane twarzy?	Erase all face data?
 studio.nameSampleA	Леся	Zofia	Emma
 studio.nameSampleB	Максим	Jan	James
-studio.facesRegion	Для акаунтів із ЄС пошук за обличчям поки недоступний.	Dla kont z UE wyszukiwanie po twarzy nie jest jeszcze dostępne.	Face search is not yet available for EU accounts.
+studio.facesPaused	Пошук зараз недоступний. Ви можете вимкнути його й видалити дані про обличчя.	Wyszukiwanie jest teraz niedostępne. Możesz je wyłączyć i usunąć dane twarzy.	Search is currently unavailable. You can still turn it off and erase face data.
+studio.facesCountry	Якщо ви зміните країну, пошук за обличчям вимкнеться в усіх ваших альбомах. Усі дані про обличчя буде видалено. Зберегти зміни?	Po zmianie kraju wyszukiwanie po twarzy zostanie wyłączone we wszystkich Twoich albumach. Wszystkie dane twarzy zostaną usunięte. Zapisać zmiany?	Changing your country will turn off face search in all your albums and erase all face data. Save changes?
+studio.facesRegion	Пошук за обличчям зараз недоступний для цього акаунта.	Wyszukiwanie po twarzy jest teraz niedostępne na tym koncie.	Face search is currently unavailable for this account.
 studio.zip	Завантажити оригінали архівом	Pobierz oryginały w archiwum	Download originals as an archive
 studio.deleteAlbum	Видалити альбом	Usuń album	Delete album
 studio.deleteAlbumTitle	Видалити альбом «{album}»?	Usunąć album „{album}”?	Delete album “{album}”?
@@ -561,6 +566,7 @@ studio.nLeads	Нові заявки	Nowe zapytania	New enquiries
 studio.nQuota	Місце заповнено на 80% і 100%	Miejsce zapełnione w 80% i 100%	Storage at 80% and 100%
 studio.nAlways	Листи про оплату й доступ надсилаємо завжди.	Wiadomości o płatnościach i dostępie wysyłamy zawsze.	Emails about payments and access are always sent.
 studio.deleteAccount	Видалити акаунт	Usuń konto	Delete account
+studio.deleteSubscription	Підписка діятиме до кінця оплаченого періоду й не поновиться, навіть якщо ви скасуєте видалення акаунта.	Subskrypcja wygaśnie z końcem opłaconego okresu i nie odnowi się, nawet jeśli cofniesz usunięcie konta.	Your subscription will end when the paid period runs out, even if you restore your account.
 studio.deleteAccountText	Усі альбоми зникнуть через 30 днів. До цього дня можна завантажити архіви й скасувати видалення.	Wszystkie albumy znikną za 30 dni. Do tego dnia możesz pobrać archiwa i cofnąć usunięcie.	All albums are erased in 30 days. Until then you can download archives and cancel.
 studio.deletePassword	Пароль для підтвердження	Hasło do potwierdzenia	Password to confirm
 studio.restore	Скасувати видалення	Cofnij usunięcie	Cancel deletion
@@ -789,9 +795,10 @@ studio.lrUnused	ще не використано	jeszcze nieużywany	not used ye
 studio.lrDrop	Відключити	Odłącz	Disconnect
 studio.lrDropAsk	Відключити? Плагін перестане публікувати	Odłączyć? Wtyczka przestanie publikować	Disconnect? The plug-in will stop publishing
 studio.lrFromSelection	Відкрити цей вибір у Lightroom	Otwórz ten wybór w Lightroomie	Open this selection in Lightroom
+landing.dpa	Угода про обробку даних	Umowa powierzenia przetwarzania danych	Data processing agreement
 landing.terms	Умови	Regulamin	Terms
 landing.privacy	Приватність	Prywatność	Privacy
-auth.agree	Створюючи акаунт, ви приймаєте <terms>умови</terms> та <privacy>політику приватності</privacy>.	Zakładając konto, akceptujesz <terms>regulamin</terms> i <privacy>politykę prywatności</privacy>.	By creating an account you accept the <terms>terms</terms> and the <privacy>privacy policy</privacy>.
+auth.agree	Створюючи акаунт, ви приймаєте <terms>умови</terms>, <privacy>політику приватності</privacy> та <dpa>угоду про обробку даних</dpa>.	Zakładając konto, akceptujesz <terms>regulamin</terms>, <privacy>politykę prywatności</privacy> i <dpa>umowę powierzenia przetwarzania danych</dpa>.	By creating an account, you accept the <terms>terms</terms>, <privacy>privacy policy</privacy> and <dpa>data processing agreement</dpa>.
 landing.metaTitle	QR-альбом для фото гостей: весілля, свята й корпоративи	Album QR na zdjęcia gości: wesela, przyjęcia i imprezy firmowe	QR album for guest photos: weddings, parties and company events
 landing.blog	Блог	Blog	Blog
 landing.home	Головна	Strona główna	Home
@@ -865,6 +872,7 @@ landing.faces.off	Пошук вимкнений, доки ви не ввімкн
 landing.faces.consent	Гість дає згоду перед кожним селфі. Селфі не зберігається: воно потрібне лише для одного пошуку.	Gość wyraża zgodę przed każdym selfie. Selfie nie jest zapisywane: służy tylko do jednego wyszukiwania.	The guest consents before every selfie. The selfie is not stored: it is used for that one search only.
 landing.faces.erase	Коли ви вимикаєте пошук, усі дані облич цього альбому видаляються.	Gdy wyłączysz wyszukiwanie, wszystkie dane twarzy z tego albumu są usuwane.	When you turn search off, all face data of that album is deleted.
 landing.faces.age	Гостям, які вказали, що їм немає 16, пошук недоступний.	Goście, którzy zaznaczą, że nie mają 16 lat, nie mogą z niego korzystać.	Guests who say they are under 16 cannot use it.
+landing.faces.unavailable	Пошук за обличчям зараз недоступний.	Wyszukiwanie po twarzy jest teraz niedostępne.	Face search is currently unavailable.
 landing.faces.eu	Поки що недоступно для акаунтів у країнах ЄС/ЄЕЗ.	Na razie niedostępne dla kont z krajów UE/EOG.	Not yet available for accounts in the EU/EEA.
 landing.faces.gridCaption	Селфі → кадри, де ви є	Selfie → zdjęcia, na których jesteś	Selfie → the photos you are in
 landing.faces.gridAlt	Селфі і сітка фото з події: кадри з тією самою жінкою лишаються яскравими й отримують галочку, решта бліднуть.	Selfie i siatka zdjęć z wydarzenia: zdjęcia z tą samą kobietą zostają jasne i dostają znaczek, reszta blednie.	A selfie and a grid of event photos: the photos with the same woman stay bright and get a tick, the rest fade.

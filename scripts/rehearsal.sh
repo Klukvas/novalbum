@@ -49,6 +49,7 @@ MEDIA_URL=https://localhost:9444/media
 TRUST_PROXY=1
 APP_SECRET=$(r)
 FACES_TOKEN=$(r)
+FACES_ENABLED=true
 METRICS_TOKEN=$(r)
 POSTGRES_USER=app
 POSTGRES_DB=app
@@ -215,6 +216,7 @@ cp "$tmp/.releases/state.json" "$tmp/published"
 historical=$(dc exec -T postgres psql -U app -d app -Atc "select date_trunc('second', clock_timestamp())")
 [ -n "$historical" ]
 step "service settings, guest upload, authenticated faces, archive and mail"
+export TEST_TERMS_VERSION=01.01.2030
 check_settings() {
   python3 scripts/test_release.py --settings "$tmp" "$RELEASE_PROJECT"
 }

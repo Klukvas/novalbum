@@ -28,8 +28,8 @@ export class ModerationService {
         for (const p of keep) { await this.db.photo.updateMany({ where: { id: p.id, visibility: { not: 'QUARANTINED' } }, data: { visibility: 'QUARANTINED', quarantinedAt: new Date() } }); await this.albums.hideFiles(album, p) }
         await this.albums.dropArchives(album.id, keep.map((p) => p.id))
       } else {
-        await this.db.photo.updateMany({ where: { id: { in: affected } }, data: { visibility: action === 'APPROVE' ? 'VISIBLE' : 'HIDDEN', quarantinedAt: null } })
-        if (action === 'HIDE') await this.albums.dropArchives(album.id, affected)
+        if (action === 'HIDE') await this.albums.hidePhotos(album.id, affected)
+        else await this.db.photo.updateMany({ where: { id: { in: affected } }, data: { visibility: 'VISIBLE', quarantinedAt: null } })
         // Previews of quarantined files were deleted, so restoring means rendering them again.
         const restore = photos.filter((p) => p.visibility === 'QUARANTINED' && p.status === 'READY')
         await this.queues.images('rerender', restore.filter((p) => p.kind === 'PHOTO').map((p) => p.id))
@@ -46,7 +46,7 @@ export class ModerationService {
       await this.db.$transaction([
         this.db.report.updateMany({ where: { targetId: { in: affected }, resolvedAt: null }, data: { resolvedAt: new Date() } }),
         this.db.decision.createMany({ data: affected.map((targetId) => ({ albumId: album.id, target, targetId, action, actor, reason: v.reason })) }),
-        this.db.album.update({ where: { id: album.id }, data: { version: { increment: 1 } } }),
+        ...(target === 'PHOTO' && action === 'HIDE' ? [] : [this.albums.bump(album.id)]),
       ])
     }
     return { affected: affected.length }

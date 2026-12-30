@@ -53,6 +53,7 @@ CREEM_LIVE	prod=false
 
 # --- links, faces
 GOOGLE_API_KEY	secret
+FACES_ENABLED	prod=false
 FACES_EU_ENABLED	prod=false
 
 # --- protection, monitoring

@@ -12,6 +12,8 @@
 | Guest | Album + гостевая сессия | ещё 401 `guest_required` |
 | Couple | Guest с ролью `COUPLE` | ещё 403 `couple_only` |
 
+После начала окончательного удаления аккаунта запросы на изменение данных через Studio и по ключу Lightroom получают 409 `deletion_started`. Чтение данных аккаунта и выход остаются доступны. Альбомы уже отмечены удалёнными, поэтому гостевые загрузки получают 404 `not_found`.
+
 Везде возможны: 400 `invalid_input` (с `fields`) или `bad_request`, 403 `bad_origin` (не GET), 413 `too_large`, 500 `server_error`. Превышение лимита: 429 `rate_limited` с `retryAfter` и заголовком `Retry-After`. Ошибки guard в таблицах не повторяются. «-» в колонке тела: тела нет.
 
 ## health (`health.controller.ts`)
@@ -26,7 +28,7 @@
 
 | Метод и путь | Guard | Тело | Ошибки, лимит |
 | --- | --- | --- | --- |
-| POST `/api/auth/register` | нет | `registerInput` | 409 `email_taken`; 10/час на IP |
+| POST `/api/auth/register` | нет | `registerInput` | при публикации документов обязателен `termsVersion` из `LEGAL_DATE`, при отсутствии или несовпадении 409 `terms_changed` (обновить страницу). 409 `email_taken`; 10/час на IP |
 | POST `/api/auth/login` | нет | `loginInput` | 401 `wrong_credentials`; 30/15 мин на IP, 10/15 мин на e-mail |
 | POST `/api/auth/logout` | нет | - | |
 | POST `/api/auth/forgot` | нет | `forgotInput` | всегда успех; 5/час на IP и на e-mail |
@@ -34,10 +36,10 @@
 | POST `/api/auth/verify` | нет | `tokenInput` | 400 `link_expired` |
 | GET `/api/auth/invite/:code` | нет | - | 404; название студии, которая пригласила |
 | POST `/api/auth/verify/resend` | Studio | - | 3/час |
-| GET `/api/auth/me` | Studio | - | |
-| PUT `/api/auth/me` | Studio | `accountInput` | |
-| DELETE `/api/auth/me` | Studio | `deleteAccountInput` | 401 `wrong_credentials` |
-| POST `/api/auth/me/restore` | Studio | - | |
+| GET `/api/auth/me` | Studio | - | `facesAvailable`, флаги `facesEnabled` и `facesEu`, число альбомов с включённым поиском `faceAlbums` |
+| PUT `/api/auth/me` | Studio | `accountInput` | Смена страны на страну без обработки лиц выключает поиск и стирает данные лиц во всех альбомах. Если удалить файлы не удалось, фоновая задача повторит попытку автоматически |
+| DELETE `/api/auth/me` | Studio | `deleteAccountInput` | сразу запрашивает отмену продления, возвращает `deleteAfter` даже при недоступности провайдера. 401 `wrong_credentials` |
+| POST `/api/auth/me/restore` | Studio | - | отменяет удаление и прекращает повторные попытки отменить продление. Подписку не возобновляет. 409 `deletion_started`, если уже началось окончательное удаление |
 
 ## Альбомы (`studio/albums.controller.ts`)
 
@@ -50,7 +52,7 @@
 | GET `/api/studio/albums/:albumId` | - | |
 | PUT `/api/studio/albums/:albumId` | `albumUpdate` | 400 `invalid_input` (чужая обложка) |
 | PUT `/api/studio/albums/:albumId/pin` | `pinInput` | |
-| PUT `/api/studio/albums/:albumId/faces` | `facesEnable` | 403 `faces_region`, 400 `faces_consent` |
+| PUT `/api/studio/albums/:albumId/faces` | `facesEnable` | Включение требует разрешения для страны и общего флага, иначе 403 `faces_region`. Без согласия 400 `faces_consent`. Выключение доступно и при запрете обработки |
 | DELETE `/api/studio/albums/:albumId` | - | |
 | GET `/api/studio/albums/:albumId/qr.svg` | - | |
 | GET `/api/studio/albums/:albumId/card.pdf?size=A6\|A5\|A3\|sheet&design=journal\|classic\|photo\|colour` | - | неверное значение: A6, `journal`; `photo` без обложки: `journal` |
@@ -180,16 +182,20 @@ Init отвечает 200 со списком планов (`UploadPlan`). От�
 
 ## Поиск по лицу (`faces/faces.controller.ts`)
 
-Все Guest. Тело search и hide: байты селфи до 8 МБ, заголовок `x-biometric-consent: yes`.
+Все методы требуют сессии Guest. Для search и hide отправляйте байты селфи до 8 МБ и заголовки `x-biometric-consent: yes`, `x-biometric-version: 2` и `x-biometric-locale` (uk, pl или en). Версию задаёт `FACE_CONSENT_VERSION`. Неизвестная версия или язык дают 400 `faces_consent`. Для открытой ранее страницы без версии записывается версия 1, без языка используется язык альбома.
+
+После проверок API сохраняет согласие на SEARCH или HIDE до обработки селфи. При ошибке записи обработка не начинается. Удаление результатов и выключение поиска сохраняют журнал согласий до удаления альбома. При общей паузе или запрете для страны оба метода возвращают 403 `faces_off`.
 
 | Метод и путь | Ошибки, лимит |
 | --- | --- |
 | POST `/api/g/:token/faces/search` | 403 `faces_off`, 400 `faces_consent`, `unsupported_file`, `no_face`, `many_faces`, 409 `face_hidden`, 503 `faces_busy`; 10/час на гостя, 300/час на IP и альбом |
-| POST `/api/g/:token/faces/hide` | то же без `face_hidden`; лимиты общие с search |
+| POST `/api/g/:token/faces/hide` | Те же ошибки без `face_hidden`, лимиты общие с search. Скрывает совпавшие фото, удаляет шаблоны человека с этих фото и добавляет в стоп-лист каждый новый шаблон селфи. Точные повторы не дублируются |
 | DELETE `/api/g/:token/faces/matches/:id` | «это не я»: фото уходит из результатов гостя и не вернётся при новом поиске |
 | DELETE `/api/g/:token/faces` | удаляет результаты поиска гостя и его отметки «это не я» |
 
 ## Архивы (`media/exports.ts`)
+
+Гость получает только видимые снимки. Если обработка лиц недоступна или поиск в альбоме выключен, раздел `mine` пуст, а запрос архива `MINE` возвращает 400 `nothing_to_download` для гостя с сессией. В архив студии входят все готовые снимки вне карантина, включая скрытые и ожидающие публикации. Скрытие по лицу отзывает только гостевые архивы с этим снимком.
 
 | Метод и путь | Guard | Тело | Ошибки, лимит |
 | --- | --- | --- | --- |
@@ -204,7 +210,7 @@ Init отвечает 200 со списком планов (`UploadPlan`). От�
 | GET `/api/plans` | нет | - | |
 | GET `/api/plans/event` | нет | - | `{ offer }`, `null` без товара |
 | GET `/api/live/:token?mode=` | нет (`liveToken`) | - | 404; до 400 фото |
-| POST `/api/unsubscribe/:token` | нет | - | всегда успех; без проверки Origin |
+| POST `/api/unsubscribe/:token` | нет | - | удаляет активную запись с адресом. Повторный вызов успешен, без проверки Origin |
 | POST `/api/legal/notice` | нет | `noticeInput` | 10/час на IP |
 | GET `/api/internal/domain?domain=` | только изнутри (Caddy) | - | 404, если домен неизвестен или тариф без своего домена |
 
@@ -213,8 +219,8 @@ Init отвечает 200 со списком планов (`UploadPlan`). От�
 | Метод и путь | Guard | Тело | Ошибки |
 | --- | --- | --- | --- |
 | POST `/api/webhooks/billing` | подпись `creem-signature` | событие Creem | 400 `invalid_input`, 401 `bad_signature`, 500 (неизвестный статус или товар) |
-| POST `/api/studio/billing/checkout` | Studio | `checkoutInput` | 404, 400 `invalid_input` (год выключен), 409 `same_plan`, `plan_too_small`, 503 `billing_unavailable` |
-| POST `/api/studio/albums/:albumId/pass` | Studio | - | 404, 503 `billing_unavailable`; возвращает адрес оплаты |
+| POST `/api/studio/billing/checkout` | Studio | `checkoutInput` | 404, 400 `invalid_input` (год выключен), 409 `same_plan`, `plan_too_small`, `deletion_pending`, 503 `billing_unavailable` |
+| POST `/api/studio/albums/:albumId/pass` | Studio | - | 404, 409 `deletion_pending`, 503 `billing_unavailable`; возвращает адрес оплаты |
 | POST `/api/studio/billing/cancel` | Studio | - | 400 `no_subscription` |
 | POST `/api/studio/billing/portal` | Studio | - | 400 `no_subscription` |
 | POST `/api/fake-billing/pay` | нет | `{ id }` без схемы | 404, если драйвер не `fake` |

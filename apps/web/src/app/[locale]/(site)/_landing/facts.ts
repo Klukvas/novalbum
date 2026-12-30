@@ -16,6 +16,7 @@ export interface Facts {
   locale: Locale
   start: string
   demo: string | null
+  facesEnabled: boolean
   facesEu: boolean
   plans: PlanRow[]
   /** The free plan, when the API listed one with a fixed number of albums. */
@@ -40,11 +41,11 @@ const length = (seconds: number, l: string) => new Intl.NumberFormat(tag(l), { s
 export async function facts(locale: Locale): Promise<Facts> {
   const [plansRes, passRes] = await Promise.all([loadOrNothing<PlanRow[]>('/plans'), loadOrNothing<{ offer: Me['pass'] }>('/plans/event')])
   const plans = Array.isArray(plansRes.data) ? plansRes.data : [], offer = passRes.data?.offer ?? null
-  const trial = plans.find((p) => p.id === 'trial'), { demo, facesEu } = runtimeConfig()
+  const trial = plans.find((p) => p.id === 'trial'), { demo, facesEnabled, facesEu } = runtimeConfig()
   const t = await getTranslations({ locale, namespace: 'landing' })
   const sizes = CARD_SIZES.map((s) => (s === 'sheet' ? t('how.sheet') : s))
   return {
-    locale, start: `/${locale}/register`, demo, facesEu, plans,
+    locale, start: `/${locale}/register`, demo, facesEnabled, facesEu, plans,
     free: trial && trial.albums !== null ? { albums: trial.albums, size: bytes(trial.bytes, locale) } : null,
     pass: offer ? { currency: offer.currency, months: offer.months, cents: offer.price, size: bytes(offer.bytes, locale), price: money(offer.price / 100, offer.currency, locale) } : null,
     domainPlan: plans.find((p) => p.customDomain)?.name ?? null,

@@ -9,17 +9,18 @@ import { rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
+import sharp from 'sharp'
 import { brand, limits } from '@app/config'
 import { lightroomDelete, lightroomUpload, type Locale } from '@app/shared'
 import { hash, randomToken } from '../core/crypto'
 import { Db, isUnique } from '../core/db'
 import { env } from '../core/env'
 import { AppError, badRequest, notFound, parse, uuid } from '../core/errors'
-import { AlbumParam, Me, StudioGuard, type AppRequest } from '../core/http'
+import { AlbumParam, checkStudioWrite, Me, StudioGuard, type AppRequest } from '../core/http'
 import { Queues } from '../core/queues'
 import { Quota } from '../core/quota'
 import { originalKey, Storage } from '../core/storage'
-import { header, sniff } from '../jobs/images'
+import { cleanOriginal, header, sniff, Unprocessable } from '../jobs/images'
 import { UploadService } from '../media/upload.service'
 import { albumTitle, AlbumService, mediaPath } from './album.service'
 import { ModerationService } from './moderation.service'
@@ -38,7 +39,8 @@ export class AppKeyGuard implements CanActivate {
     const key = token && (await this.db.appKey.findUnique({ where: { tokenHash: hash(token) }, include: { photographer: true } }))
     if (!key) throw new AppError(401, 'key_unknown')
     req.me = key.photographer
-    if (!key.usedAt || Date.now() - key.usedAt.getTime() > 3_600_000) await this.db.appKey.updateMany({ where: { id: key.id }, data: { usedAt: new Date() } })
+    checkStudioWrite(req, req.me)
+    if (!req.me.deletionStartedAt && (!key.usedAt || Date.now() - key.usedAt.getTime() > 3_600_000)) await this.db.appKey.updateMany({ where: { id: key.id }, data: { usedAt: new Date() } })
     if (req.params.albumId) {
       const album = await this.db.album.findFirst({ where: { id: uuid(String(req.params.albumId)), photographerId: req.me.id, deletedAt: null } })
       if (!album) throw new AppError(404, 'album_gone')
@@ -119,6 +121,12 @@ export class LightroomController {
     if (old.visibility === 'QUARANTINED') throw new AppError(409, 'blocked')
     const room = await this.quota.album(a), delta = BigInt(f.size) - old.bytes
     if (room.readOnly) throw new AppError(402, 'read_only')
+    try { await cleanOriginal(f.path, old, a.keepGps) } catch (e) {
+      if (e instanceof Unprocessable) throw badRequest('broken_file')
+      throw e
+    }
+    // stats reads every pixel without returning a full raster to the API.
+    try { await sharp(f.path, { failOn: 'error', limitInputPixels: 300_000_000 }).stats() } catch { throw badRequest('broken_file') }
     try {
       await this.db.$transaction(async (tx) => {
         // Only a settled photo is replaced: its jobs read the file that is about to change.
@@ -128,7 +136,7 @@ export class LightroomController {
         else if (delta < 0n) await this.quota.release(tx, { ...old, bytes: -delta })
       })
     } catch (e) { if (isUnique(e)) throw new AppError(409, 'duplicate_photo'); throw e }
-    await this.storage.put('originals', originalKey(a.id, old.id), createReadStream(f.path), 'image/jpeg')
+    await this.storage.put('originals', originalKey(a.id, old.id), createReadStream(f.path), 'image/jpeg', f.sha256)
     await this.queues.again(old.id)
     await this.albums.dropArchives(a.id, [old.id])
     await this.albums.dropPreviews(mediaPath(a, old))

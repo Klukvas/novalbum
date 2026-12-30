@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Injectable, Param, Post, Req, UseGuards } from '@nestjs/common'
-import type { Album, Prisma } from '@prisma/client'
+import type { Album, Export, Prisma } from '@prisma/client'
 import archiver from 'archiver'
 import { PassThrough } from 'node:stream'
 import { limits } from '@app/config'
@@ -9,12 +9,15 @@ import { Db } from '../core/db'
 import { env } from '../core/env'
 import { badRequest, forbidden, notFound, parse } from '../core/errors'
 import { AlbumGuard, AlbumParam, AppRequest, StudioGuard } from '../core/http'
+import { log } from '../core/log'
 import { Queues } from '../core/queues'
 import { RedisService } from '../core/redis'
 import { originalKey, Storage } from '../core/storage'
+import { FacesService } from '../faces/faces.service'
 import { Notifier } from '../notify/notifier'
-import { albumTitle, mediaPath } from '../studio/album.service'
+import { albumTitle, archiveAudience, deferArchiveCleanup, mediaPath, VISIBLE } from '../studio/album.service'
 
+const archivePhotos = (studio: boolean): Prisma.PhotoWhereInput => studio ? { status: 'READY', visibility: { not: 'QUARANTINED' } } : VISIBLE
 interface Part { key: string; bytes: number; files: number }
 
 /** Greedy split that keeps order. One file larger than the limit gets its own part. */
@@ -34,24 +37,77 @@ export function uniqueNames(names: string[]) {
 export class ExportService {
   constructor(private readonly db: Db, private readonly storage: Storage, private readonly queues: Queues, private readonly notifier: Notifier) {}
 
-  async request(a: Album, where: Prisma.PhotoWhereInput, opts: { original: boolean; email?: string | null; locale: string }) {
-    const photos = await this.db.photo.findMany({ where: { albumId: a.id, status: 'READY', ...where }, select: { id: true }, orderBy: [{ sortAt: 'asc' }, { id: 'asc' }] })
+  async request(a: Album, where: Prisma.PhotoWhereInput, opts: { studio: boolean; original: boolean; email?: string | null; locale: string }) {
+    const owner = await this.db.photographer.findUniqueOrThrow({ where: { id: a.photographerId }, select: { email: true } })
+    const photos = await this.db.photo.findMany({ where: { ...where, albumId: a.id, ...archivePhotos(opts.studio) }, select: { id: true }, orderBy: [{ sortAt: 'asc' }, { id: 'asc' }] })
     if (!photos.length) throw badRequest('nothing_to_download')
     const photoIds = photos.map((p) => p.id)
     // The same request while an archive is fresh returns that archive instead of building it again.
-    const same = (await this.db.export.findMany({ where: { albumId: a.id, original: opts.original, email: opts.email ?? null, status: { in: ['QUEUED', 'RUNNING', 'READY'] }, expiresAt: { gt: new Date(Date.now() + 86_400_000) } }, orderBy: { createdAt: 'desc' }, take: 20 })).find((e) => hash(e.photoIds.join()) === hash(photoIds.join()))
+    const same = (await this.db.export.findMany({ where: { albumId: a.id, ...archiveAudience(opts.studio, owner.email), original: opts.original, email: opts.email ?? null, status: { in: ['QUEUED', 'RUNNING', 'READY'] }, expiresAt: { gt: new Date(Date.now() + 86_400_000) } }, orderBy: { createdAt: 'desc' }, take: 20 })).find((e) => hash(e.photoIds.join()) === hash(photoIds.join()))
     if (same) return { token: same.token }
-    const e = await this.db.export.create({ data: { token: randomToken(24), albumId: a.id, photoIds, original: opts.original, email: opts.email, locale: opts.locale, expiresAt: new Date(Date.now() + limits.exportDays * 86_400_000) } })
+    const e = await this.db.export.create({ data: { token: randomToken(24), albumId: a.id, photoIds, studio: opts.studio, original: opts.original, email: opts.email, locale: opts.locale, expiresAt: new Date(Date.now() + limits.exportDays * 86_400_000) } })
     await this.queues.export(e.id)
     return { token: e.token }
   }
 
   /** Streams storage → zip → storage. Nothing touches the disk and memory stays flat. */
   async build(id: string) {
-    const e = await this.db.export.findUnique({ where: { id }, include: { album: true } })
-    if (!e || e.status === 'READY' || e.status === 'EXPIRED' || e.album.deletedAt) return
-    await this.db.export.update({ where: { id }, data: { status: 'RUNNING', done: 0 } })
-    const rows = await this.db.photo.findMany({ where: { id: { in: e.photoIds }, status: 'READY', visibility: { not: 'QUARANTINED' } }, orderBy: [{ sortAt: 'asc' }, { id: 'asc' }] })
+    const e = await this.db.export.findUnique({ where: { id }, include: { album: { include: { photographer: { select: { email: true } } } } } })
+    if (!e || e.album.deletedAt) return
+    // A retry can be the first contact with the database after publication.
+    if (e.status === 'READY' || e.status === 'EXPIRED') {
+      await deferArchiveCleanup(this.db, e.albumId)
+      return
+    }
+    const claimed = await this.db.export.updateMany({ where: { id, status: { in: ['QUEUED', 'RUNNING', 'FAILED'] }, album: { deletedAt: null } }, data: { status: 'RUNNING', done: 0 } })
+    if (!claimed.count) return
+    // A queue lock may lapse while another worker is still uploading.
+    const prefix = `a/${e.albumId}/z/${e.token}/`, attempt = `${prefix}${randomToken(12)}/`
+    let done = 0
+    try {
+      done = await this.write(e, e.studio ?? e.email === e.album.photographer.email, attempt)
+    } finally {
+      if (!done) await this.cleanupAttempt(e, attempt)
+    }
+    if (!done) return
+    // Only the published attempt can discard parts left by interrupted builds.
+    try {
+      const keys = await this.storage.list('originals', prefix)
+      await this.storage.remove('originals', keys.filter((key) => !key.startsWith(attempt)))
+    } catch (err) {
+      await deferArchiveCleanup(this.db, e.albumId)
+      log.warn({ id, err }, 'archive cleanup deferred')
+    }
+    if (e.email) await this.notifier.send({ kind: 'export', to: e.email, locale: e.locale as Locale, photographerId: e.album.photographerId, data: { album: albumTitle(e.album, e.locale), count: done, date: e.expiresAt.toLocaleDateString(e.locale), url: `${env.APP_URL}/download/${e.token}` } }, `export-${e.id}`)
+  }
+
+  private async cleanupAttempt({ id, albumId }: Export, attempt: string) {
+    // Publication may have committed even if the worker received no reply.
+    const row = await this.db.export.findUnique({ where: { id }, select: { status: true, parts: true } }).catch(async (err) => {
+      await deferArchiveCleanup(this.db, albumId)
+      log.warn({ id, err }, 'archive cleanup deferred')
+      return undefined
+    })
+    if (row === undefined) return
+    const published = row?.status === 'READY' ? (row.parts as { key: string }[]).filter((p) => p.key.startsWith(attempt)) : []
+    try {
+      if (!published.length) await this.storage.removePrefix('originals', attempt)
+      else {
+        const keep = new Set(published.map((p) => p.key))
+        const keys = await this.storage.list('originals', attempt)
+        await this.storage.remove('originals', keys.filter((key) => !keep.has(key)))
+      }
+    } catch {
+      await this.db.$transaction([
+        deferArchiveCleanup(this.db, albumId),
+        this.db.export.updateMany({ where: { id, status: 'RUNNING' }, data: { status: 'EXPIRED' } }),
+      ])
+    }
+  }
+
+  private async write(e: Export & { album: Album }, studio: boolean, attempt: string) {
+    const { id } = e
+    const rows = await this.db.photo.findMany({ where: { albumId: e.albumId, id: { in: e.photoIds }, ...archivePhotos(studio) }, orderBy: [{ sortAt: 'asc' }, { id: 'asc' }] })
     const names = uniqueNames(rows.map((p) => { const orig = e.original && !p.archivedAt; return orig ? p.filename : p.filename.replace(/\.[^.]+$/, '') + (p.kind === 'VIDEO' ? '.mp4' : '.jpg') }))
     const files = await Promise.all(rows.map(async (p, i) => {
       const orig = e.original && !p.archivedAt
@@ -61,7 +117,7 @@ export class ExportService {
     const parts: Part[] = []
     let done = 0
     for (const [n, group] of splitParts(files, limits.exportPartBytes).entries()) {
-      const key = `a/${e.albumId}/z/${e.token}/${n + 1}.zip`
+      const key = `${attempt}${n + 1}.zip`
       // Photos are already compressed: store only.
       const zip = archiver('zip', { store: true }), out = new PassThrough({ highWaterMark: 1 << 20 })
       let bytes = 0
@@ -69,49 +125,64 @@ export class ExportService {
       zip.on('error', (err) => out.destroy(err))
       zip.pipe(out)
       const upload = this.storage.put('originals', key, out, 'application/zip')
-      upload.catch(() => zip.abort())
-      for (const f of group) {
-        const body = await this.storage.stream(f.bucket, f.key)
-        await new Promise<void>((resolve, reject) => { body.on('error', reject); zip.once('entry', () => resolve()); zip.once('error', reject); zip.append(body, { name: f.name, date: f.date }) })
-        if (++done % 20 === 0) await this.db.export.update({ where: { id }, data: { done } })
+      const append = async () => {
+        for (const f of group) {
+          const body = await this.storage.stream(f.bucket, f.key)
+          await new Promise<void>((resolve, reject) => { body.on('error', reject); zip.once('entry', () => resolve()); zip.once('error', reject); zip.append(body, { name: f.name, date: f.date }) })
+          if (++done % 20 === 0) await this.db.export.updateMany({ where: { id, status: 'RUNNING' }, data: { done } })
+        }
+        await zip.finalize()
       }
-      await zip.finalize()
-      await upload
+      try { await Promise.all([upload, append()]) } catch (err) {
+        zip.abort()
+        out.destroy()
+        await upload.catch(() => {})
+        throw err
+      }
       parts.push({ key, bytes, files: group.length })
     }
-    // The album may have been deleted while the archive was being written.
-    if (!(await this.db.export.count({ where: { id, album: { deletedAt: null } } }))) { await this.storage.removePrefix('originals', `a/${e.albumId}/z/${e.token}/`); return }
-    await this.db.export.update({ where: { id }, data: { status: 'READY', done, parts: parts as unknown as Prisma.InputJsonValue } })
-    if (e.email) await this.notifier.send({ kind: 'export', to: e.email, locale: e.locale as Locale, photographerId: e.album.photographerId, data: { album: albumTitle(e.album, e.locale), count: done, date: e.expiresAt.toLocaleDateString(e.locale), url: `${env.APP_URL}/download/${e.token}` } }, `export-${e.id}`)
+    // A hide can expire the row and sweep its prefix before the last upload finishes.
+    const publish = this.db.export.updateMany({ where: { id, status: 'RUNNING', album: { deletedAt: null } }, data: {
+      status: done ? 'READY' : 'EXPIRED', photoIds: rows.map((p) => p.id), done, parts: parts as unknown as Prisma.InputJsonValue,
+    } })
+    if (!done) {
+      await this.db.$transaction([deferArchiveCleanup(this.db, e.albumId), publish])
+      return 0
+    }
+    return (await publish).count ? done : 0
   }
 }
 
 @Controller('api')
 export class ExportsController {
-  constructor(private readonly db: Db, private readonly exports: ExportService, private readonly storage: Storage, private readonly redis: RedisService) {}
+  constructor(private readonly db: Db, private readonly exports: ExportService, private readonly storage: Storage, private readonly redis: RedisService, private readonly faces: FacesService) {}
 
   @Post('g/:token/exports') @HttpCode(200) @UseGuards(AlbumGuard)
   async guest(@AlbumParam() a: Album, @Body() body: unknown, @Req() req: AppRequest) {
     const v = parse(exportInput, body), g = req.guest
     if (a.download === 'OFF') throw forbidden('download_off')
     await this.redis.limit('zip', [`${a.id}:${g?.id ?? req.ip}`], 6, 3600)
-    const where: Prisma.PhotoWhereInput = { visibility: 'VISIBLE', faceHidden: false }
+    const where: Prisma.PhotoWhereInput = {}
     if (a.downloadScope === 'GUESTS') where.source = 'GUEST'
     if (v.scope === 'PHOTOGRAPHER') { if (a.downloadScope === 'GUESTS') throw forbidden('download_off'); where.source = 'PHOTOGRAPHER' }
     if (v.scope === 'GUESTS') where.source = 'GUEST'
     if (v.scope === 'SELECTED') where.id = { in: v.ids ?? [] }
-    if (v.scope === 'MINE') { if (!g) throw forbidden(); where.matches = { some: { guestId: g.id } } }
-    return this.exports.request(a, where, { original: a.download === 'ORIGINAL' && !a.watermark, email: v.email, locale: a.locale })
+    if (v.scope === 'MINE') {
+      if (!g) throw forbidden()
+      if (g.under16 || !await this.faces.active(a.id)) throw badRequest('nothing_to_download')
+      where.matches = { some: { guestId: g.id } }
+    }
+    return this.exports.request(a, where, { studio: false, original: a.download === 'ORIGINAL' && !a.watermark, email: v.email, locale: a.locale })
   }
   @Post('studio/albums/:albumId/exports') @HttpCode(200) @UseGuards(StudioGuard)
   async studio(@AlbumParam() a: Album, @Body() body: unknown, @Req() req: AppRequest) {
     const v = parse(exportInput, body)
     await this.redis.limit('zip', [req.me!.id], 20, 3600)
-    const where: Prisma.PhotoWhereInput = { visibility: { not: 'QUARANTINED' } }
+    const where: Prisma.PhotoWhereInput = {}
     if (v.scope === 'PHOTOGRAPHER') where.source = 'PHOTOGRAPHER'
     if (v.scope === 'GUESTS') where.source = 'GUEST'
     if (v.scope === 'SELECTED') where.id = { in: v.ids ?? [] }
-    return this.exports.request(a, where, { original: true, email: v.email ?? req.me!.email, locale: req.me!.locale })
+    return this.exports.request(a, where, { studio: true, original: true, email: v.email ?? req.me!.email, locale: req.me!.locale })
   }
   @Get('exports/:token')
   async status(@Param('token') token: string) {

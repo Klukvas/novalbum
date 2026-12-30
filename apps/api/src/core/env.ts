@@ -8,6 +8,8 @@ const optional = z.string().optional().transform((v) => v || undefined)
 const positiveInt = z.coerce.number().int().positive()
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  LEGAL_PUBLISHED: bool,
+  LEGAL_DATE: optional,
   PORT: z.coerce.number().default(4000),
   WORKER_PORT: z.coerce.number().default(4001),
   DATABASE_URL: z.string().default('postgresql://app:app@127.0.0.1:5433/app'),
@@ -63,6 +65,7 @@ const schema = z.object({
   FACES_TOKEN: z.string().default('dev-faces-token'),
   FACE_THRESHOLD: z.coerce.number().default(0.45),
   /** Stop 3 of the brief: face search stays off for EU accounts until the owner confirms. */
+  FACES_ENABLED: z.string().optional().transform((v) => v === 'true'),
   FACES_EU_ENABLED: bool,
   TURNSTILE_SECRET: optional,
   CLOUDFLARE_ZONE_ID: optional,

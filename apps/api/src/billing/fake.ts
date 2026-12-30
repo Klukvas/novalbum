@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common'
 import { createHmac, randomUUID } from 'node:crypto'
 import { env } from '../core/env'
-import { notFound } from '../core/errors'
+import { AppError, notFound } from '../core/errors'
 import { RedisService } from '../core/redis'
 import { eventPass } from '@app/config'
 import { parseCreemEvent, parseCreemPass, parseCreemSub, verifyCreem } from './creem'
@@ -52,6 +52,6 @@ export class FakeProvider extends PaymentProvider {
   async change(id: string, planId: string, interval: 'month' | 'year') { await this.emit('subscription.update', { ...(await this.load(id)), product: { id: env.CREEM_PRODUCTS[productKey(planId, interval)] } }) }
   async cancel(id: string) { await this.emit('subscription.scheduled_cancel', { ...(await this.load(id)), status: 'scheduled_cancel' }) }
   async portal() { return `${env.APP_URL}/uk/studio/billing` }
-  async fetch(id: string) { try { return parseCreemSub(await this.load(id), new Date()) } catch { return null } }
+  async fetch(id: string) { try { return parseCreemSub(await this.load(id), new Date()) } catch (e) { if (e instanceof AppError && e.getStatus() === 404) return null; throw e } }
   parseWebhook(raw: Buffer, signature: string | undefined) { verifyCreem(raw, signature, env.CREEM_WEBHOOK_SECRET); return parseCreemEvent(raw) }
 }

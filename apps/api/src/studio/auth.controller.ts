@@ -2,7 +2,6 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Req, Res, Us
 import type { Photographer } from '@prisma/client'
 import * as argon2 from 'argon2'
 import type { Response } from 'express'
-import { limits } from '@app/config'
 import { type AlbumTemplate, accountInput, defaultNotify, deleteAccountInput, forgotInput, loginInput, registerInput, resetInput, tokenInput, type Locale } from '@app/shared'
 import { hash, issueSigned, randomToken, verifySigned } from '../core/crypto'
 import { Db, isUnique } from '../core/db'
@@ -11,9 +10,10 @@ import { AppError, badRequest, notFound, parse } from '../core/errors'
 import { AppRequest, cookie, Me, SESSION, StudioGuard } from '../core/http'
 import { Quota } from '../core/quota'
 import { RedisService } from '../core/redis'
+import { FacesService } from '../faces/faces.service'
 import { Notifier } from '../notify/notifier'
 import { BillingService } from '../billing/billing.service'
-import { isEu } from './eu'
+import { canProcessFaces } from './eu'
 
 const DAYS = 60
 // Compared against when the account does not exist, so timing does not reveal registered emails.
@@ -21,7 +21,7 @@ const decoy = argon2.hash('decoy-password')
 
 @Controller('api/auth')
 export class AuthController {
-  constructor(private readonly db: Db, private readonly redis: RedisService, private readonly notifier: Notifier, private readonly quota: Quota, private readonly billing: BillingService) {}
+  constructor(private readonly db: Db, private readonly redis: RedisService, private readonly notifier: Notifier, private readonly quota: Quota, private readonly billing: BillingService, private readonly faces: FacesService) {}
 
   private async open(id: string, res: Response) {
     const token = issueSigned()
@@ -37,12 +37,14 @@ export class AuthController {
   @Post('register')
   async register(@Body() body: unknown, @Req() req: AppRequest, @Res({ passthrough: true }) res: Response) {
     const v = parse(registerInput, body)
+    if (env.LEGAL_PUBLISHED && (!env.LEGAL_DATE || v.termsVersion !== env.LEGAL_DATE)) throw new AppError(409, 'terms_changed')
+    const terms = env.LEGAL_PUBLISHED ? { termsAcceptedAt: new Date(), termsVersion: env.LEGAL_DATE } : {}
     await this.redis.limit('register', [req.ip], 10, 3600)
     const passwordHash = await argon2.hash(v.password)
     const invitedBy = v.ref ? await this.db.photographer.findUnique({ where: { refCode: v.ref }, select: { id: true } }) : null
     let p: Photographer
     try {
-      p = await this.db.photographer.create({ data: { email: v.email, passwordHash, locale: v.locale, country: v.country, notify: defaultNotify, invitedById: invitedBy?.id, brand: { create: { studioName: v.studio, leadMode: v.own ? 'OFF' : 'FORM' } }, subscription: { create: { planId: 'trial' } } } })
+      p = await this.db.photographer.create({ data: { ...terms, email: v.email, passwordHash, locale: v.locale, country: v.country, notify: defaultNotify, invitedById: invitedBy?.id, brand: { create: { studioName: v.studio, leadMode: v.own ? 'OFF' : 'FORM' } }, subscription: { create: { planId: 'trial' } } } })
     } catch (e) { if (isUnique(e)) throw new AppError(409, 'email_taken'); throw e }
     await this.open(p.id, res)
     await this.mailToken(p, 'verify', 72)
@@ -116,32 +118,33 @@ export class AuthController {
 
   @Get('me') @UseGuards(StudioGuard)
   async me(@Me() me: Photographer) {
-    const [brand, q, newLeads, plans, invited, paid] = await Promise.all([
+    const [brand, q, newLeads, plans, invited, paid, faceAlbums] = await Promise.all([
       this.db.brand.findUniqueOrThrow({ where: { photographerId: me.id } }), this.quota.for(me.id),
       this.db.lead.count({ where: { photographerId: me.id, status: 'NEW' } }), this.db.plan.findMany({ where: { active: true }, orderBy: { sort: 'asc' } }),
       this.db.photographer.count({ where: { invitedById: me.id } }), this.db.photographer.count({ where: { invitedById: me.id, inviterRewardedAt: { not: null } } }),
+      this.db.album.count({ where: { photographerId: me.id, faceSearchMode: { not: 'off' } } }),
     ])
     return {
       id: me.id, email: me.email, verified: !!me.emailVerifiedAt, locale: me.locale, country: me.country, notify: { ...defaultNotify, ...(me.notify as object) }, deleteAfter: me.deleteAfter, newLeads,
       template: (me.template as AlbumTemplate | null) && { savedAt: (me.template as AlbumTemplate).savedAt, locale: (me.template as AlbumTemplate).locale ?? me.locale },
       brand: { ...brand, logo: brand.logoKey ? `${env.MEDIA_URL}/${brand.logoKey}` : null },
-      facesAvailable: env.FACES_EU_ENABLED || !isEu(me.country),
-      plan: { id: q.plan.id, name: q.plan.name, bytes: q.plan.bytes, albums: q.plan.albums, customDomain: q.plan.customDomain, status: q.sub.status, interval: q.sub.interval, readOnly: q.readOnly, graceUntil: q.graceUntil, bonusUntil: q.bonusUntil, periodEnd: q.sub.periodEnd, cancelAt: q.sub.cancelAt, hasCustomer: !!q.sub.customerId },
+      facesAvailable: canProcessFaces(me.country), faceAlbums, facesEnabled: env.FACES_ENABLED, facesEu: env.FACES_EU_ENABLED,
+      plan: { id: q.plan.id, name: q.plan.name, bytes: q.plan.bytes, albums: q.plan.albums, customDomain: q.plan.customDomain, status: q.sub.status, interval: q.sub.interval, readOnly: q.readOnly, graceUntil: q.graceUntil, bonusUntil: q.bonusUntil, periodEnd: q.sub.periodEnd, cancelAt: q.sub.cancelAt, hasCustomer: !!q.sub.customerId, subscribed: !!q.sub.externalId && q.sub.status !== 'CANCELED' },
       referral: { link: `${env.APP_URL}/${me.locale}/register?ref=${me.refCode}`, invited, paid, kept: me.bonusMonths },
       usedBytes: q.usedBytes, albums: q.albums, paidAlbums: q.paidAlbums, plans, yearly: process.env.YEARLY_BILLING === 'true', onboarded: q.albums + q.paidAlbums > 0, pass: this.billing.offer(),
     }
   }
   @Put('me') @UseGuards(StudioGuard)
-  async update(@Me() me: Photographer, @Body() body: unknown) { await this.db.photographer.update({ where: { id: me.id }, data: parse(accountInput, body) }) }
+  async update(@Me() me: Photographer, @Body() body: unknown) { await this.faces.updateAccount(me.id, parse(accountInput, body)) }
 
   @Delete('me') @UseGuards(StudioGuard)
   async remove(@Me() me: Photographer, @Body() body: unknown) {
     if (!(await argon2.verify(me.passwordHash, parse(deleteAccountInput, body).password))) throw new AppError(401, 'wrong_credentials')
-    const deleteAfter = me.deleteAfter ?? new Date(Date.now() + limits.deletionDays * 86_400_000)
-    await this.db.photographer.update({ where: { id: me.id }, data: { deleteAfter } })
-    await this.notifier.send({ kind: 'deletion', to: me.email, locale: me.locale as Locale, data: { date: deleteAfter.toLocaleDateString(me.locale), url: `${env.APP_URL}/${me.locale}/studio/settings` } }, `deletion-${me.id}-${deleteAfter.getTime()}`)
+    const { deleteAfter, externalId } = await this.billing.requestDeletion(me.id)
+    const locale = me.locale as Locale
+    await this.notifier.send({ kind: 'deletion', to: me.email, locale, data: { subscribed: externalId ? 1 : undefined, date: deleteAfter.toLocaleDateString(me.locale), url: `${env.APP_URL}/${me.locale}/studio/settings` } }, `deletion-${me.id}-${deleteAfter.getTime()}`)
     return { deleteAfter }
   }
   @Post('me/restore') @UseGuards(StudioGuard) @HttpCode(200)
-  async restore(@Me() me: Photographer) { await this.db.photographer.update({ where: { id: me.id }, data: { deleteAfter: null } }) }
+  async restore(@Me() me: Photographer) { await this.billing.restore(me.id) }
 }

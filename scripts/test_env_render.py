@@ -95,7 +95,8 @@ class RendererTest(Case):
         example = [l.split("=", 1)[0] for l in (ROOT / ".env.example").read_text().splitlines() if re.match(r"[A-Z_][A-Z0-9_]*=", l)]
         written = [l.split("=", 1)[0] for l in lines[1:-1]]
         self.assertEqual(written[: len(example)], example)
-        self.assertEqual(written[len(example):], ["SKIP_PREFLIGHT", "WORKER_MEMORY", "POSTGRES_MEMORY", "PG_SHARED_BUFFERS", "METRILARK_KEY"])
+        extra = ["FACES_ENABLED", "SKIP_PREFLIGHT", "WORKER_MEMORY", "POSTGRES_MEMORY", "PG_SHARED_BUFFERS", "METRILARK_KEY"]
+        self.assertEqual(written[len(example):], [key for key in extra if key not in example])
         self.assertRegex(proc.stderr, r"\d+ names: 13 from secrets, 0 from variables")
 
     def test_r2_derived_values(self) -> None:
@@ -106,7 +107,7 @@ class RendererTest(Case):
         self.assertEqual(values["MEDIA_S3_SECRET_KEY"], fake("S3_SECRET_KEY"))
         self.assertEqual(values["ACME_EMAIL"], "support@novalbum.com")
         expected = {"DEPLOY_CONFIRMED": "yes", "IMAGE_CONCURRENCY": "4", "NODE_ENV": "production",
-                    "LEGAL_PUBLISHED": "false", "CREEM_LIVE": "false", "FACES_EU_ENABLED": "false", "TRUST_PROXY": "1"}
+                    "LEGAL_PUBLISHED": "false", "CREEM_LIVE": "false", "FACES_ENABLED": "false", "FACES_EU_ENABLED": "false", "TRUST_PROXY": "1"}
         self.assertEqual({k: values[k] for k in expected}, expected)
         self.assertEqual(values["CREEM_PRODUCTS"], "")
 

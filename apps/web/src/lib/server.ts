@@ -20,8 +20,8 @@ export const loadOrNothing = async <T,>(path: string): Promise<{ status: number;
     return { status: 0, data: null }
   }
 }
-export const runtimeConfig = (): RuntimeConfig => ({
+export const runtimeConfig = (): RuntimeConfig & { facesEnabled: boolean } => ({
   media: process.env.MEDIA_URL ?? 'http://127.0.0.1:9000/media', brand: { ...brand }, turnstile: process.env.TURNSTILE_SITE_KEY || null,
   sentry: sentryDsn(process.env.SENTRY_DSN_WEB), yearly: process.env.YEARLY_BILLING === 'true', demo: process.env.DEMO_ALBUM_TOKEN || null, fakeBilling: (process.env.BILLING_DRIVER ?? 'fake') === 'fake',
-  legal: process.env.LEGAL_PUBLISHED === 'true', facesEu: process.env.FACES_EU_ENABLED === 'true',
+  legal: process.env.LEGAL_PUBLISHED === 'true', termsVersion: process.env.LEGAL_PUBLISHED === 'true' ? process.env.LEGAL_DATE : undefined, facesEnabled: process.env.FACES_ENABLED === 'true', facesEu: process.env.FACES_EU_ENABLED === 'true',
 })

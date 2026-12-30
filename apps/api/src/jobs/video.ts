@@ -41,7 +41,7 @@ export class VideoProcessor {
         for (const f of await readdir(h)) await this.storage.put('media', `${prefix}/${f}`, createReadStream(join(h, f)), f.endsWith('.ts') ? 'video/mp2t' : 'application/vnd.apple.mpegurl')
       }
       const meta = await this.images.preview({ ...album, watermark: false }, photo, { file: poster, rotated: true })
-      await this.images.scrub(photo, album, file, 'always')
+      await this.images.scrub(photo, album, file)
       await this.images.ready(photo, album, { ...meta, takenAt: cameraTime(probe.format?.tags?.creation_time) ?? photo.takenAt, durationMs: Math.round(seconds * 1000), hls })
     } finally { await rm(dir, { recursive: true, force: true }); await this.albums.sweepAfterJob(photo) }
   }

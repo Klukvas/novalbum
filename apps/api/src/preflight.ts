@@ -39,6 +39,7 @@ function settings() {
   if (!e.BACKUP_PING_URL) say('warn', 'BACKUP_PING_URL', 'empty: nobody is told when a backup fails')
   if (!env.TURNSTILE_SECRET || !e.TURNSTILE_SITE_KEY) say('warn', 'TURNSTILE', 'empty: forms are protected only by rate limits')
   if (!env.GOOGLE_API_KEY) say('warn', 'GOOGLE_API_KEY', 'empty: Google Drive links are declined, archives by link still work')
+  if (env.FACES_ENABLED) say('warn', 'FACES_ENABLED', 'on: needs the owner’s decision after the lawyer')
   if (env.FACES_EU_ENABLED) say('warn', 'FACES_EU_ENABLED', 'on: needs the owner’s decision after the lawyer')
   const legal = e.LEGAL_PUBLISHED === 'true'
   if (!legal) say(env.CREEM_LIVE ? 'FAIL' : 'warn', 'LEGAL_PUBLISHED', 'terms and privacy are not on the site: real payments need them')

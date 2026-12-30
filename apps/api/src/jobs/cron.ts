@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common'
 import { GB, limits } from '@app/config'
 import type { Locale } from '@app/shared'
+import { FacesService } from '../faces/faces.service'
 import { ArchiveStorage } from '../core/archive'
 import { Cdn } from '../core/cdn'
 import { Db } from '../core/db'
@@ -13,7 +14,8 @@ import { BillingService } from '../billing/billing.service'
 import { UploadService } from '../media/upload.service'
 import { Notifier, wants } from '../notify/notifier'
 import { phrases } from '../notify/copy'
-import { albumTitle, AlbumService } from '../studio/album.service'
+import { albumTitle, AlbumService, deferArchiveCleanup } from '../studio/album.service'
+import { canProcessFaces } from '../studio/eu'
 import { ProfileService } from '../studio/profile.service'
 
 const DAY = 86_400_000
@@ -22,14 +24,14 @@ const DAY = 86_400_000
 export class CronTasks {
   constructor(
     private readonly db: Db, private readonly queues: Queues, private readonly quota: Quota, private readonly storage: Storage, private readonly archive: ArchiveStorage,
-    private readonly billing: BillingService, private readonly uploads: UploadService, private readonly notifier: Notifier, private readonly albums: AlbumService, private readonly profiles: ProfileService, private readonly cdn: Cdn,
+    private readonly billing: BillingService, private readonly uploads: UploadService, private readonly notifier: Notifier, private readonly albums: AlbumService, private readonly profiles: ProfileService, private readonly cdn: Cdn, private readonly faces: FacesService,
   ) {}
   private readonly tasks: Record<string, () => Promise<unknown>> = {
     uploads: () => this.staleUploads(), quota: () => this.quotaWarnings(), stuck: () => this.stuck(), purge: () => this.cdn.flush(), exports: () => this.exports(), quarantine: () => this.quarantine(),
-    accounts: () => this.accounts(), archive: () => this.archiveOriginals(), billing: () => this.billing.reconcile(), digest: () => this.digest(), passes: () => this.passes(), tokens: () => this.tokens(), profiles: () => this.profiles.sweep(),
+    cancellations: () => this.billing.retryCancellations(), accounts: () => this.accounts(), archive: () => this.archiveOriginals(), billing: () => this.billing.reconcile(), digest: () => this.digest(), passes: () => this.passes(), tokens: () => this.tokens(), profiles: () => this.profiles.sweep(),
   }
   async schedule() {
-    const s: [string, string][] = [['uploads', '10 * * * *'], ['quota', '*/15 * * * *'], ['stuck', '*/5 * * * *'], ['purge', '*/5 * * * *'], ['exports', '25 * * * *'], ['quarantine', '35 3 * * *'], ['accounts', '45 3 * * *'], ['archive', '5 4 * * *'], ['billing', '15 4 * * *'], ['digest', '0 7 * * *'], ['passes', '20 * * * *'], ['tokens', '55 3 * * *'], ['profiles', '*/5 * * * *']]
+    const s: [string, string][] = [['uploads', '10 * * * *'], ['quota', '*/15 * * * *'], ['stuck', '*/5 * * * *'], ['purge', '*/5 * * * *'], ['exports', '25 * * * *'], ['quarantine', '35 3 * * *'], ['cancellations', '*/5 * * * *'], ['accounts', '45 3 * * *'], ['archive', '5 4 * * *'], ['billing', '15 4 * * *'], ['digest', '0 7 * * *'], ['passes', '20 * * * *'], ['tokens', '55 3 * * *'], ['profiles', '*/5 * * * *']]
     for (const [name, pattern] of s) await this.queues.all.cron.upsertJobScheduler(name, { pattern }, { name, opts: { attempts: 2, removeOnComplete: true } })
   }
   async run(name: string) { const t = Date.now(); const r = await this.tasks[name]!(); log.info({ task: name, ms: Date.now() - t, r }, 'cron') ; return r }
@@ -45,12 +47,16 @@ export class CronTasks {
     for (const p of rows) await (p.kind === 'VIDEO' ? this.queues.video(p.id) : this.queues.image('thumb', p.id))
     const large = await this.db.photo.findMany({ where: { status: 'READY', kind: 'PHOTO', hasLarge: false, archivedAt: null, visibility: { not: 'QUARANTINED' }, readyAt: { lt: old } }, select: { id: true }, take: 3000 })
     if (large.length) await this.queues.images('large', large.map((p) => p.id))
-    const faces = await this.db.photo.findMany({ where: { status: 'READY', kind: 'PHOTO', facesDone: false, archivedAt: null, visibility: { not: 'QUARANTINED' }, readyAt: { lt: old }, album: { faceSearchMode: 'A', deletedAt: null } }, select: { id: true }, take: 3000 })
+    // Filter before the batch limit so paused albums cannot crowd out eligible photos.
+    const countries = await this.db.$queryRaw<{ country: string }[]>`SELECT DISTINCT country FROM "Photographer"`
+    const allowed = countries.map((p) => p.country).filter(canProcessFaces)
+    const faces = !allowed.length ? [] : await this.db.photo.findMany({ where: { status: 'READY', kind: 'PHOTO', facesDone: false, archivedAt: null, visibility: { not: 'QUARANTINED' }, readyAt: { lt: old }, album: { faceSearchMode: 'A', deletedAt: null, photographer: { country: { in: allowed } } } }, select: { id: true }, take: 3000 })
     if (faces.length) await this.queues.images('faces', faces.map((p) => p.id))
     for (const w of await this.db.wish.findMany({ where: { status: 'PROCESSING', createdAt: { lt: old } }, select: { id: true }, take: 1000 })) await this.queues.voice(w.id)
     for (const i of await this.db.import.findMany({ where: { status: { in: ['QUEUED', 'RUNNING'] }, createdAt: { lt: old } }, select: { id: true } })) await this.queues.import(i.id)
     const albums = await this.db.album.findMany({ where: { deletedAt: { lt: old } }, select: { id: true } })
     for (const a of albums) await this.queues.cleanup('album', { albumId: a.id }, `album-${a.id}`)
+    await this.faces.retryCleanup()
     return { photos: rows.length, large: large.length, faces: faces.length, albums: albums.length }
   }
   async quotaWarnings() {
@@ -79,8 +85,15 @@ export class CronTasks {
   }
   async exports() {
     const rows = await this.db.export.findMany({ where: { expiresAt: { lt: new Date() }, status: { not: 'EXPIRED' } } })
-    for (const e of rows) { await this.storage.removePrefix('originals', `a/${e.albumId}/z/${e.token}/`); await this.db.export.update({ where: { id: e.id }, data: { status: 'EXPIRED' } }) }
-    return rows.length
+    let expired = 0
+    for (const e of rows) {
+      try {
+        if (!await this.albums.removeArchive(e.albumId, e.token)) continue
+        await this.db.export.update({ where: { id: e.id }, data: { status: 'EXPIRED' } })
+        expired++
+      } catch (err) { log.warn({ id: e.id, err }, 'archive expiry deferred') }
+    }
+    return expired
   }
   async quarantine() {
     const rows = await this.db.photo.findMany({ where: { visibility: 'QUARANTINED', quarantinedAt: { lt: new Date(Date.now() - limits.quarantineDays * DAY) } }, include: { album: true } })
@@ -131,12 +144,32 @@ export class CronTasks {
     if (name === 'album') await this.wipeAlbum(data.albumId!)
     if (name === 'sweep' && !(await this.db.album.count({ where: { id: data.albumId } }))) { await this.storage.removePrefix('media', `${data.mediaKey}/`); await this.cdn.forget(data.mediaKey!); await this.storage.removePrefix('originals', albumPrefix(data.albumId!)) }
     if (name === 'account') {
-      const p = await this.db.photographer.findUnique({ where: { id: data.photographerId }, include: { albums: true, brand: true, subscription: true } })
-      if (!p?.deleteAfter || p.deleteAfter > new Date()) return
-      if (p.subscription?.externalId && p.subscription.status !== 'CANCELED') await this.billing.provider.cancel(p.subscription.externalId)
-      for (const a of p.albums) { await this.db.album.update({ where: { id: a.id }, data: { deletedAt: new Date() } }); await this.wipeAlbum(a.id) }
+      const photographerId = data.photographerId!
+      const checked = await this.billing.verifyDeletion(photographerId)
+      if (!checked) return
+      // Restore can win during the provider call. Commit the cutoff and all album marks together.
+      const p = await this.db.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT 1 FROM "Subscription" WHERE "photographerId" = ${photographerId}::uuid FOR UPDATE`
+        await tx.$executeRaw`SELECT 1 FROM "Photographer" WHERE id = ${photographerId}::uuid FOR UPDATE`
+        const now = new Date()
+        const owner = await tx.photographer.findFirst({ where: { id: photographerId, deleteAfter: { lte: now } }, include: { brand: true, albums: { select: { id: true } }, subscription: { select: { externalId: true } }, cancellations: true } })
+        if (!owner) return
+        // A checkout may have completed while the provider was answering.
+        const primary = owner.subscription?.externalId
+        if ((primary && !checked.has(primary)) || owner.cancellations.some((r) => r.retryAt || !checked.has(r.externalId))) throw new Error('billing: cancellation still pending')
+        if (!owner.deletionStartedAt) await tx.photographer.update({ where: { id: photographerId }, data: { deletionStartedAt: now } })
+        await tx.album.updateMany({ where: { photographerId, deletedAt: null }, data: { deletedAt: now } })
+        return owner
+      })
+      if (!p) return
+      for (const a of p.albums) await this.wipeAlbum(a.id)
       if (p.brand?.logoKey) { await this.storage.remove('media', [p.brand.logoKey]); await this.cdn.forget(p.brand.logoKey) }
-      await this.db.photographer.delete({ where: { id: p.id } })
+      // An open checkout can complete while album files are being removed.
+      await this.db.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT 1 FROM "Subscription" WHERE "photographerId" = ${p.id}::uuid FOR UPDATE`
+        if (await tx.deletionCancellation.count({ where: { photographerId: p.id, retryAt: { not: null } } })) throw new Error('billing: cancellation still pending')
+        await tx.photographer.deleteMany({ where: { id: p.id, deleteAfter: { lte: new Date() } } })
+      })
       await this.profiles.tidy()
     }
   }
@@ -148,7 +181,10 @@ export class CronTasks {
     for (const u of uploads) await this.storage.abortMultipart(originalKey(albumId, u.id), u.uploadId!)
     await this.cdn.forget(a.mediaKey)
     await this.storage.removePrefix('media', `${a.mediaKey}/`)
-    await this.storage.removePrefix('originals', albumPrefix(albumId))
+    try { await this.storage.removePrefix('originals', albumPrefix(albumId)) } catch (err) {
+      await deferArchiveCleanup(this.db, albumId)
+      throw err // The album job must still finish removing originals and rows.
+    }
     await this.archive.removePrefix(albumPrefix(albumId))
     await this.cdn.forget(a.mediaKey)
     await this.db.$transaction(async (tx) => {

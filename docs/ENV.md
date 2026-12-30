@@ -59,14 +59,14 @@ pbpaste | scripts/github-env.sh CREEM_PRODUCTS
 Compose подставляет значения из закрытого файла поколения только в перечисленные поля. Для сверки используйте [списки в Compose](../infra/docker-compose.prod.yml). Не печатайте полный вывод `config` и `inspect`.
 
 - В группу **бренд** входят `NEXT_PUBLIC_BRAND_NAME`, `NEXT_PUBLIC_BRAND_DOMAIN`, `NEXT_PUBLIC_BRAND_SUPPORT_EMAIL`, `NEXT_PUBLIC_BRAND_ABUSE_EMAIL` и `NEXT_PUBLIC_BRAND_LEGAL_ENTITY`. Их же передают при сборке Node-образов.
-- **Общие настройки** API и воркера включают все `S3_*` и `MEDIA_S3_*` из раздела «Хранилище», `NODE_ENV`, `DATABASE_URL`, `REDIS_URL`, `APP_URL`, `MEDIA_URL`, `FACES_URL`, `FACES_TOKEN`, `FACE_THRESHOLD`, `BILLING_DRIVER`, `CREEM_API_KEY`, `CREEM_LIVE`, `CREEM_PRODUCTS`, `GOOGLE_API_KEY`, `CLOUDFLARE_ZONE_ID`, `CLOUDFLARE_API_TOKEN`, `SENTRY_DSN` и `LOG_LEVEL`.
+- **Общие настройки** API и воркера включают все `S3_*` и `MEDIA_S3_*` из раздела «Хранилище», `NODE_ENV`, `DATABASE_URL`, `REDIS_URL`, `APP_URL`, `MEDIA_URL`, `FACES_URL`, `FACES_TOKEN`, `FACE_THRESHOLD`, `FACES_ENABLED`, `FACES_EU_ENABLED`, `BILLING_DRIVER`, `CREEM_API_KEY`, `CREEM_LIVE`, `CREEM_PRODUCTS`, `GOOGLE_API_KEY`, `CLOUDFLARE_ZONE_ID`, `CLOUDFLARE_API_TOKEN`, `SENTRY_DSN` и `LOG_LEVEL`.
 - **Страницы** используют `TURNSTILE_SITE_KEY`, `LEGAL_PUBLISHED`, `LEGAL_ADDRESS` и `LEGAL_DATE`.
 
 | Сервис | Настройки |
 | --- | --- |
-| api | Общие, бренд, `PORT`, `APP_SECRET`, `TRUST_PROXY`, `METRICS_TOKEN`, `TURNSTILE_SECRET`, `FACES_EU_ENABLED`, `CREEM_WEBHOOK_SECRET`, `YEARLY_BILLING` |
+| api | Общие, бренд, `PORT`, `APP_SECRET`, `TRUST_PROXY`, `METRICS_TOKEN`, `TURNSTILE_SECRET`, `CREEM_WEBHOOK_SECRET`, `YEARLY_BILLING`, `LEGAL_PUBLISHED`, `LEGAL_DATE` |
 | worker | Общие, `NEXT_PUBLIC_BRAND_NAME`, `WORKER_PORT`, `MAIL_DRIVER`, `MAIL_FROM`, `SMTP_URL`, `BREVO_API_KEY`, `IMAGE_CONCURRENCY`, `VIDEO_CONCURRENCY`, `IMPORT_MAX_GB`, `ARCHIVE_DRIVER`, `ARCHIVE_MONTHS` |
-| web | Бренд, страницы, `NODE_ENV`, `PORT`, `HOSTNAME`, `API_URL`, `APP_URL`, `MEDIA_URL`, `S3_PUBLIC_ENDPOINT`, `S3_PATH_STYLE`, `SENTRY_DSN_WEB`, `METRILARK_KEY`, `YEARLY_BILLING`, `BILLING_DRIVER`, `FACES_EU_ENABLED`, `ARCHIVE_MONTHS`, `DEMO_ALBUM_TOKEN`, `GOOGLE_SITE_VERIFICATION`, `BING_SITE_VERIFICATION`, `INDEXNOW_KEY` |
+| web | Бренд, страницы, `NODE_ENV`, `PORT`, `HOSTNAME`, `API_URL`, `APP_URL`, `MEDIA_URL`, `S3_PUBLIC_ENDPOINT`, `S3_PATH_STYLE`, `SENTRY_DSN_WEB`, `METRILARK_KEY`, `YEARLY_BILLING`, `BILLING_DRIVER`, `FACES_ENABLED`, `FACES_EU_ENABLED`, `ARCHIVE_MONTHS`, `DEMO_ALBUM_TOKEN`, `GOOGLE_SITE_VERIFICATION`, `BING_SITE_VERIFICATION`, `INDEXNOW_KEY` |
 | faces | `FACES_TOKEN`, `SENTRY_DSN`. Compose фиксирует значения по умолчанию для `FACE_MIN_SCORE`, `FACE_MIN_SIZE`, `ORT_THREADS` |
 | caddy | `APP_HOST`, `ACME_EMAIL` |
 | migrate | `NODE_ENV`, `DATABASE_URL` для Prisma и seed |
@@ -91,7 +91,7 @@ Compose подставляет значения из закрытого файл
 | `NEXT_PUBLIC_BRAND_LEGAL_ENTITY` | юрлицо | `Novalbum` | да | владелец |
 | `LEGAL_PUBLISHED` | `true` открывает `/terms`, `/privacy`, `/dpa`, ссылки внизу сайта и строку при регистрации | выключено | да до боевых платежей | решение владельца после юриста |
 | `LEGAL_ADDRESS` | адрес юрлица в этих текстах | нет | вместе с `LEGAL_PUBLISHED` | владелец |
-| `LEGAL_DATE` | дата вступления в силу, как её читать: `01.03.2027` | нет | вместе с `LEGAL_PUBLISHED` | владелец |
+| `LEGAL_DATE` | дата вступления в силу и версия документов для регистрации, например `01.03.2027`. При публикации новой редакции меняют дату одновременно для web и API | нет | вместе с `LEGAL_PUBLISHED` | владелец |
 | `APP_HOST` | имя хоста для Caddy | нет | да | DNS |
 | `APP_URL` | адрес сайта: ссылки, QR, проверка Origin, `Secure` у cookie | `http://localhost:3000` | да | DNS |
 | `MEDIA_URL` | публичная база превью | API: `http://127.0.0.1:9000/media`; web: то же | да | домен бакета R2 |
@@ -193,7 +193,8 @@ Compose подставляет значения из закрытого файл
 | --- | --- | --- | --- | --- |
 | `FACES_URL` | адрес faces | `http://127.0.0.1:8100` | задан в compose | |
 | `FACE_THRESHOLD` | порог совпадения | `0.45` | нет | см. [QA.md](QA.md) |
-| `FACES_EU_ENABLED` | поиск для стран ЕС/ЕЭЗ | `false` | нет | решение владельца |
+| `FACES_ENABLED` | обработка лиц только при точном значении `true`. Пауза не стирает данные | `false` | нет | `pnpm dev`, тесты и e2e включают явно |
+| `FACES_EU_ENABLED` | поиск для стран ЕС/ЕЭЗ только вместе с `FACES_ENABLED=true` | `false` | нет | решение владельца |
 | `FACE_MIN_SCORE` | порог детектора (faces) | `0.8` | нет | |
 | `FACE_MIN_SIZE` | минимальное лицо, px (faces) | `32` | нет | |
 | `ORT_THREADS` | потоки ONNX (faces) | `1` | нет | |

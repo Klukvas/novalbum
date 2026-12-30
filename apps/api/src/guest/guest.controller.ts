@@ -12,18 +12,20 @@ import { AlbumGuard, AlbumParam, AppRequest, cookie, CoupleGuard, expired, guest
 import { Quota } from '../core/quota'
 import { RedisService } from '../core/redis'
 import { originalKey, Storage } from '../core/storage'
+import { FacesService } from '../faces/faces.service'
 import { Notifier, wants } from '../notify/notifier'
 import { phrases } from '../notify/copy'
-import { albumTitle, AlbumService, mediaPath } from '../studio/album.service'
+import { albumTitle, AlbumService, GUEST_READY as READY, mediaPath, VISIBLE } from '../studio/album.service'
 import { ModerationService } from '../studio/moderation.service'
 import { ProfileService, studioView } from '../studio/profile.service'
-import { isEu } from '../studio/eu'
+import { canProcessFaces } from '../studio/eu'
 import { isProfane } from './profanity'
 import { animalOf, claimName, requireName, type NameFields } from './claim-name'
 
+// A deployment can pause search without changing any album rows.
+const guestVersion = (version: number) => env.FACES_ENABLED ? String(version) : `${version}-off`
 const DAYS = 365
 const ageRestriction = (under16?: boolean) => under16 === true ? { under16: true } : {}
-const VISIBLE: Prisma.PhotoWhereInput = { status: 'READY', visibility: 'VISIBLE', faceHidden: false }
 const itemSelect = { id: true, secret: true, width: true, height: true, thumbhash: true, takenAt: true, kind: true, durationMs: true, hls: true, guestId: true } as const
 type ItemRow = Prisma.PhotoGetPayload<{ select: typeof itemSelect }>
 /** `viewerId` marks the viewer's own items. The projector passes none, so it never shows whose photo is whose. */
@@ -39,8 +41,17 @@ const named = (f: NameFields) => ({ name: f.name, animal: f.animal })
 export class GuestController {
   constructor(
     private readonly db: Db, private readonly redis: RedisService, private readonly quota: Quota, private readonly storage: Storage,
-    private readonly albums: AlbumService, private readonly notifier: Notifier, private readonly moderation: ModerationService, private readonly profiles: ProfileService,
+    private readonly albums: AlbumService, private readonly notifier: Notifier, private readonly moderation: ModerationService, private readonly profiles: ProfileService, private readonly faces: FacesService,
   ) {}
+
+  private async cover({ id: albumId, coverId }: Album) {
+    const where = { albumId, kind: 'PHOTO' as const, ...VISIBLE }
+    if (coverId) {
+      const chosen = await this.db.photo.findFirst({ where: { ...where, id: coverId }, select: itemSelect })
+      if (chosen) return chosen
+    }
+    return this.db.photo.findFirst({ where: { ...where, source: 'PHOTOGRAPHER' }, orderBy: { sortAt: 'asc' }, select: itemSelect })
+  }
 
   /** Public shell of the album. With a PIN it only reveals the names and the studio. */
   @Get()
@@ -55,18 +66,18 @@ export class GuestController {
     const [counts, q, cover, selected, wishes] = await Promise.all([
       this.db.photo.groupBy({ by: ['source'], where: { albumId: album.id, ...VISIBLE }, _count: true }),
       this.quota.album(album),
-      this.db.photo.findFirst({ where: album.coverId ? { id: album.coverId, status: 'READY' } : { albumId: album.id, kind: 'PHOTO', source: 'PHOTOGRAPHER', ...VISIBLE }, orderBy: { sortAt: 'asc' }, select: itemSelect }),
+      pinRequired ? null : this.cover(album),
       guest?.role === 'COUPLE' ? this.db.selection.count({ where: { albumId: album.id } }) : 0,
       guest?.role === 'COUPLE' ? this.db.wish.count({ where: { albumId: album.id, status: 'READY' } }) : 0,
     ])
     const n = (s: string) => counts.find((c) => c.source === s)?._count ?? 0
-    const c = cover && !pinRequired ? toItem(album, cover) : null
+    const c = cover ? toItem(album, cover) : null
     return {
       token, nameA: album.nameA, nameB: album.nameB, eventDate: album.eventDate.toISOString().slice(0, 10), locale: album.locale as Locale, stage: album.stage, cover: c && { k: c.k, r: c.r, h: c.h },
       studio: { ...studioView(b), profile: album.photographer.profile?.enabled && !album.photographer.deleteAfter ? album.photographer.profile.slug : null },
       guestUploads: album.guestUploads && !q.readOnly, comments: album.comments, download: album.download, downloadScope: album.downloadScope, premoderate: album.premoderate, readOnly: q.readOnly, videoSeconds: album.videoSeconds,
-      faces: album.faceSearchMode === 'A' && (env.FACES_EU_ENABLED || !isEu(album.photographer.country)) && !guest?.under16,
-      counts: pinRequired ? { photographer: 0, guests: 0 } : { photographer: n('PHOTOGRAPHER'), guests: n('GUEST') }, version: String(album.version), pinRequired,
+      faces: album.faceSearchMode === 'A' && canProcessFaces(album.photographer.country) && !guest?.under16,
+      counts: pinRequired ? { photographer: 0, guests: 0 } : { photographer: n('PHOTOGRAPHER'), guests: n('GUEST') }, version: guestVersion(album.version), pinRequired,
       viewer: { role: guest ? (guest.role as 'GUEST' | 'COUPLE') : null, name: guest?.name ?? null, animal: animalOf(guest), started: !!guest, under16: guest?.under16 ?? false, filesLeft: Math.max(0, limits.guestFiles - (guest?.files ?? 0)) },
       selection: guest?.role === 'COUPLE' ? { limit: album.selectionLimit, count: selected, sentAt: album.selectionSentAt?.toISOString() ?? null } : null,
       wishes: { on: album.wishes && !q.readOnly && !pinRequired, count: wishes }, nicknames: album.nicknames,
@@ -76,7 +87,7 @@ export class GuestController {
   async version(@Param('token') token: string) {
     const a = await this.db.album.findUnique({ where: { token }, select: { version: true, deletedAt: true, expiresAt: true } })
     if (!a || a.deletedAt || expired(a)) throw notFound()
-    return { version: String(a.version) }
+    return { version: guestVersion(a.version) }
   }
 
   @Post('pin') @HttpCode(200)
@@ -178,15 +189,17 @@ export class GuestController {
     const by = couple && author && (section === 'guests' || section === 'pending') ? { guestId: uuid(author) } : {}
     const orderBy: Prisma.PhotoOrderByWithRelationInput[] = [{ sortAt: 'asc' }, { id: 'asc' }]
     let where: Prisma.PhotoWhereInput
-    if (section === 'photographer') where = { source: 'PHOTOGRAPHER', ...VISIBLE }
-    else if (section === 'guests') where = { source: 'GUEST', OR: [VISIBLE, ...(g ? [{ guestId: g.id, status: 'READY' as const, visibility: 'PENDING' as const }] : [])] }
-    else if (section === 'pending' && couple) where = { status: 'READY', visibility: 'PENDING' }
-    else if (section === 'selection' && couple) where = { ...VISIBLE, selections: { some: {} } }
-    else if (section === 'mine' && g) where = { ...VISIBLE, matches: { some: { guestId: g.id } } }
-    else if (section === 'uploads' && g) where = { guestId: g.id, status: 'READY', visibility: { in: ['VISIBLE', 'PENDING'] } }
+    if (section === 'photographer') where = { source: 'PHOTOGRAPHER', visibility: 'VISIBLE' }
+    else if (section === 'guests') where = { source: 'GUEST', OR: [{ visibility: 'VISIBLE' }, ...(g ? [{ guestId: g.id, visibility: 'PENDING' as const }] : [])] }
+    else if (section === 'pending' && couple) where = { visibility: 'PENDING' }
+    else if (section === 'selection' && couple) where = { visibility: 'VISIBLE', selections: { some: {} } }
+    else if (section === 'mine' && g) {
+      if (g.under16 || !await this.faces.active(a.id)) return { version: guestVersion(a.version), items: [] }
+      where = { visibility: 'VISIBLE', matches: { some: { guestId: g.id } } }
+    } else if (section === 'uploads' && g) where = { guestId: g.id, visibility: { in: ['VISIBLE', 'PENDING'] } }
     else throw notFound()
-    const rows = await this.db.photo.findMany({ where: { albumId: a.id, ...where, ...by }, orderBy, select: itemSelect, ...(Number(limit) > 0 ? { take: Math.min(200, Math.floor(Number(limit))) } : {}) })
-    return { version: String(a.version), items: rows.map((p) => toItem(a, p, g?.id)) }
+    const rows = await this.db.photo.findMany({ where: { albumId: a.id, ...READY, ...where, ...by }, orderBy, select: itemSelect, ...(Number(limit) > 0 ? { take: Math.min(200, Math.floor(Number(limit))) } : {}) })
+    return { version: guestVersion(a.version), items: rows.map((p) => toItem(a, p, g?.id)) }
   }
   /** Guests whose photos everyone can see, with how many. Hidden and pending photos are not counted. Same order as the studio filter (web lib/guest-order.ts): most photos first, named before unnamed, then name, then id. */
   @Get('guests') @UseGuards(CoupleGuard)
@@ -203,12 +216,12 @@ export class GuestController {
   async byIds(@AlbumParam() a: Album, @Body() body: { ids?: unknown }, @Req() req: AppRequest) {
     const ids = Array.isArray(body?.ids) ? body.ids.filter((x): x is string => typeof x === 'string' && /^[0-9a-f-]{36}$/i.test(x)).slice(0, 2000) : []
     const rows = await this.db.photo.findMany({ where: { albumId: a.id, id: { in: ids }, ...VISIBLE }, orderBy: [{ sortAt: 'asc' }, { id: 'asc' }], select: itemSelect })
-    return { version: String(a.version), items: rows.map((p) => toItem(a, p, req.guest?.id)) }
+    return { version: guestVersion(a.version), items: rows.map((p) => toItem(a, p, req.guest?.id)) }
   }
 
   private async visiblePhoto(a: Album, id: string, g?: Guest | null) {
-    const p = await this.db.photo.findFirst({ where: { id: uuid(id), albumId: a.id, status: 'READY' }, include: { guest: authorSelect } })
-    if (!p || p.visibility === 'QUARANTINED' || (p.faceHidden && g?.role !== 'COUPLE') || (p.visibility !== 'VISIBLE' && g?.role !== 'COUPLE' && !(g && p.guestId === g.id))) throw notFound()
+    const p = await this.db.photo.findFirst({ where: { id: uuid(id), albumId: a.id, ...READY }, include: { guest: authorSelect } })
+    if (!p || p.visibility === 'QUARANTINED' || (p.visibility !== 'VISIBLE' && g?.role !== 'COUPLE' && !(g && p.guestId === g.id))) throw notFound()
     return p
   }
   private canDownload(a: Album, source: string) { return a.download !== 'OFF' && (a.downloadScope === 'ALL' || source === 'GUEST') }
@@ -287,11 +300,11 @@ export class GuestController {
     const count = await this.db.report.count({ where: { targetId: v.targetId, resolvedAt: null } })
     // Hidden, not deleted, and the reports stay open: a person still has to decide.
     if (count >= limits.reportsToHide) {
-      if (v.target === 'PHOTO') await this.db.photo.updateMany({ where: { id: v.targetId, visibility: 'VISIBLE' }, data: { visibility: 'HIDDEN' } })
+      if (v.target === 'PHOTO') await this.albums.hidePhotos(a.id, [v.targetId], true)
       else await this.db.comment.updateMany({ where: { id: v.targetId, visibility: 'VISIBLE' }, data: { visibility: 'HIDDEN' } })
       if (count === limits.reportsToHide) await this.db.decision.create({ data: { albumId: a.id, target: v.target, targetId: v.targetId, action: 'HIDE', actor: 'SYSTEM', reason: `${count} reports` } })
-      await this.albums.bump(a.id)
       if (v.target === 'PHOTO') await this.profiles.tidy(a.id)
+      else await this.albums.bump(a.id)
     }
     const owner = await this.db.photographer.findUniqueOrThrow({ where: { id: a.photographerId } })
     const locale = owner.locale as Locale
