@@ -880,6 +880,7 @@
   "cookies": {
    "label": "About cookies",
    "text": "Only the cookies and browser storage the site needs. No analytics or ads.",
+   "visits": "Only the cookies and browser storage the site needs. No ads. Visits to public pages are counted without cookies.",
    "ok": "OK"
   },
   "hero": {

@@ -880,6 +880,7 @@
   "cookies": {
    "label": "O plikach cookie",
    "text": "Tylko niezbędne cookie i pamięć przeglądarki. Bez analityki i reklam.",
+   "visits": "Tylko niezbędne cookie i pamięć przeglądarki. Bez reklam. Odwiedziny stron publicznych liczymy bez cookie.",
    "ok": "Rozumiem"
   },
   "hero": {

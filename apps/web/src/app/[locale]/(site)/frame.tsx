@@ -1,7 +1,9 @@
+import { headers } from 'next/headers'
 import Link from 'next/link'
 import { getTranslations } from 'next-intl/server'
 import type { ReactNode } from 'react'
 import { LOCALES, type Locale } from '@app/shared/dist/constants'
+import { cookieNote } from '@app/shared/dist/visits'
 import type { Doc } from '@/lib/content'
 import { Pic } from '@/lib/pic'
 import { Prose } from '@/lib/prose'
@@ -65,6 +67,8 @@ export async function SiteFoot({ locale, path = '' }: { locale: string; path?: s
     t = await getTranslations({ locale: l, namespace: 'landing' }),
     tn = await getTranslations({ locale: l, namespace: 'guest' }),
     { brand, legal } = runtimeConfig(),
+    // proxy.ts sets x-visits only while counting is on for this visitor, so the bar never mentions a counter that does not run.
+    note = cookieNote((await headers()).get('x-visits') !== null),
     a = (href: string, text: string) => (
       <Link className="link" href={`/${l}${href}`}>
         {text}
@@ -95,8 +99,9 @@ export async function SiteFoot({ locale, path = '' }: { locale: string; path?: s
         ))}
       </span>
       <CookieNote
+        store={note.key}
         label={t('cookies.label')}
-        text={t('cookies.text')}
+        text={t(note.text)}
         ok={t('cookies.ok')}
         privacy={legal ? { href: `/${l}/privacy`, text: t('privacy') } : undefined}
       />

@@ -821,6 +821,7 @@ landing.nav.events	Для подій	Na wydarzenia	For events
 landing.nav.menu	Меню	Menu	Menu
 landing.cookies.label	Про cookie	O plikach cookie	About cookies
 landing.cookies.text	Лише потрібні cookie та сховище браузера. Без аналітики й реклами.	Tylko niezbędne cookie i pamięć przeglądarki. Bez analityki i reklam.	Only the cookies and browser storage the site needs. No analytics or ads.
+landing.cookies.visits	Лише потрібні cookie та сховище браузера. Без реклами. Відвідування публічних сторінок рахуємо без cookie.	Tylko niezbędne cookie i pamięć przeglądarki. Bez reklam. Odwiedziny stron publicznych liczymy bez cookie.	Only the cookies and browser storage the site needs. No ads. Visits to public pages are counted without cookies.
 landing.cookies.ok	Зрозуміло	Rozumiem	OK
 landing.hero.title	Один QR. Усі фото події <i>в одному альбомі</i>	Jeden kod QR. Wszystkie zdjęcia z wydarzenia <i>w jednym albumie</i>	One QR code. Every photo of the event <i>in one album</i>
 landing.hero.lead	Гості сканують код, відкривають альбом у браузері телефона й додають свої фото та відео. Без застосунку й без реєстрації.	Goście skanują kod, otwierają album w przeglądarce telefonu i dodają swoje zdjęcia i filmy. Bez aplikacji i bez rejestracji.	Guests scan the code, open the album in their phone’s browser and add their own photos and videos. No app, no sign-up.

@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { test } from 'node:test'
-import { countedPage, cspWithVisits, metrilarkKey, optedOut, policiesNameMetrilark, visitsFor, type VisitsInput } from './visits'
+import { LOCALES } from './constants'
+import { cookieNote, countedPage, cspWithVisits, metrilarkKey, optedOut, policiesNameMetrilark, visitsFor, type VisitsInput } from './visits'
 
 const BODY = '0123456789abcdefghjkmnpqrstvwxyz0', KEY = `mlk_prod_pk_${BODY}`
 const NAMED = ['… Sentry, Metrilark (visit counting) …', 'Metrilark', 'Sentry і Metrilark.'] as const
@@ -92,4 +95,26 @@ test('Do Not Track and Global Privacy Control in the browser', () => {
   assert.equal(optedOut({ doNotTrack: '1' }), true)
   assert.equal(optedOut({}, '1'), true)
   assert.equal(optedOut({ globalPrivacyControl: true }), true)
+})
+
+const repo = (path: string) => readFileSync(join(__dirname, '../../..', path), 'utf8')
+
+test('the policies the gate reads name the service and the key of the bar it shows', () => {
+  const texts = LOCALES.map((l) => repo(`legal/${l}/privacy-policy.md`))
+  assert.ok(policiesNameMetrilark(texts))
+  for (const [i, t] of texts.entries()) {
+    assert.match(t, /`cookie-note-visits`/, LOCALES[i])
+    // apps/web/src/lib/legal.ts hides a page while any {…} is left unfilled, so only its four facts may appear.
+    assert.deepEqual([...new Set(t.match(/\{.*?\}/g))].sort(), ['{address}', '{contact}', '{date}', '{entity}'], LOCALES[i])
+  }
+})
+
+test('the cookie bar has a text and a key for counting on and off', () => {
+  assert.deepEqual(cookieNote(false), { key: 'cookie-note', text: 'cookies.text' })
+  assert.deepEqual(cookieNote(true), { key: 'cookie-note-visits', text: 'cookies.visits' })
+  const rows = repo('apps/web/messages/dictionary.tsv').split(/\r?\n/).map((r) => r.split('\t'))
+  for (const on of [false, true]) {
+    const row = rows.find((r) => r[0] === `landing.${cookieNote(on).text}`)
+    assert.ok(row && row.length === 4 && row.every((c) => c.trim()), String(on))
+  }
 })
