@@ -13,6 +13,7 @@ import { Hero } from './_landing/hero'
 import { Hosts } from './_landing/hosts'
 import { How } from './_landing/how'
 import { Inside } from './_landing/inside'
+import { Motion } from './_landing/motion'
 import { Photographers } from './_landing/photographers'
 import { Pricing } from './_landing/pricing'
 import { Trust } from './_landing/trust'
@@ -57,5 +58,6 @@ export default async function Landing({ params }: P) {
       <End {...sections} />
     </main>
     <SiteFoot locale={locale} />
+    <Motion />
   </div>
 }

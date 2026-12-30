@@ -11,7 +11,7 @@ Stu gości robi tysiące zdjęć. Do Was dociera kilkanaście, w komunikatorach 
 ## Jak to działa
 
 1. Tworzycie album: imiona, data, okładka.
-2. Pobieracie kartę z kodem QR i drukujecie ją na stoły. Są cztery wzory i rozmiary od małej karty po plakat.
+2. Pobieracie kartę z kodem QR i drukujecie ją na stoły. Jest pięć wzorów i są rozmiary od małej karty po plakat.
 3. Goście kierują aparat telefonu na kod i album otwiera się w przeglądarce. Niczego nie trzeba instalować.
 4. Każdy dodaje swoje zdjęcia i filmy, komentuje i zostawia serca. Widzicie wszystko od razu.
 

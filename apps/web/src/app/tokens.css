@@ -20,10 +20,13 @@
 @media (prefers-reduced-motion:reduce){ :root{ --t-fast:0ms; --t-move:0ms } }
 /* The landing hero's printed card on its table photos only (_landing/table), never on interface elements. Like a photo,
    one set of values in both themes, so the dark theme has no overrides: the card stays dark on light and its QR code
-   stays readable. --tbl-lay is its shadow on the cloth: neutral ink, falling down-right from the photos' upper-left light. */
+   stays readable. The `table` design's own colours from @app/shared card.ts: warm paper, ink, soft ink, the frame's
+   hairline. Its shadow and the tint of its paper come from each photo's light (_landing/table/light.ts), not from here. */
 :root{
-  --tbl-paper:#FCFBF9; --tbl-ink:#171513; --tbl-soft:#5E5952; --tbl-rim:#DBD7D0;
-  --tbl-lay:1px 2px 3px rgb(23 21 19/.14),4px 8px 16px -6px rgb(23 21 19/.22);
+  --tbl-paper:#F7F3EC; --tbl-ink:#171513; --tbl-soft:#5E5952; --tbl-rule:#9A9389;
+  /* How askew the card lies. Straight: turned 1.6° its code still read on every table (2026-12-30), but its upright box
+     then outgrows the 6 % margin on the wedding's clear area (photos.test.ts), and the crops are cut for a straight card. */
+  --tbl-turn:0deg;
 }
 /* Four pairs a studio can choose from. Spectral 200 needs large sizes, the others carry their own display weight. */
 :root{ --display-weight:200; --display-m-weight:300; --margin:20px; --font-and:'Spectral And' }

@@ -3,6 +3,7 @@ import { Download } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useEffect, useMemo, useState } from 'react'
 import { CARD_H, CARD_W, cardLayout, TIGHT, type CardDesign, type CardFont, type Measure } from '@app/shared/dist/card'
+import { CARD_DESIGNS as DESIGNS } from '@app/shared/dist/contracts'
 import { imageUrl, useConfig } from '@/lib/config'
 import { dayText } from '@/lib/format'
 import { CARD_FONT as FONT, CardSvg } from '@/ui/card-svg'
@@ -10,7 +11,7 @@ import { Sheet } from '@/ui/sheet'
 import { useStudio } from './shell'
 import type { AlbumFull } from './types'
 
-const DESIGNS: CardDesign[] = ['journal', 'classic', 'photo', 'colour'], SIZES = ['A6', 'A5', 'A3', 'sheet'] as const
+const SIZES = ['A6', 'A5', 'A3', 'sheet'] as const
 const css = (f: CardFont, s: number) => `${FONT[f].style} ${FONT[f].weight} ${s}px ${FONT[f].family}`
 
 /** The same layout as in the PDF, drawn as SVG. */

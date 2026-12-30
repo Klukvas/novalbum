@@ -30,13 +30,14 @@ const NAME_MS = 200, DECODE_CAP_MS = 1500, IDLE_FALLBACK_MS = 500
 
 /** Puts the card on whole device pixels of the page. site.css rounds its size and its place inside the table, but the
  * table itself can start on a fraction (text above it, a 5fr column), and text or a QR code on a half pixel blurs.
- * A still translate of under a pixel, set again whenever the hero's layout changes; it never moves otherwise. */
-function snap(card: HTMLElement) {
+ * A still translate of under a pixel, set again whenever the hero's layout changes; it never moves otherwise. Each
+ * table's shadow of the card (`.site-tbl-shade`) takes the same translate, so its edge stays under the card's. */
+function snap(card: HTMLElement, shades: readonly HTMLElement[]) {
   card.style.translate = ''
   const box = card.getBoundingClientRect(), dpr = devicePixelRatio || 1
   const off = (v: number) => (Math.round(v * dpr) - v * dpr) / dpr
-  const x = off(box.left + scrollX), y = off(box.top + scrollY)
-  if (x || y) card.style.translate = `${x}px ${y}px`
+  const x = off(box.left + scrollX), y = off(box.top + scrollY), at = x || y ? `${x}px ${y}px` : ''
+  for (const el of [card, ...shades]) el.style.translate = at
 }
 
 /** Ends a change at once: its layers land where they were going. */
@@ -67,26 +68,34 @@ function ready(layer: Element): Promise<void> {
 }
 
 /** Lays table `to` over the one showing once its photo is ready: the new layer fades in on top and the old one goes when
- * it is covered. Only opacity moves; the card is a separate layer and never does. Without `smooth` the swap is instant. */
+ * it is covered. The paper's tint of that table's light (`[data-light]` on the card) crossfades on the same clock: the
+ * new one in, the old one out, so the paper never takes both tints or jumps at the end. Only opacity moves; the card
+ * is a separate layer and never does. Without `smooth` the swap is instant. */
 function lay(table: Element, to: number, smooth: boolean): Change | null {
   const layers = Array.from(table.querySelectorAll<HTMLElement>('[data-scene]')), next = layers[to]
+  const lights = Array.from(table.querySelectorAll<HTMLElement>('[data-light]')), light = lights[to]
   if (!next) return null
   let ended = false, animation: Animation | null = null
-  const leaving = () => layers.filter((l) => l !== next && l.hasAttribute('data-on'))
+  const fades: Animation[] = []
+  const leaving = () => [...layers, ...lights].filter((l) => l !== next && l !== light && l.hasAttribute('data-on'))
   const end = () => {
     if (ended) return
     ended = true
     for (const l of leaving()) l.removeAttribute('data-on')
+    for (const f of fades) f.cancel()
     next.removeAttribute('data-top')
   }
   const show = () => {
     if (ended) return
     const under = leaving()
     next.setAttribute('data-on', '')
+    light?.setAttribute('data-on', '')
     if (!smooth || under.length === 0) return end()
     next.setAttribute('data-top', '')
-    const easing = getComputedStyle(table).getPropertyValue('--spring').trim() || 'ease-out'
-    animation = next.animate({ opacity: [0, 1] }, { duration: TIMING.changeMs, easing })
+    const easing = getComputedStyle(table).getPropertyValue('--spring').trim() || 'ease-out', timing = { duration: TIMING.changeMs, easing }
+    animation = next.animate({ opacity: [0, 1] }, timing)
+    if (light) fades.push(light.animate({ opacity: [0, 1] }, timing))
+    for (const old of under) if (old.hasAttribute('data-light')) fades.push(old.animate({ opacity: [1, 0] }, { ...timing, fill: 'forwards' }))
     // A change cut short is finished by the next one, which also calls `end`; `end` runs once either way.
     animation.finished.then(end, end)
   }
@@ -97,6 +106,7 @@ function lay(table: Element, to: number, smooth: boolean): Change | null {
       if (!animation) ended = true
       else {
         animation.finish()
+        for (const f of fades) f.finish()
         end()
       }
     },
@@ -195,7 +205,8 @@ export function TablePlay({ names, labels }: { names: readonly string[]; labels:
     tab()
     const cool = warm(table)
     const card = table.querySelector<HTMLElement>('.site-tbl-card'), hero = table.closest('section')
-    const sized = new ResizeObserver(() => card && snap(card))
+    const shades = Array.from(table.querySelectorAll<HTMLElement>('.site-tbl-shade'))
+    const sized = new ResizeObserver(() => card && snap(card, shades))
     sized.observe(table)
     if (hero) sized.observe(hero)
 

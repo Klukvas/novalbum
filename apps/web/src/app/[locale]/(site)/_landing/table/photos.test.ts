@@ -60,12 +60,22 @@ function shown(crop: Rect, aspect: number): Rect {
   return { left: crop.left + (crop.width - width) / 2, top: crop.top + (crop.height - height) / 2, width, height }
 }
 
-test('the card and its margin lie on the clear area at every table shape', () => {
+/** The card lies turned by --tbl-turn (tokens.css): its upright bounding box, with the margin, must stay on the clear area. */
+const TURN = Number(/--tbl-turn:(-?[\d.]+)deg/.exec(readFileSync(new URL('../../../../tokens.css', import.meta.url), 'utf-8'))?.[1] ?? 0)
+function turned(fit: typeof FIT, deg: number) {
+  const a = (Math.abs(deg) * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), w = 1, h = 1 / fit.ratio
+  const bw = w * c + h * s, bh = h * c + w * s
+  return { ...fit, share: fit.share * bw, ratio: bw / bh }
+}
+
+test('the card, turned as it lies, and its margin stay on the clear area at every table shape', () => {
+  assert.ok(Math.abs(TURN) <= 2.5, `the card turns ${TURN}°, at most 2.5°`)
+  const fit = turned(FIT, TURN)
   for (const s of SCENES) for (const kind of KINDS) for (const [name, aspect] of Object.entries(TABLES)) {
     // Phones only ever show the 4:3 crop on a 4:3 table; the wide crop covers every shape from 900 px.
     if (kind === 'phone' && aspect !== 4 / 3) continue
     const { source } = entry(s.id), view = shown(entry(s.id)[kind].crop, aspect)
-    assert.ok(within(cardIn(view, FIT), clearIn(source, s.clear)), `${s.id} ${kind}: the card leaves the clear area on a ${name} table`)
+    assert.ok(within(cardIn(view, fit), clearIn(source, s.clear)), `${s.id} ${kind}: the card leaves the clear area on a ${name} table`)
   }
 })
 

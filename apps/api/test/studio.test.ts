@@ -8,6 +8,7 @@ import { FakeProvider } from '../src/billing/fake'
 import { BillingService } from '../src/billing/billing.service'
 import { CronTasks } from '../src/jobs/cron'
 import { RedisService } from '../src/core/redis'
+import { CARD_DESIGNS } from '@app/shared'
 import { album, Client, describeFile, guest, jpeg, start, studio, until, upload } from './world'
 
 let w: Awaited<ReturnType<typeof start>>
@@ -57,7 +58,7 @@ test('every card opens as one page of its size and the code on it is readable', 
   await upload(s, `/studio/albums/${a.id}`, await jpeg()); await until(async () => (await s.get(`/studio/albums/${a.id}`)).body.cover)
   const link = (await s.get(`/studio/albums/${a.id}`)).body, cookie = [...s.jar].map(([k, v]) => `${k}=${v}`).join('; ')
   const width = { A6: 298, A5: 420, A3: 842, sheet: 595 }
-  for (const [size, pt] of Object.entries(width)) for (const design of ['journal', 'classic', 'photo', 'colour']) {
+  for (const [size, pt] of Object.entries(width)) for (const design of CARD_DESIGNS) {
     const r = await fetch(`http://127.0.0.1:${process.env.PORT}/api/studio/albums/${a.id}/card.pdf?size=${size}&design=${design}`, { headers: { cookie } }), f = join(dir, `${size}-${design}`)
     writeFileSync(`${f}.pdf`, Buffer.from(await r.arrayBuffer()))
     const info = execFileSync('pdfinfo', [`${f}.pdf`]).toString()

@@ -11,7 +11,7 @@ A hundred guests take thousands of photos. A dozen reach you, squeezed by a mess
 ## How it works
 
 1. You create an album: names, date, cover.
-2. You download a card with the QR code and print it for the tables. There are four designs and sizes from a small card to a poster.
+2. You download a card with the QR code and print it for the tables. There are five designs and sizes from a small card to a poster.
 3. Guests point their phone camera and the album opens in the browser. Nothing to install.
 4. Everyone adds photos and videos, comments and leaves hearts. You see it all at once.
 

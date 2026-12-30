@@ -17,7 +17,7 @@ After a company party or a conference the photos are spread over a hundred phone
 ## How it works
 
 1. You create one album per event: a name, a date, a cover.
-2. You download the card with the QR code: four designs, in A6, A5, A3 or an A4 sheet. It fits a table, a badge or a poster by the stage.
+2. You download the card with the QR code: five designs, in A6, A5, A3 or an A4 sheet. It fits a table, a badge or a poster by the stage.
 3. Colleagues and guests scan it and the album opens in the browser. Nothing to install, no account.
 4. They add photos and videos up to a minute long. You can upload a photographer's shoot to the same album from your studio.
 

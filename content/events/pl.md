@@ -18,7 +18,7 @@ Urodziny, rocznica, chrzciny, zakończenie szkoły. Zdjęcia robią wszyscy, a p
 ## Jak to działa
 
 1. Tworzysz album: nazwa, data, okładka. Drugie imię nie jest wymagane, więc urodziny jednej osoby pasują tak samo jak święto pary.
-2. Pobierasz kartę z kodem QR i drukujesz ją. Są cztery wzory w formatach A6, A5, A3 lub arkusz A4.
+2. Pobierasz kartę z kodem QR i drukujesz ją. Jest pięć wzorów w formatach A6, A5, A3 lub arkusz A4.
 3. Goście kierują aparat telefonu na kod i album otwiera się w przeglądarce. Niczego nie trzeba instalować ani zakładać konta.
 4. Każdy dodaje zdjęcia i filmy do minuty, zostawia serca i komentarze. Widzisz wszystko od razu.
 

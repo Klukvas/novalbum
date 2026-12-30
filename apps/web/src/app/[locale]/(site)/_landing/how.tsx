@@ -9,7 +9,7 @@ export function How({ t, f }: { t: T; f: Facts }) {
     ...(f.facesEnabled ? [{ key: 'find', title: t('how.findTitle'), text: t('how.findText') }] : []),
   ]
   return <section id="how" className="ld-sec" aria-labelledby="ld-how">
-    <h2 id="ld-how">{t('nav.how')}</h2>
-    <ol className="ld-steps">{steps.map((s) => <li key={s.key} className="reveal"><h3 className="t-b t-l">{s.title}</h3><p className="mute">{s.text}</p></li>)}</ol>
+    <h2 id="ld-how" data-m="head">{t('nav.how')}</h2>
+    <ol className="ld-steps" data-m="seq">{steps.map((s) => <li key={s.key}><h3 className="t-b t-l">{s.title}</h3><p className="mute">{s.text}</p></li>)}</ol>
   </section>
 }

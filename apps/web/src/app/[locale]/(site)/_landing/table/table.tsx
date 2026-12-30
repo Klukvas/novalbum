@@ -7,11 +7,12 @@ import type { Facts, T } from '../facts'
 import layouts from './card-layout.json'
 import type { CropKind, Rect } from './crop'
 import photos from './photos.json'
+import { lightVars } from './light'
 import { TablePlay } from './play'
 import { qrPath, type QrPath } from './qr'
 import { SCENES, type SceneId } from './scenes'
 
-/** One language's card from `apps/api/scripts/hero-card.mjs`: the journal layout with each text's measured width. */
+/** One language's card from `apps/api/scripts/hero-card.mjs`: the `table` layout with each text's measured width. */
 type Measured = CardItem & { w?: number }
 interface HeroCard { name: string; items: Measured[] }
 
@@ -63,14 +64,20 @@ function TablePhoto({ id, first }: { id: SceneId; first: boolean }) {
 }
 
 /** Every table is on the page as its own layer; only the ones marked `data-on` show (site.css), and only the first
- * one's photo loads with the page. The motion island (play.tsx) fades the next one in over the current. */
+ * one's photo loads with the page. The motion island (play.tsx) fades the next one in over the current. Each layer also
+ * holds the card's shadow in that photo's light, at the card's place: it fades with its photo, under the card. */
 function Scenes({ label }: { label: string }) {
   return <div className="site-tbl-scene" role="img" aria-label={label}>
-    {SCENES.map((scene, i) => <div key={scene.id} data-scene={scene.id} data-on={i === 0 ? '' : undefined}>
+    {SCENES.map((scene, i) => <div key={scene.id} data-scene={scene.id} data-on={i === 0 ? '' : undefined} style={lightVars(scene.light) as CSSProperties}>
       <TablePhoto id={scene.id} first={i === 0} />
+      <i className="site-tbl-shade" />
     </div>)}
   </div>
 }
+
+/** The tint each table's light gives the paper, one layer per table on the card. play.tsx crossfades them with the
+ * photos; the first one is on without JavaScript and under reduced motion, as its table is. */
+const Lights = () => <>{SCENES.map((scene, i) => <i key={scene.id} data-light={scene.id} data-on={i === 0 ? '' : undefined} style={lightVars(scene.light) as CSSProperties} />)}</>
 
 /** Each line ends in a space: SVG drops it from the drawing, but text read from the DOM keeps the lines apart, so the
  * last word of one line and the first of the next never run together as one word (WCAG 2.5.3 matches by words). */
@@ -86,7 +93,7 @@ function QrLayer({ item, qr }: { item: QrItem; qr: QrPath }) {
   return <svg className="site-tbl-qr" style={place} viewBox={`0 0 ${qr.size} ${qr.size}`} shapeRendering="crispEdges" aria-hidden><path d={qr.d} stroke={item.fill} /></svg>
 }
 
-/** The real journal card, with a working code: the demo album when there is one, otherwise this page. As a link, its
+/** The real `table` card, with a working code: the demo album when there is one, otherwise this page. As a link, its
  * name is the card's own words followed by where it leads, so what a voice user reads aloud is part of the name. */
 async function Card({ t, f }: { t: T; f: Facts }) {
   const card = cardFor(f.locale), qr = await qrPath(f.demo ? `${site()}/a/${f.demo}` : `${site()}/${f.locale}`)
@@ -94,6 +101,7 @@ async function Card({ t, f }: { t: T; f: Facts }) {
   if (!code) throw new Error(`card-layout.json has no code on the ${f.locale} card: run node apps/api/scripts/hero-card.mjs`)
   const picture = <>
     <CardSvg items={spaced(card.items)} aria-hidden className="site-tbl-paper" textLength={(n) => card.items[n]?.w} qr={() => null} />
+    <Lights />
     <QrLayer item={code} qr={qr} />
   </>
   if (!f.demo) return <div className="site-tbl-card">{picture}</div>

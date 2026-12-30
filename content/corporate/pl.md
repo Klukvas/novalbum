@@ -17,7 +17,7 @@ Po imprezie firmowej czy konferencji zdjęcia są rozrzucone po stu telefonach, 
 ## Jak to działa
 
 1. Tworzysz osobny album na każde wydarzenie: nazwa, data, okładka.
-2. Pobierasz kartę z kodem QR: cztery wzory w formatach A6, A5, A3 lub arkusz A4. Pasuje na stół, identyfikator albo plakat przy scenie.
+2. Pobierasz kartę z kodem QR: pięć wzorów w formatach A6, A5, A3 lub arkusz A4. Pasuje na stół, identyfikator albo plakat przy scenie.
 3. Współpracownicy i goście skanują kod i album otwiera się w przeglądarce. Niczego nie trzeba instalować ani zakładać konta.
 4. Dodają zdjęcia i filmy do minuty. Reportaż fotografa wgrasz do tego samego albumu ze swojego studia.
 
