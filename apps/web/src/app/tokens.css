@@ -2,6 +2,7 @@
 :root{
   --bg:#FFFFFF; --surface:#FFFFFF; --raised:#F4F4F4; --ink:#161616; --ink-2:#636363; --line:#DADADA; --field:#808080; --danger:#A3271F; --scrim:rgb(0 0 0 / .4);
   /* Photographer brand. Default is ink: a studio that skips step 2 still looks finished. */
+  /* Default for an album without a studio colour: ink. The site, sign-in and studio get plum BRAND_ACCENT (@app/shared color.ts) through Shell. */
   --accent:var(--ink); --on-accent:var(--bg);
   --font-display:'Spectral'; --font-ui:'Commissioner';
   --display-xl:200 clamp(56px,18.5vw,128px)/.92 var(--font-display); --display-l:200 clamp(40px,6vw,72px)/.95 var(--font-display); --display-m:300 28px/1.1 var(--font-display);

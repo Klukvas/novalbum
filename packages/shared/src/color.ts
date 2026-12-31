@@ -14,6 +14,8 @@ const mix = (hex: string, target: number, t: number) => toHex(rgb(hex).map((v) =
 export const PAPER = '#FFFFFF'
 export const INK = '#161616'
 export const NIGHT = '#121212'
+/** The product's own accent on the site, sign-in and studio (owner's request, 2026-12-31). Albums keep the studio's colour or ink. */
+export const BRAND_ACCENT = '#5A2A55'
 
 /**
  * Turns any studio colour into a pair that is safe on the given page background:

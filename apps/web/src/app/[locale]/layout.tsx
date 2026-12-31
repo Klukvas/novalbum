@@ -8,6 +8,7 @@ import { localeRedirect } from '@/lib/path-locale'
 import { site } from '@/lib/seo'
 import { runtimeConfig } from '@/lib/server'
 import { Visits } from '@/lib/visits'
+import { BRAND_ACCENT } from '@app/shared/dist/color'
 import { Shell } from '@/ui/shell'
 
 /** Proof of ownership for Google Search Console and Bing Webmaster Tools. */
@@ -21,5 +22,5 @@ export default async function Layout({ children, params }: { children: ReactNode
   if (!isLocale(locale)) redirect(localeRedirect(h.get('x-path'), locale, await detectLocale()))
   // Set by proxy.ts only while visit counting is switched on; without it the page is exactly as before.
   const visits = h.get('x-visits')
-  return <Shell locale={locale} ns={['auth', 'notice']}>{visits ? <>{children}<Visits project={visits} nonce={h.get('x-nonce') ?? undefined} /></> : children}</Shell>
+  return <Shell locale={locale} ns={['auth', 'notice']} accent={BRAND_ACCENT}>{visits ? <>{children}<Visits project={visits} nonce={h.get('x-nonce') ?? undefined} /></> : children}</Shell>
 }

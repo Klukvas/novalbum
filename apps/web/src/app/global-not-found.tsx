@@ -2,6 +2,7 @@ import './base.css'
 import '@/studio/studio.css'
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
+import { BRAND_ACCENT } from '@app/shared/dist/color'
 import { LOCALES } from '@app/shared/dist/constants'
 import { detectLocale } from '@/i18n'
 import { isAlbumPath, pathLocale } from '@/lib/path-locale'
@@ -23,7 +24,7 @@ export default async function NotFound() {
     )
   const locale = pathLocale(path, LOCALES) ?? (await detectLocale())
   return (
-    <Shell locale={locale} ns={[]}>
+    <Shell locale={locale} ns={[]} accent={BRAND_ACCENT}>
       <SiteMissing locale={locale} />
     </Shell>
   )

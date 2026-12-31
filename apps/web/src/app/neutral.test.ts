@@ -5,8 +5,8 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
 const FILES = ['apps/web/src/app/tokens.css', 'apps/web/src/app/base.css', 'apps/web/src/app/icon.svg', 'apps/web/src/app/live/[token]/live.css', 'apps/web/src/app/[locale]/(site)/site.css', 'apps/web/src/guest/guest.css', 'apps/web/src/studio/studio.css', 'apps/web/src/profile/profile.css', 'apps/web/src/studio/brand.tsx', 'apps/web/src/studio/card.tsx', 'apps/web/src/ui/shell.tsx', 'design/system/tokens.css', 'apps/api/src/notify/templates.ts', 'apps/api/src/studio/qr-card.ts', 'packages/shared/src/color.ts', 'packages/shared/src/card.ts']
-// Allowed: the hero card on its table photos and that photo's light (--tbl-*, .site-tbl), and the swatches a studio picks.
-const ALLOW = /--tbl-|\.site-tbl|SWATCHES =/
+// Allowed: the hero card on its table photos and that photo's light (--tbl-*, .site-tbl), the swatches a studio picks and the brand accent.
+const ALLOW = /--tbl-|\.site-tbl|SWATCHES =|BRAND_ACCENT =/
 const tinted = (r: number, g: number, b: number) => { const s = Math.max(r, g, b) - Math.min(r, g, b); return s >= 3 && s <= 48 }
 
 test('interface colours stay neutral', () => {
