@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query, Req } from '@nestjs/common'
-import { noticeInput, type Locale } from '@app/shared'
+import { noticeInput, qrStyle, type Locale } from '@app/shared'
 import { brand } from '@app/config'
 import { Db } from '../core/db'
 import { env } from '../core/env'
@@ -30,7 +30,10 @@ export class PublicController {
     if (!a || a.deletedAt || expired(a)) throw notFound()
     const source = mode === 'photographer' ? 'PHOTOGRAPHER' : mode === 'guests' ? 'GUEST' : undefined
     const rows = await this.db.photo.findMany({ where: { albumId: a.id, kind: 'PHOTO', status: 'READY', visibility: 'VISIBLE', faceHidden: false, source }, orderBy: { readyAt: 'desc' }, take: 400 })
-    return { nameA: a.nameA, nameB: a.nameB, eventDate: a.eventDate, locale: a.locale, link: this.albums.qrLink(a), studio: a.photographer.brand!.studioName, fontPair: a.photographer.brand!.fontPair, items: rows.reverse().map((p) => ({ ...toItem(a, p), guest: p.source === 'GUEST' })) }
+    // The saved look, resolved: a logo only as the studio's public picture, none left means initials, as qr.svg does.
+    const look = a.qrStyle ? qrStyle.safeParse(a.qrStyle) : null, logoKey = a.photographer.brand!.logoKey
+    const qr = look?.success ? { style: look.data.centre === 'logo' && !logoKey ? { ...look.data, centre: 'initials' as const } : look.data, logo: look.data.centre === 'logo' && logoKey ? `${env.MEDIA_URL}/${logoKey}` : null } : null
+    return { nameA: a.nameA, nameB: a.nameB, eventDate: a.eventDate, locale: a.locale, link: this.albums.qrLink(a), studio: a.photographer.brand!.studioName, fontPair: a.photographer.brand!.fontPair, qr, items: rows.reverse().map((p) => ({ ...toItem(a, p), guest: p.source === 'GUEST' })) }
   }
 
   @Post('unsubscribe/:token') @HttpCode(200)

@@ -25,11 +25,24 @@ const taken = await studio()
 }
 { // The links stay links.
   const c = await ctx(), p = await c.newPage(); await p.goto(`${WEB}/uk`)
-  const [tab] = await Promise.all([c.waitForEvent('page'), start(p).click({ modifiers: [process.platform === 'darwin' ? 'Meta' : 'Control'] })]); await tab.waitForLoadState()
+  const [tab] = await Promise.all([c.waitForEvent('page'), start(p).click({ modifiers: [process.platform === 'darwin' ? 'Meta' : 'Control'] })]); await tab.waitForURL(/\/uk\/register$/)
   ok(/\/uk\/register$/.test(tab.url()) && !(await win(p).count()), 'a modified click opens the page in a new tab')
   const own = p.locator('main a[href$="/register?for=event"]').first(); await own.scrollIntoViewIfNeeded(); await own.click(); await win(p).waitFor()
   ok(!(await win(p).getByRole('radio').count()) && (await win(p).getByLabel('Від кого альбом').count()), 'an own-event link opens the window with the choice made')
   await c.close()
   const n = await ctx({ javaScriptEnabled: false }), q = await n.newPage(); await q.goto(`${WEB}/uk`); await start(q).click(); await q.waitForURL(/\/uk\/register$/); ok(true, 'without JavaScript the link opens the page'); await n.close()
+}
+{ // A phone by touch: the handle is the only close control a finger has. A filled window closes by a tap on it, not by a drag or a tap beside it.
+  const c = await ctx({ viewport: { width: 390, height: 844 }, hasTouch: true }), p = await c.newPage(), cdp = await c.newCDPSession(p), email = `touch-${Date.now()}@example.com`
+  const drag = async (x, y, dy) => { const touch = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints }); await touch('touchStart', [{ x, y }]); for (let i = 1; i <= 12; i++) { await p.waitForTimeout(20); await touch('touchMove', [{ x, y: y + (dy * i) / 12 }]) } await touch('touchEnd', []) }
+  const grab = async () => { const b = await win(p).locator('.grab').boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2] }
+  const still = async () => { await p.waitForTimeout(600); return !!(await win(p).count()) }
+  await p.goto(`${WEB}/uk`); await start(p).tap(); await win(p).waitFor(); await win(p).getByLabel('E-mail').fill(email); await p.waitForTimeout(800)
+  await p.touchscreen.tap(195, ((await win(p).boundingBox()).y) / 2); ok(await still(), 'phone: a tap beside a filled window does not close it')
+  await drag(...(await grab()), 300); ok(await still(), 'phone: a drag down of a filled window does not close it')
+  await p.touchscreen.tap(...(await grab())); ok(await win(p).waitFor({ state: 'hidden', timeout: 3000 }).then(() => true, () => false), 'phone: a tap on the handle closes a filled window')
+  await p.waitForTimeout(400); await start(p).tap(); await win(p).waitFor()
+  ok((await win(p).getByLabel('E-mail').inputValue()) === email, 'phone: the typed e-mail comes back on the next opening')
+  await c.close()
 }
 await browser.close()

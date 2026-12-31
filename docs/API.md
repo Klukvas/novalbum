@@ -54,7 +54,9 @@
 | PUT `/api/studio/albums/:albumId/pin` | `pinInput` | |
 | PUT `/api/studio/albums/:albumId/faces` | `facesEnable` | Включение требует разрешения для страны и общего флага, иначе 403 `faces_region`. Без согласия 400 `faces_consent`. Выключение доступно и при запрете обработки |
 | DELETE `/api/studio/albums/:albumId` | - | |
-| GET `/api/studio/albums/:albumId/qr.svg` | - | |
+| GET `/api/studio/albums/:albumId/qr.svg?quiet=1` | - | без стиля те же байты, что раньше; `quiet=1` добавляет поле 4 модуля, `quiet=0` или без него — нет |
+| GET `/api/studio/albums/:albumId/qr.png` | - | только код, ≥ 1024 px, поле 4 модуля |
+| PUT `/api/studio/albums/:albumId/qr-style` | `{ qrStyle: { colour, dots, corners, centre, caption } \| null }` | 400 неверная схема; 422 `{ error: 'qr_caption_char', char }`, если в подписи есть знак, которого нет в шрифтах печати (`QR_TEXT_CHARS`: буквы uk, pl, en, цифры, простая пунктуация; без эмодзи, других письменностей и символов вроде ♥), подпись не меняется и не сохраняется; 422 `qr_unreadable`, если код не читается (jsQR) на 200 px (печать A6) или 260 px (экран); `null` возвращает обычный код |
 | GET `/api/studio/albums/:albumId/card.pdf?size=A6\|A5\|A3\|sheet&design=journal\|classic\|photo\|colour` | - | неверное значение: A6, `journal`; `photo` без обложки: `journal` |
 | PUT, DELETE `/api/studio/albums/:albumId/template` | - | шаблон аккаунта из этого альбома |
 | GET `/api/studio/albums/:albumId/couple` | - | `[{ id, name, createdAt }]` |
@@ -209,7 +211,7 @@ Init отвечает 200 со списком планов (`UploadPlan`). От�
 | --- | --- | --- | --- |
 | GET `/api/plans` | нет | - | |
 | GET `/api/plans/event` | нет | - | `{ offer }`, `null` без товара |
-| GET `/api/live/:token?mode=` | нет (`liveToken`) | - | 404; до 400 фото |
+| GET `/api/live/:token?mode=` | нет (`liveToken`) | - | 404; до 400 фото; `qr`: `null` для обычного кода, иначе `{ style, logo }`, где `logo` только публичный адрес логотипа студии при `centre: logo`, а без логотипа `centre` уже `initials` |
 | POST `/api/unsubscribe/:token` | нет | - | удаляет активную запись с адресом. Повторный вызов успешен, без проверки Origin |
 | POST `/api/legal/notice` | нет | `noticeInput` | 10/час на IP |
 | GET `/api/internal/domain?domain=` | только изнутри (Caddy) | - | 404, если домен неизвестен или тариф без своего домена |

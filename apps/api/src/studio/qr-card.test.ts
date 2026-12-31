@@ -9,7 +9,7 @@ import { qrCard } from './qr-card'
 /** The PDF itself, without the database or the route: every size of the `table` design opens as one page and the code
  * on a rasterised page reads back. Read the way a phone does, with the decoder of test/studio.test.ts. Needs poppler
  * (pdfinfo, pdftoppm) and services/faces/.venv (OpenCV). */
-const PYTHON = join(__dirname, '../../../../services/faces/.venv/bin/python')
+const PYTHON = process.env.QR_PYTHON ?? join(__dirname, '../../../../services/faces/.venv/bin/python')
 const read = (file: string) => execFileSync(PYTHON, ['-c', 'import sys, cv2\nprint(cv2.QRCodeDetectorAruco().detectAndDecode(cv2.imread(sys.argv[1]))[0])', file]).toString().trim()
 const album = { nameA: 'Леся', nameB: 'Максим', eventDate: new Date('2026-06-20T00:00:00Z'), locale: 'uk' }
 const link = 'https://novalbum.com/a/Zq3k9X2mT8vB4nLp'

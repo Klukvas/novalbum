@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { PROFILE_MAX } from './slug'
 import { ANIMALS, FONT_PAIRS, LEAD_CURRENCIES, LOCALES, REACTIONS, type Animal, type Locale } from './constants'
 import { NAME_MAX, stripInvisible } from './identity'
+import { QR_CAPTION_MAX, QR_CENTRES, QR_SHAPES, qrUnprintable } from './qr'
 
 export const locale = z.enum(LOCALES)
 export const SECTIONS = ['photographer', 'guests', 'couple'] as const
@@ -69,14 +70,21 @@ export const albumUpdate = z.object({
   expiresAt: day.nullable(), coverId: z.uuid().nullable(),
 }).partial()
 /** What a template carries over. Names, dates, the code and face search belong to one event and stay out. */
-export const TEMPLATE_KEYS = ['locale', 'guestUploads', 'premoderate', 'comments', 'wishes', 'download', 'downloadScope', 'watermark', 'keepGps', 'selectionLimit', 'guestAlbumGb', 'videoSeconds', 'nicknames'] as const
-export const templateInput = albumUpdate.pick({ guestUploads: true, premoderate: true, comments: true, wishes: true, download: true, downloadScope: true, watermark: true, keepGps: true, selectionLimit: true, guestAlbumGb: true, videoSeconds: true, nicknames: true }).extend({ locale: locale.optional() })
+export const TEMPLATE_KEYS = ['locale', 'guestUploads', 'premoderate', 'comments', 'wishes', 'download', 'downloadScope', 'watermark', 'keepGps', 'selectionLimit', 'guestAlbumGb', 'videoSeconds', 'nicknames', 'qrStyle'] as const
+export const templateInput = albumUpdate.pick({ guestUploads: true, premoderate: true, comments: true, wishes: true, download: true, downloadScope: true, watermark: true, keepGps: true, selectionLimit: true, guestAlbumGb: true, videoSeconds: true, nicknames: true }).extend({ locale: locale.optional(), qrStyle: z.lazy(() => qrStyle).nullish() })
 export type AlbumTemplate = z.infer<typeof templateInput> & { savedAt: string }
 /** Every card design, in the order the studio offers them. `CardDesign` (card.ts) is derived from this list. */
 export const CARD_DESIGNS = ['journal', 'classic', 'photo', 'colour', 'table'] as const
 /** `sheet` is A4 with four A6 cards, for a printer at home. */
 export const CARD_SIZES = ['A6', 'A5', 'A3', 'sheet'] as const
 export const cardQuery = z.object({ size: z.enum(CARD_SIZES).catch('A6'), design: z.enum(CARD_DESIGNS).catch('journal') })
+/** How the album's code looks; null puts back today's plain code. The caption draws a frame with it under the code. */
+export const qrStyle = z.object({
+  colour: hex, dots: z.enum(QR_SHAPES), corners: z.enum(QR_SHAPES), centre: z.enum(QR_CENTRES),
+  // Refused, never quietly changed: a character the print cannot draw would be a box on paper (qrUnprintable).
+  caption: z.string().transform(stripInvisible).pipe(z.string().trim().max(QR_CAPTION_MAX).refine((v) => !qrUnprintable(v), { message: 'qr_caption_char' })).nullish().transform((v) => v || null),
+})
+export const qrStyleInput = z.object({ qrStyle: qrStyle.nullable() })
 export const pinInput = z.object({ pin: z.string().regex(/^\d{4,8}$/).nullable() })
 export const facesEnable = z.object({ enabled: z.boolean(), coupleAgreed: z.boolean().optional(), guestsNotified: z.boolean().optional() })
 export const inviteInput = z.object({ email: email.nullish() })
