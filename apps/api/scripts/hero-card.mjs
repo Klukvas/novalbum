@@ -17,7 +17,7 @@ export const LOCALES = ['uk', 'pl', 'en']
 const NAME_KEY = 'landing.hero.cardName'
 
 /** The card's own colours (`@app/shared` color.ts and card.ts) become the fixed `--tbl-*` tokens of the hero's card. */
-const PAINT = { '#171513': 'var(--tbl-ink)', '#5E5952': 'var(--tbl-soft)', '#9A9389': 'var(--tbl-rule)', '#F7F3EC': 'var(--tbl-paper)' }
+const PAINT = { '#161616': 'var(--tbl-ink)', '#636363': 'var(--tbl-soft)', '#808080': 'var(--tbl-rule)', '#FFFFFF': 'var(--tbl-paper)' }
 
 /** `landing.hero.cardName` in each language, read straight from the dictionary. */
 export function cardNames(tsv = readFileSync(DICTIONARY, 'utf-8')) {
