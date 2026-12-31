@@ -12,7 +12,7 @@ part api-events env TEST_SLOT=5 pnpm --filter @app/api exec vitest run test/even
 part api-studio env TEST_SLOT=6 pnpm --filter @app/api exec vitest run test/studio
 part api-lightroom env TEST_SLOT=7 pnpm --filter @app/api exec vitest run test/lightroom
 part api-launch env TEST_SLOT=8 pnpm --filter @app/api exec vitest run test/launch
-part api-profile env TEST_SLOT=9 pnpm --filter @app/api exec vitest run test/profile
+part api-profile env TEST_SLOT=9 pnpm --filter @app/api exec vitest run test/profile test/account-kind
 part api-guests env TEST_SLOT=10 pnpm --filter @app/api exec vitest run test/guests
 part api-records env TEST_SLOT=11 pnpm --filter @app/api exec vitest run test/records.test.ts
 part env python3 scripts/test_env_render.py

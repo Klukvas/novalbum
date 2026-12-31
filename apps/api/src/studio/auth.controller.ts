@@ -31,7 +31,8 @@ export class AuthController {
   private async mailToken(p: Photographer, kind: 'verify' | 'reset', hours: number) {
     const token = randomToken()
     await this.db.authToken.create({ data: { id: hash(token), photographerId: p.id, kind, expiresAt: new Date(Date.now() + hours * 3_600_000) } })
-    await this.notifier.send({ kind, to: p.email, locale: p.locale as Locale, data: { url: `${env.APP_URL}/${p.locale}/${kind}?token=${token}` } }, `${kind}-${hash(token)}`)
+    // A host gets no enquiries, so their letter does not promise any.
+    await this.notifier.send({ kind, to: p.email, locale: p.locale as Locale, data: { url: `${env.APP_URL}/${p.locale}/${kind}?token=${token}`, host: p.kind === 'EVENT' ? 1 : undefined } }, `${kind}-${hash(token)}`)
   }
 
   @Post('register')
@@ -44,7 +45,7 @@ export class AuthController {
     const invitedBy = v.ref ? await this.db.photographer.findUnique({ where: { refCode: v.ref }, select: { id: true } }) : null
     let p: Photographer
     try {
-      p = await this.db.photographer.create({ data: { ...terms, email: v.email, passwordHash, locale: v.locale, country: v.country, notify: defaultNotify, invitedById: invitedBy?.id, brand: { create: { studioName: v.studio, leadMode: v.own ? 'OFF' : 'FORM' } }, subscription: { create: { planId: 'trial' } } } })
+      p = await this.db.photographer.create({ data: { ...terms, email: v.email, passwordHash, locale: v.locale, country: v.country, notify: defaultNotify, invitedById: invitedBy?.id, kind: v.kind ?? null, brand: { create: { studioName: v.studio, leadMode: v.own || v.kind === 'EVENT' ? 'OFF' : 'FORM' } }, subscription: { create: { planId: 'trial' } } } })
     } catch (e) { if (isUnique(e)) throw new AppError(409, 'email_taken'); throw e }
     await this.open(p.id, res)
     await this.mailToken(p, 'verify', 72)
@@ -125,7 +126,7 @@ export class AuthController {
       this.db.album.count({ where: { photographerId: me.id, faceSearchMode: { not: 'off' } } }),
     ])
     return {
-      id: me.id, email: me.email, verified: !!me.emailVerifiedAt, locale: me.locale, country: me.country, notify: { ...defaultNotify, ...(me.notify as object) }, deleteAfter: me.deleteAfter, newLeads,
+      id: me.id, email: me.email, kind: me.kind, verified: !!me.emailVerifiedAt, locale: me.locale, country: me.country, notify: { ...defaultNotify, ...(me.notify as object) }, deleteAfter: me.deleteAfter, newLeads,
       template: (me.template as AlbumTemplate | null) && { savedAt: (me.template as AlbumTemplate).savedAt, locale: (me.template as AlbumTemplate).locale ?? me.locale },
       brand: { ...brand, logo: brand.logoKey ? `${env.MEDIA_URL}/${brand.logoKey}` : null },
       facesAvailable: canProcessFaces(me.country), faceAlbums, facesEnabled: env.FACES_ENABLED, facesEu: env.FACES_EU_ENABLED,
@@ -135,7 +136,12 @@ export class AuthController {
     }
   }
   @Put('me') @UseGuards(StudioGuard)
-  async update(@Me() me: Photographer, @Body() body: unknown) { await this.faces.updateAccount(me.id, parse(accountInput, body)) }
+  async update(@Me() me: Photographer, @Body() body: unknown) {
+    // The kind only changes what the studio shows, so it is saved on its own and never touches faces, plans or limits.
+    const { kind, ...rest } = parse(accountInput, body)
+    if (kind) await this.db.photographer.update({ where: { id: me.id }, data: { kind } })
+    if (Object.keys(rest).length) await this.faces.updateAccount(me.id, rest)
+  }
 
   @Delete('me') @UseGuards(StudioGuard)
   async remove(@Me() me: Photographer, @Body() body: unknown) {

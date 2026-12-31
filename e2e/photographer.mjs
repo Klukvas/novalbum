@@ -1,4 +1,4 @@
-/** Photographer path in the browser: sign up, onboarding, QR card, plan, uploads, enquiry, couple's picks, archive. */
+/** Photographer path in the browser: sign up in the window, the calm start, one form to the QR card, plan, uploads, enquiry, couple's picks, archive. */
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { variant } from '../scripts/synthetic.mjs'
@@ -10,16 +10,18 @@ const shot = (n) => page.screenshot({ path: join(DIR, 'shots', `studio-${n}.png`
 for (let i = 0; i < 24; i++) { const f = join(DIR, `DSC_${String(i + 1).padStart(4, '0')}.jpg`); writeFileSync(f, await variant(7000 + i, { edge: 2600 })); files.push(f) }
 
 await page.goto(`${WEB}/uk`); await page.getByRole('link', { name: 'Створити альбом' }).first().click()
-await page.getByLabel('Ваше ім’я або студія').fill('Студія Верес'); await page.getByLabel('E-mail').fill(`studio-${Date.now()}@example.com`); await page.getByLabel('Пароль').fill('e2e-password-1'); await page.getByRole('button', { name: 'Створити акаунт' }).click()
-await page.getByLabel('Перше ім’я або назва події').fill('Соломія'); await page.getByLabel('Друге ім’я').fill('Данило'); await page.getByLabel('Дата').fill('2026-09-14'); await page.getByLabel('Обкладинка').setInputFiles(files[0]); await shot('1-event'); await page.getByRole('button', { name: 'Далі' }).click()
-await page.getByRole('button', { name: '#932F2A' }).click(); await page.getByLabel('Instagram або сайт').fill('@veres'); await page.waitForTimeout(300); await shot('2-brand'); await page.getByRole('button', { name: 'Далі' }).click()
+// Sign-up opens in a window over the landing: one question first, then the form; the studio opens calmly, without steps.
+const win = page.getByRole('dialog'); await win.getByRole('radio', { name: 'Я фотограф' }).check()
+await win.getByLabel('Ваше ім’я або студія').fill('Студія Верес'); await win.getByLabel('E-mail').fill(`studio-${Date.now()}@example.com`); await win.getByLabel('Пароль').fill('e2e-password-1'); await shot('0-window'); await win.getByRole('button', { name: 'Створити акаунт' }).click()
+await page.waitForURL(/\/uk\/studio$/); await page.getByText('Додайте логотип, його побачать гості').waitFor(); await shot('1-start'); await page.getByRole('main').getByRole('link', { name: 'Створити альбом' }).click()
+await page.getByLabel('Перше ім’я або назва події').fill('Соломія'); await page.getByLabel('Друге ім’я').fill('Данило'); await page.getByLabel('Дата').fill('2026-09-14'); await shot('2-event'); await page.getByRole('button', { name: 'Створити альбом' }).click()
 await page.getByRole('heading', { name: 'QR готовий' }).waitFor(); await page.waitForTimeout(600); await shot('3-qr')
 await page.getByRole('button', { name: 'Картки для друку' }).click(); const [pdf] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Завантажити PDF' }).click()]); await pdf.saveAs(join(DIR, 'card.pdf')); await page.keyboard.press('Escape')
 await page.getByRole('button', { name: 'Копіювати посилання' }).click(); const link = await page.evaluate(() => navigator.clipboard.readText())
 ok(/\/a\/[\w-]{16}$/.test(link) && Date.now() - t0 < 300_000, `sign-up to QR card in ${Math.round((Date.now() - t0) / 1000)} s of clicking`)
 await page.getByRole('button', { name: 'Відкрити альбом' }).click(); await page.getByRole('button', { name: 'Завантажити фото' }).first().waitFor()
 await page.getByTestId('files').setInputFiles(files); await page.getByTestId('upbar').getByText(/Завантажено 2[34] файл/).waitFor({ timeout: 60_000 })
-await page.waitForFunction(() => [...document.querySelectorAll('.gt img')].length >= 15, null, { timeout: 60_000 }); await page.waitForTimeout(4500); await shot('4-album'); ok(await page.getByRole('tab', { name: /Фотограф 24/ }).count(), '24 files uploaded, the cover is recognised as a duplicate')
+await page.waitForFunction(() => [...document.querySelectorAll('.gt img')].length >= 15, null, { timeout: 60_000 }); await page.waitForTimeout(4500); await shot('4-album'); ok(await page.getByRole('tab', { name: /Фотограф 24/ }).count(), '24 files uploaded')
 
 await page.getByRole('link', { name: 'Підписка' }).click(); await page.getByRole('button', { name: 'Вибрати Pro' }).click(); await page.getByRole('button', { name: 'Оплатити' }).click(); await page.getByText(/Тариф Pro/).first().waitFor({ timeout: 20_000 }); await shot('5-plan'); ok(true, 'plan changes to Pro after the signed webhook')
 
@@ -29,7 +31,7 @@ await page.getByRole('link', { name: /Заявки/ }).click(); await page.getBy
 await page.getByLabel('Стан заявки').selectOption('WON'); await page.getByLabel('Сума').fill('25 000'); await page.getByLabel('Сума').blur(); await page.getByText('Збережено').waitFor(); await page.getByRole('link', { name: 'Звіт' }).click(); await page.getByText(/Договорів на/).waitFor(); await page.waitForTimeout(400); await shot('6-report')
 ok(/25\s000/.test(await page.getByText(/Договорів на/).innerText()) && /Соломія і Данило/.test(await page.locator('.rep tbody').innerText()), 'the contract reaches the report with its sum')
 await page.goto(`${WEB}/uk/studio/billing`); await page.locator('.refer').getByRole('button', { name: 'Копіювати посилання' }).click(); await page.waitForTimeout(200)
-{ const f = await (await browser.newContext({ locale: 'uk-UA' })).newPage(); await f.goto(await page.evaluate(() => navigator.clipboard.readText())); await f.getByText('Вас запрошує Студія Верес').waitFor(); await f.getByLabel('Ваше ім’я або студія').fill('Колега'); await f.getByLabel('E-mail').fill(`friend-${Date.now()}@example.com`); await f.getByLabel('Пароль').fill('e2e-password-1'); await f.getByRole('button', { name: 'Створити акаунт' }).click(); await f.waitForURL(/studio\/new/); await page.reload(); await page.getByText('Зареєструвалися: 1. Оплатили: 0.').waitFor(); ok(true, 'an invited colleague signs up and is counted') }
+{ const f = await (await browser.newContext({ locale: 'uk-UA' })).newPage(); await f.goto(await page.evaluate(() => navigator.clipboard.readText())); await f.getByText('Вас запрошує Студія Верес').waitFor(); await f.getByLabel('Ваше ім’я або студія').fill('Колега'); await f.getByLabel('E-mail').fill(`friend-${Date.now()}@example.com`); await f.getByLabel('Пароль').fill('e2e-password-1'); await f.getByRole('button', { name: 'Створити акаунт' }).click(); await f.waitForURL(/\/studio$/); await page.reload(); await page.getByText('Зареєструвалися: 1. Оплатили: 0.').waitFor(); ok(true, 'an invited colleague signs up and is counted') }
 
 await page.goto(`${WEB}/uk/studio`); await page.getByRole('link', { name: /Соломія і Данило/ }).first().click(); await page.getByRole('button', { name: 'Запросити пару' }).first().click(); await page.getByRole('dialog').getByRole('button', { name: 'Копіювати посилання' }).click(); await page.waitForTimeout(300)
 const invite = await page.evaluate(() => navigator.clipboard.readText()), couple = await browser.newContext({ ...devices['iPhone 15'], defaultBrowserType: undefined, locale: 'uk-UA' }), c = await couple.newPage()

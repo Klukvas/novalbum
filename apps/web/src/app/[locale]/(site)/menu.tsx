@@ -20,6 +20,8 @@ export function SiteMenu({ label, links, signIn, start }: { label: string; links
   }, [open])
   const go = (e: MouseEvent<HTMLAnchorElement>) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
+    // Sign-in and sign-up are taken by the window over the page (auth-window.tsx): the menu only steps aside.
+    if (e.defaultPrevented) { setOpen(false); return }
     e.preventDefault()
     pending.current = e.currentTarget.href
     setOpen(false)

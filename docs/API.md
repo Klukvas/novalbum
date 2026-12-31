@@ -28,7 +28,7 @@
 
 | Метод и путь | Guard | Тело | Ошибки, лимит |
 | --- | --- | --- | --- |
-| POST `/api/auth/register` | нет | `registerInput` | при публикации документов обязателен `termsVersion` из `LEGAL_DATE`, при отсутствии или несовпадении 409 `terms_changed` (обновить страницу). 409 `email_taken`; 10/час на IP |
+| POST `/api/auth/register` | нет | `registerInput` | при публикации документов обязателен `termsVersion` из `LEGAL_DATE`, при отсутствии или несовпадении 409 `terms_changed` (обновить страницу). 409 `email_taken`; 10/час на IP. Необязательный `kind` (`EVENT` или `PHOTOGRAPHER`) сохраняется на аккаунте; без него (страница прошлой версии) `kind` остаётся `null`. `own: true` или `kind: EVENT` выключают кнопку заявки (`leadMode: OFF`) |
 | POST `/api/auth/login` | нет | `loginInput` | 401 `wrong_credentials`; 30/15 мин на IP, 10/15 мин на e-mail |
 | POST `/api/auth/logout` | нет | - | |
 | POST `/api/auth/forgot` | нет | `forgotInput` | всегда успех; 5/час на IP и на e-mail |
@@ -36,8 +36,8 @@
 | POST `/api/auth/verify` | нет | `tokenInput` | 400 `link_expired` |
 | GET `/api/auth/invite/:code` | нет | - | 404; название студии, которая пригласила |
 | POST `/api/auth/verify/resend` | Studio | - | 3/час |
-| GET `/api/auth/me` | Studio | - | `facesAvailable`, флаги `facesEnabled` и `facesEu`, число альбомов с включённым поиском `faceAlbums` |
-| PUT `/api/auth/me` | Studio | `accountInput` | Смена страны на страну без обработки лиц выключает поиск и стирает данные лиц во всех альбомах. Если удалить файлы не удалось, фоновая задача повторит попытку автоматически |
+| GET `/api/auth/me` | Studio | - | `facesAvailable`, флаги `facesEnabled` и `facesEu`, число альбомов с включённым поиском `faceAlbums`; `kind`: `EVENT`, `PHOTOGRAPHER` или `null` (аккаунт до вопроса, показывается как фотограф) |
+| PUT `/api/auth/me` | Studio | `accountInput` | Смена страны на страну без обработки лиц выключает поиск и стирает данные лиц во всех альбомах. Если удалить файлы не удалось, фоновая задача повторит попытку автоматически. `kind` меняет только то, что показывает кабинет: права, тарифы, цены, лимиты и оплата от него не зависят; вернуть `null` нельзя |
 | DELETE `/api/auth/me` | Studio | `deleteAccountInput` | сразу запрашивает отмену продления, возвращает `deleteAfter` даже при недоступности провайдера. 401 `wrong_credentials` |
 | POST `/api/auth/me/restore` | Studio | - | отменяет удаление и прекращает повторные попытки отменить продление. Подписку не возобновляет. 409 `deletion_started`, если уже началось окончательное удаление |
 

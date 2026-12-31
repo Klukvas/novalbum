@@ -14,9 +14,15 @@ const httpUrl = z.string().trim().max(500).pipe(z.url({ protocol: /^https?$/ }))
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/)
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((v) => !Number.isNaN(Date.parse(v)), 'date')
 
+/** Who the account is for. It only changes what the studio shows, never rights, plans, prices or limits; none (older accounts) reads as a photographer. */
+export const ACCOUNT_KINDS = ['EVENT', 'PHOTOGRAPHER'] as const
+export type AccountKind = (typeof ACCOUNT_KINDS)[number]
+export const accountKind = z.enum(ACCOUNT_KINDS)
 export const registerInput = z.object({ email, termsVersion: z.string().optional(), password: z.string().min(10).max(200), studio: text(80), locale, country: z.string().length(2).toUpperCase().default('UA'), ref: z.string().max(40).optional(),
   /** The hosts themselves, without a photographer: nothing to book, so no enquiry button. */
-  own: z.boolean().optional() })
+  own: z.boolean().optional(),
+  /** Optional: a sign-up page opened before the question existed does not send it, and the account then stays without one. */
+  kind: accountKind.optional() })
 export const loginInput = z.object({ email, password: z.string().max(200) })
 export const forgotInput = z.object({ email })
 export const resetInput = z.object({ token: text(100), password: z.string().min(10).max(200) })
@@ -25,7 +31,7 @@ export const tokenInput = z.object({ token: text(100) })
 export const notifyPrefs = z.object({ firstUpload: z.boolean(), digest: z.boolean(), reports: z.boolean(), leads: z.boolean(), quota: z.boolean() })
 export type NotifyPrefs = z.infer<typeof notifyPrefs>
 export const defaultNotify: NotifyPrefs = { firstUpload: true, digest: true, reports: true, leads: true, quota: true }
-export const accountInput = z.object({ locale: locale.optional(), country: z.string().length(2).toUpperCase().optional(), notify: notifyPrefs.optional() })
+export const accountInput = z.object({ locale: locale.optional(), country: z.string().length(2).toUpperCase().optional(), notify: notifyPrefs.optional(), kind: accountKind.optional() })
 export const deleteAccountInput = z.object({ password: z.string().max(200) })
 
 export const brandInput = z.object({

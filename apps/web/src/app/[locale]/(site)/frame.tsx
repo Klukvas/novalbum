@@ -8,6 +8,7 @@ import type { Doc } from '@/lib/content'
 import { Pic } from '@/lib/pic'
 import { Prose } from '@/lib/prose'
 import { runtimeConfig } from '@/lib/server'
+import { AuthWindow } from './auth-window'
 import { CookieNote } from './cookie-note'
 import { LangLink, LanguageMenu } from './lang'
 import { SiteMenu, type SiteLink } from './menu'
@@ -57,6 +58,7 @@ export async function SiteHead({ locale, path = '', home }: { locale: string; pa
         </Link>
         <SiteMenu label={t('nav.menu')} links={links} signIn={signIn} start={start} />
       </header>
+      <AuthWindow locale={l} />
       {/* Skip target for every public page, whatever its own markup; the page content starts right after it. */}
       <div id="main" className="site-skip-to" tabIndex={-1} />
     </>
