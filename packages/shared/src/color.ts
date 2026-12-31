@@ -11,9 +11,9 @@ export const contrast = (a: string, b: string) => {
 }
 const mix = (hex: string, target: number, t: number) => toHex(rgb(hex).map((v) => v + (target - v) * t))
 
-export const PAPER = '#FCFBF9'
-export const INK = '#171513'
-export const NIGHT = '#141210'
+export const PAPER = '#FFFFFF'
+export const INK = '#161616'
+export const NIGHT = '#121212'
 
 /**
  * Turns any studio colour into a pair that is safe on the given page background:

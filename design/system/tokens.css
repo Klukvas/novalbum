@@ -1,6 +1,6 @@
 /* Journal direction. The only source of visual values: components never use raw colours or sizes. */
 :root{
-  --bg:#FCFBF9; --surface:#FCFBF9; --raised:#F2F0EC; --ink:#171513; --ink-2:#69645D; --line:#DBD7D0; --field:#86817A; --danger:#A3271F; --scrim:rgb(23 21 19 / .4);
+  --bg:#FFFFFF; --surface:#FFFFFF; --raised:#F4F4F4; --ink:#161616; --ink-2:#636363; --line:#DADADA; --field:#808080; --danger:#A3271F; --scrim:rgb(0 0 0 / .4);
   /* Photographer brand. Default is ink: a studio that skips step 2 still looks finished. */
   --accent:var(--ink); --on-accent:var(--bg);
   --font-display:'Spectral'; --font-ui:'Commissioner';
@@ -12,10 +12,10 @@
   /* A real spring: passes the end by 6 % and settles. For small things only: buttons, ticks, hearts. */
   --pop:linear(0,.36 8%,.84 18%,1.05 29%,1.06 36%,1.01 55%,.997 70%,1);
   /* Elevation is neutral ink, never the accent. 1 rests on the page, 2 is under the pointer, 3 floats over content. */
-  --e1:0 1px 1px rgb(23 21 19/.06),0 1px 3px rgb(23 21 19/.1); --e2:0 2px 4px rgb(23 21 19/.08),0 8px 18px -6px rgb(23 21 19/.24); --e3:0 2px 6px rgb(23 21 19/.1),0 22px 48px -12px rgb(23 21 19/.34);
+  --e1:0 1px 1px rgb(0 0 0/.06),0 1px 3px rgb(0 0 0/.1); --e2:0 2px 4px rgb(0 0 0/.08),0 8px 18px -6px rgb(0 0 0/.24); --e3:0 2px 6px rgb(0 0 0/.1),0 22px 48px -12px rgb(0 0 0/.34);
   --edge:inset 0 1px 0 rgb(255 255 255/.14);
 }
-[data-theme=dark]{ --bg:#141210; --surface:#1D1A17; --raised:#282420; --ink:#F2EEE8; --ink-2:#A69E93; --line:#38332D; --field:#7D766C; --danger:#F08A7C;
+[data-theme=dark]{ --bg:#121212; --surface:#1B1B1B; --raised:#262626; --ink:#F0F0F0; --ink-2:#A3A3A3; --line:#353535; --field:#7A7A7A; --danger:#F08A7C;
   --e1:0 1px 2px rgb(0 0 0/.4); --e2:0 2px 4px rgb(0 0 0/.4),0 10px 22px -6px rgb(0 0 0/.7); --e3:0 0 0 1px rgb(255 255 255/.07),0 24px 56px -12px rgb(0 0 0/.85); --edge:inset 0 1px 0 rgb(255 255 255/.06) }
 @media (prefers-reduced-motion:reduce){ :root{ --t-fast:0ms; --t-move:0ms } }
 /* Four pairs a studio can choose from. Spectral 200 needs large sizes, the others carry their own display weight. */

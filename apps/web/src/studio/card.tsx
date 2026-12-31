@@ -25,7 +25,7 @@ export function CardPicture({ album, design }: { album: AlbumFull; design: CardD
     const measure: Measure = (text, f, s, tight) => { g.font = css(f, 100); return (g.measureText(text).width * s) / 100 + (tight ? TIGHT * s * text.length : 0) }
     return cardLayout({ design, locale: album.locale, nameA: album.nameA, nameB: album.nameB, date: dayText(album.eventDate, 'uk'), studio: me.brand.leadMode === 'OFF' ? null : me.brand.studioName, accent: me.brand.accent, coverRatio: album.cover?.r }, measure)
   }, [ready, album, design, me.brand])
-  return <CardSvg items={items} aria-hidden style={{ width: '100%', height: 'auto', aspectRatio: `${CARD_W}/${CARD_H}`, background: '#FCFBF9' }}
+  return <CardSvg items={items} aria-hidden style={{ width: '100%', height: 'auto', aspectRatio: `${CARD_W}/${CARD_H}`, background: '#FFFFFF' }}
     photo={(i) => album.cover && <svg x={i.x} y={i.y} width={i.w} height={i.h}><image href={imageUrl(media, album.cover.k, 'g')} x={i.at.x} y={i.at.y} width={i.at.w} height={i.at.h} preserveAspectRatio="none" /></svg>}
     qr={(i) => <image href={`/api/studio/albums/${album.id}/qr.svg`} x={i.x} y={i.y} width={i.s} height={i.s} />} />
 }

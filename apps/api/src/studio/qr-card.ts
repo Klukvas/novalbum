@@ -35,7 +35,7 @@ export function qrCard({ album, studio, accent, link, size, design, cover }: Car
   if (size === 'sheet') {
     for (const [x, y] of [[0, 0], [W / 2, 0], [0, H / 2], [W / 2, H / 2]] as const) { doc.save().translate(x, y).scale(W / 2 / CARD_W, H / 2 / CARD_H); draw(); doc.restore() }
     // Where to cut: short marks at the edges, nothing across the cards.
-    for (const [x1, y1, x2, y2] of [[W / 2, 0, W / 2, 12], [W / 2, H - 12, W / 2, H], [0, H / 2, 12, H / 2], [W - 12, H / 2, W, H / 2]] as const) doc.moveTo(x1, y1).lineTo(x2, y2).lineWidth(0.5).strokeColor('#8C867D').stroke()
+    for (const [x1, y1, x2, y2] of [[W / 2, 0, W / 2, 12], [W / 2, H - 12, W / 2, H], [0, H / 2, 12, H / 2], [W - 12, H / 2, W, H / 2]] as const) doc.moveTo(x1, y1).lineTo(x2, y2).lineWidth(0.5).strokeColor('#808080').stroke()
   } else { doc.save().scale(W / CARD_W, H / CARD_H); draw(); doc.restore() }
   doc.end()
   return done
