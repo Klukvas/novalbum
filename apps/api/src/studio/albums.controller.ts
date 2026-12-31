@@ -3,8 +3,9 @@ import { Prisma, type Album, type Photographer } from '@prisma/client'
 import type { Response } from 'express'
 import { buffer } from 'node:stream/consumers'
 import * as argon2 from 'argon2'
+import sharp from 'sharp'
 import QRCode from 'qrcode'
-import { albumCreate, albumUpdate, announceInput, cardQuery, facesEnable, inviteInput, pinInput, TEMPLATE_KEYS, templateInput, type AlbumTemplate, type Locale } from '@app/shared'
+import { albumCreate, albumUpdate, announceInput, cardQuery, facesEnable, inviteInput, pinInput, qrStyle, qrStyleInput, qrUnprintable, stripInvisible, TEMPLATE_KEYS, templateInput, type AlbumTemplate, type Locale } from '@app/shared'
 import { GB, limits } from '@app/config'
 import { randomToken } from '../core/crypto'
 import { Db } from '../core/db'
@@ -21,6 +22,8 @@ import { albumTitle, AlbumService, mediaPath, VISIBLE } from './album.service'
 import { canProcessFaces } from './eu'
 import { ProfileService } from './profile.service'
 import { qrCard } from './qr-card'
+import { qrReadable } from './qr-check'
+import { qrPicture, qrPng, qrSvg } from './qr-image'
 
 
 @Controller('api/studio/albums')
@@ -51,14 +54,14 @@ export class AlbumsController {
   async create(@Me() me: Photographer, @Body() body: unknown) {
     const v = parse(albumCreate, body)
     const q = await this.quota.assertWritable(me.id)
-    const { guestAlbumGb, locale, ...preset } = me.template ? templateInput.parse(me.template) : ({} as ReturnType<typeof templateInput.parse>)
+    const { guestAlbumGb, locale, qrStyle: look, ...preset } = me.template ? templateInput.parse(me.template) : ({} as ReturnType<typeof templateInput.parse>)
     const album = await this.db.$transaction(async (tx) => {
       // Serialises creations per account, so two tabs cannot exceed the plan.
       const [owner] = await tx.$queryRaw<Pick<Photographer, 'deletionStartedAt'>[]>`SELECT "deletionStartedAt" FROM "Photographer" WHERE id = ${me.id}::uuid FOR UPDATE`
       if (!owner || owner.deletionStartedAt) throw new AppError(409, 'deletion_started')
       const count = await tx.album.count({ where: { photographerId: me.id, deletedAt: null, passUntil: null } })
       if (q.plan.albums !== null && count >= q.plan.albums) throw new AppError(409, 'album_limit', { limit: q.plan.albums })
-      return tx.album.create({ data: { ...this.albums.newTokens(), photographerId: me.id, nameA: v.nameA, nameB: v.nameB, eventDate: new Date(v.eventDate), videoSeconds: limits.videoSeconds, ...preset, locale: v.locale ?? locale ?? me.locale, guestAlbumBytes: guestAlbumGb ? BigInt(guestAlbumGb) * BigInt(GB) : BigInt(limits.guestAlbumBytes) } })
+      return tx.album.create({ data: { ...this.albums.newTokens(), photographerId: me.id, nameA: v.nameA, nameB: v.nameB, eventDate: new Date(v.eventDate), videoSeconds: limits.videoSeconds, ...preset, ...(look ? { qrStyle: look } : {}), locale: v.locale ?? locale ?? me.locale, guestAlbumBytes: guestAlbumGb ? BigInt(guestAlbumGb) * BigInt(GB) : BigInt(limits.guestAlbumBytes) } })
     })
     return { id: album.id }
   }
@@ -80,6 +83,7 @@ export class AlbumsController {
       this.db.import.findFirst({ where: { albumId: a.id }, orderBy: { createdAt: 'desc' }, omit: { url: true, albumId: true } }),
     ])
     const n = (s: string) => groups.find((g) => g.source === s)?._count ?? 0
+    const logoKey = (await this.db.brand.findUnique({ where: { photographerId: a.photographerId }, select: { logoKey: true } }))?.logoKey
     const { pinHash, mediaKey: _m, faceConsentAt, faceCleanup: _cleanup, ...rest } = a
     return {
       ...rest, title: albumTitle(a, a.locale), hasPin: !!pinHash, link, invite: `${env.APP_URL}/a/${a.token}/join?i=${a.inviteToken}`, live: `${env.APP_URL}/live/${a.liveToken}`,
@@ -87,6 +91,8 @@ export class AlbumsController {
       counts: { photographer: n('PHOTOGRAPHER'), guests: n('GUEST'), pending, reports, selected, comments, processing, couple, wishes }, import: moving, driveImport: !!env.GOOGLE_API_KEY,
       stats: { views: stats._sum.views ?? 0, visitors: stats._sum.visitors ?? 0, guests, uploads: n('GUEST'), searches: stats._sum.searches ?? 0, leads, won },
       checklist: { peek: n('PHOTOGRAPHER') > 0, couple: couple > 0, faces: a.faceSearchMode !== 'off' },
+      // The address inside the code and the studio's logo let the studio draw every look itself, without a request per choice.
+      qrLink: this.albums.qrLink(a), qrLogo: logoKey ? `${env.MEDIA_URL}/${logoKey}` : null,
     }
   }
 
@@ -136,7 +142,45 @@ export class AlbumsController {
   async remove(@AlbumParam() a: Album) { await this.albums.markDeleted(a) }
 
   @Get(':albumId/qr.svg')
-  async qr(@AlbumParam() a: Album, @Res() res: Response) { res.type('image/svg+xml').end(await QRCode.toString(this.albums.qrLink(a), { type: 'svg', margin: 0, errorCorrectionLevel: 'M' })) }
+  async qr(@AlbumParam() a: Album, @Query('quiet') quiet: string | undefined, @Res() res: Response) {
+    const look = await this.look(a)
+    // No style: the very bytes every album had before, so nothing already shown or printed moves.
+    // `?quiet=1` asks for the quiet zone; `?quiet=0`, or none, means the bare code the card places itself.
+    const margin = quiet && quiet !== '0' && quiet !== 'false' ? 4 : 0
+    if (!look) { res.type('image/svg+xml').end(await QRCode.toString(this.albums.qrLink(a), { type: 'svg', margin, errorCorrectionLevel: 'M' })); return }
+    res.type('image/svg+xml').end(qrSvg(look, margin))
+  }
+  /** The code alone for one's own invitation: 1024 px and more, four modules of quiet zone. */
+  @Get(':albumId/qr.png')
+  async qrPng(@AlbumParam() a: Album, @Res() res: Response) {
+    const look = await this.look(a), link = this.albums.qrLink(a)
+    res.setHeader('Content-Disposition', `attachment; filename="qr-${a.eventDate.toISOString().slice(0, 10)}.png"`)
+    res.type('image/png').end(look ? await qrPng(look) : await QRCode.toBuffer(link, { errorCorrectionLevel: 'M', margin: 4, width: 1024 }))
+  }
+  /** Saved only when the drawing reads back as the album's link at print and at screen size; null puts back the plain code. */
+  @Put(':albumId/qr-style')
+  async saveQrStyle(@AlbumParam() a: Album, @Body() body: unknown) {
+    // A caption the print cannot draw gets its own answer naming the character, the same sentence the sheet shows.
+    const raw = (body as { qrStyle?: { caption?: unknown } } | null)?.qrStyle?.caption, char = typeof raw === 'string' ? qrUnprintable(stripInvisible(raw).trim()) : null
+    if (char) throw new AppError(422, 'qr_caption_char', { char })
+    const { qrStyle: style } = parse(qrStyleInput, body)
+    if (style) {
+      const link = this.albums.qrLink(a), look = qrPicture(link, style, a, await this.logo(a.photographerId))
+      if (!(await qrReadable(look, link))) throw new AppError(422, 'qr_unreadable')
+    }
+    await this.db.album.update({ where: { id: a.id }, data: { qrStyle: style ?? Prisma.DbNull } })
+  }
+  private async look(a: Album) {
+    const style = a.qrStyle ? qrStyle.safeParse(a.qrStyle) : null
+    return style?.success ? qrPicture(this.albums.qrLink(a), style.data, a, style.data.centre === 'logo' ? await this.logo(a.photographerId) : null) : null
+  }
+  /** The studio's own logo from our storage, never from outside. Gone or broken, the centre falls back to initials. */
+  private async logo(photographerId: string) {
+    const brand = await this.db.brand.findUnique({ where: { photographerId }, select: { logoKey: true } })
+    if (!brand?.logoKey) return null
+    const file = await this.storage.stream('media', brand.logoKey).then(buffer, () => null)
+    return file && (await sharp(file).png().toBuffer().catch(() => null))
+  }
   @Get(':albumId/card.pdf')
   async card(@AlbumParam() a: Album, @Query() query: unknown, @Res() res: Response) {
     const { size, design: wanted } = parse(cardQuery, query)
@@ -145,7 +189,7 @@ export class AlbumsController {
     res.setHeader('Content-Type', 'application/pdf')
     res.setHeader('Content-Disposition', `attachment; filename="qr-${a.eventDate.toISOString().slice(0, 10)}-${size === 'sheet' ? 'A4' : size}.pdf"`)
     // Hosts without a photographer are named in the title already.
-    res.end(await qrCard({ album: a, studio: brand.leadMode === 'OFF' ? null : brand.studioName, accent: brand.accent, link: this.albums.qrLink(a), size, design, cover }))
+    res.end(await qrCard({ album: a, studio: brand.leadMode === 'OFF' ? null : brand.studioName, accent: brand.accent, link: this.albums.qrLink(a), size, design, cover, look: await this.look(a) }))
   }
   private async coverFile(a: Album) {
     const c = (await this.covers([a])).get(a.id)

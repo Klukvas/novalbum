@@ -6,10 +6,13 @@ import type { GalleryItem } from '@app/shared'
 import { api } from '@/lib/api'
 import { imageUrl, srcSet, useConfig } from '@/lib/config'
 import { title } from '@/lib/format'
+import type { QrStyle } from '@app/shared/dist/qr'
+import { qrInitials } from '@app/shared/dist/qr'
+import { QrArt } from '@/ui/card-svg'
 
 type Item = GalleryItem & { guest: boolean }
 type Mode = 'photographer' | 'guests' | 'all'
-export interface Live { nameA: string; nameB: string | null; eventDate: string; link: string; studio: string; items: Item[] }
+export interface Live { nameA: string; nameB: string | null; eventDate: string; link: string; studio: string; qr: { style: QrStyle; logo: string | null } | null; items: Item[] }
 const HOLD = 7000
 
 /** Photos are always shown whole: portraits go in pairs instead of being cropped, so no face is ever cut. */
@@ -40,13 +43,14 @@ export function Slideshow({ token, initial, qr }: { token: string; initial: Live
     void pull(); const i = setInterval(pull, 8000); return () => clearInterval(i)
   }, [token, mode])
   useEffect(() => { let timer = 0; const wake = () => { setAwake(true); clearTimeout(timer); timer = window.setTimeout(() => setAwake(false), 3000) }; wake(); addEventListener('pointermove', wake); addEventListener('keydown', wake); let lock: WakeLockSentinel | undefined; const keep = () => { if (!document.hidden) navigator.wakeLock?.request('screen').then((l) => { lock = l }, () => {}) }; keep(); document.addEventListener('visibilitychange', keep); return () => { clearTimeout(timer); removeEventListener('pointermove', wake); removeEventListener('keydown', wake); document.removeEventListener('visibilitychange', keep); void lock?.release() } }, [])
+  const code = (cls?: string) => initial.qr ? <div className={cls}><svg viewBox="0 0 100 100" aria-hidden><QrArt link={initial.link} look={initial.qr.style} logo={initial.qr.logo} initials={qrInitials(initial.nameA, initial.nameB)} s={100} /></svg></div> : <div className={cls} dangerouslySetInnerHTML={{ __html: qr }} />
   const frame = (list: Item[], out: boolean, key: number) => !!list.length && <div className={`frame${out ? ' out' : ''}${list.length > 1 ? ' two' : ''}`} key={key} aria-hidden={out}>{list.map((i) => <img key={i.id} src={imageUrl(media, i.k, 'g', 'jpg')} srcSet={srcSet(media, i.k, i.r, ['g', 'l'])} sizes={list.length > 1 ? '46vw' : '92vw'} alt="" width={Math.round(i.r * 1600)} height={1600} style={{ width: 'auto', height: 'auto' }} />)}</div>
   return (
     <main ref={root} className={`live${awake ? ' awake' : ''}`}>
       <h1 className="sr">{title(initial, locale)}</h1>
       <div className="bar2">{(['all', 'photographer', 'guests'] as const).map((m) => <button type="button" key={m} className={`btn${mode === m ? '' : ' quiet'}`} aria-pressed={mode === m} onClick={() => { seen.current.clear(); setMode(m) }}>{t(m)}</button>)}<span className="grow" /><button type="button" className="btn quiet" aria-label={t('full')} onClick={() => void (document.fullscreenElement ? document.exitFullscreen() : root.current!.requestFullscreen?.())}><Maximize size={20} strokeWidth={1.5} /><span className="wide">{t('full')}</span></button></div>
-      {slides.now.length ? <>{frame(slides.before, true, slides.n - 1)}{frame(slides.now, false, slides.n)}<div className="qr"><div dangerouslySetInnerHTML={{ __html: qr }} />{t('scan')}</div></>
-        : slides.n > 0 && <div className="wait"><p className="d-l">{title(initial, locale)}</p><div className="big-qr" dangerouslySetInnerHTML={{ __html: qr }} /><p className="t-l">{t('waiting')}</p></div>}
+      {slides.now.length ? <>{frame(slides.before, true, slides.n - 1)}{frame(slides.now, false, slides.n)}<div className="qr">{code()}{t('scan')}</div></>
+        : slides.n > 0 && <div className="wait"><p className="d-l">{title(initial, locale)}</p>{code('big-qr')}<p className="t-l">{t('waiting')}</p></div>}
     </main>
   )
 }

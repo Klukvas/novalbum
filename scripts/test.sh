@@ -9,12 +9,12 @@ part api-billing env TEST_SLOT=2 pnpm --filter @app/api exec vitest run test/bil
 part api-uploads env TEST_SLOT=3 pnpm --filter @app/api exec vitest run test/uploads
 part api-pipeline env TEST_SLOT=4 pnpm --filter @app/api exec vitest run test/pipeline
 part api-events env TEST_SLOT=5 pnpm --filter @app/api exec vitest run test/events test/outbound
-part api-studio env TEST_SLOT=6 pnpm --filter @app/api exec vitest run test/studio
+part api-studio env TEST_SLOT=6 pnpm --filter @app/api exec vitest run test/studio test/qr-style
 part api-lightroom env TEST_SLOT=7 pnpm --filter @app/api exec vitest run test/lightroom
 part api-launch env TEST_SLOT=8 pnpm --filter @app/api exec vitest run test/launch
 part api-profile env TEST_SLOT=9 pnpm --filter @app/api exec vitest run test/profile test/account-kind
 part api-guests env TEST_SLOT=10 pnpm --filter @app/api exec vitest run test/guests
-part api-records env TEST_SLOT=11 pnpm --filter @app/api exec vitest run test/records.test.ts
+part api-records env TEST_SLOT=11 pnpm --filter @app/api exec vitest run test/records.test.ts test/clean-records.test.ts
 part env python3 scripts/test_env_render.py
 part release python3 scripts/test_release.py
 part faces bash -c 'cd services/faces && .venv/bin/python -m pytest -q'

@@ -356,6 +356,8 @@ model Album {
   wishes           Boolean        @default(true)
   /// Guests start with a ready-made name such as "Весела видра". Off for formal events: a name must be typed.
   nicknames        Boolean        @default(true)
+  /// How the code looks (`qrStyle` in @app/shared). NULL is the plain code every album had before.
+  qrStyle          Json?
   deletedAt        DateTime?      @db.Timestamptz
   createdAt        DateTime       @default(now()) @db.Timestamptz
   photos           Photo[]

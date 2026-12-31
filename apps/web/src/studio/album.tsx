@@ -22,6 +22,7 @@ import { CardSheet } from './card'
 import { Interrupted, keepRoots } from './resume'
 import { isHost } from './kind'
 import { InviteSheet, QrActions } from './share'
+import { QrLookSheet, qrV } from './qr-look'
 import { useStudio } from './shell'
 import type { AlbumFull, PhotoRow } from './types'
 import type { Animal } from '@app/shared'
@@ -46,7 +47,7 @@ export function AlbumPage({ initial, tab: wanted, paid = false }: { initial: Alb
   const [a, setA] = useState(initial), { uploader, me } = useStudio(), host = isHost(me), t = useTranslations('studio'), l = useLocale(), toast = useToast(), text = useErrorText(), path = `/studio/albums/${a.id}`
   // The couple's picks feed a photographer's retouching and Lightroom; a host sees the tab only once there are picks.
   const tabs = (Object.keys(LABEL) as Tab[]).filter((x) => (x !== 'pending' || a.premoderate || a.counts.pending > 0) && (x !== 'selection' || !host || a.counts.selected > 0)), [tab, setTab] = useState<Tab>(tabs.includes(wanted as Tab) ? (wanted as Tab) : 'photographer')
-  const [invite, setInvite] = useState(false), [qr, setQr] = useState(false), [move, setMove] = useState(false), [card, setCard] = useState(false), [over, setOver] = useState(false), input = useRef<HTMLInputElement>(null), [tick, setTick] = useState(0)
+  const [invite, setInvite] = useState(false), [qr, setQr] = useState(false), [move, setMove] = useState(false), [card, setCard] = useState(false), [look, setLook] = useState(false), [over, setOver] = useState(false), input = useRef<HTMLInputElement>(null), [tick, setTick] = useState(0)
   const reload = useCallback(async () => { setA(await api<AlbumFull>('GET', path)); setTick((n) => n + 1) }, [path])
   useEffect(() => setA(initial), [initial])
   // While files arrive the grid catches up every few seconds, without a request per file.
@@ -71,7 +72,7 @@ export function AlbumPage({ initial, tab: wanted, paid = false }: { initial: Alb
         {tab === 'selection' && <Selection a={a} onChange={reload} onInvite={() => setInvite(true)} />}{tab === 'comments' && <Comments a={a} onChange={reload} />}{tab === 'reports' && <Reports a={a} onChange={reload} />}
         {tab === 'settings' && <AlbumSettings a={a} onChange={reload} />}</div>
         <aside className="aside">
-          <div className="stack-s"><div className="qrbox"><img src={`/api/studio/albums/${a.id}/qr.svg`} alt={a.link} /></div><QrActions album={a} onInvite={() => setInvite(true)} /><a className="link" href={a.live} target="_blank" rel="noopener">{t('live')}</a>{!moving(a) && !(tab === 'photographer' && a.counts.photographer === 0) && <button type="button" className="link" onClick={() => setMove(true)}>{t('move')}</button>}</div>
+          <div className="stack-s"><div className="qrbox"><img src={`/api/studio/albums/${a.id}/qr.svg${qrV(a)}`} alt={a.link} /></div><QrActions album={a} onInvite={() => setInvite(true)} onLook={() => setLook(true)} /><a className="link" href={a.live} target="_blank" rel="noopener">{t('live')}</a>{!moving(a) && !(tab === 'photographer' && a.counts.photographer === 0) && <button type="button" className="link" onClick={() => setMove(true)}>{t('move')}</button>}</div>
           <EventPass a={a} paid={paid} onChange={reload} />
           {next.some(([d]) => !d) && <div><h2 className="t-b" style={{ marginBottom: 4 }}>{t('nextTitle')}</h2><div className="links">{next.map(([d, k, act]) => d ? <p key={k} className="row mute" style={{ minHeight: 44, gap: 8 }}><Check size={18} strokeWidth={1.5} aria-label={t('done')} />{t(k)}</p> : <button type="button" key={k} className="link" style={{ gap: 8 }} onClick={act}><Circle size={18} strokeWidth={1.5} aria-hidden />{t(k)}</button>)}</div></div>}
           {a.counts.photographer > 0 && a.stage !== 'FULL' && <div className="stack-s"><h2 className="t-b">{t('announceTitle')}</h2><p className="mute t-s">{t(host ? 'announceTextHost' : 'announceText')}</p>{a.stage === 'BEFORE' && <Confirm className="btn quiet full" ask={t(host ? 'announceAskHost' : 'announceAsk')} onConfirm={() => announce('PEEK')}>{t('announcePeek')}</Confirm>}<Confirm className="btn quiet full" ask={t(host ? 'announceAskHost' : 'announceAsk')} onConfirm={() => announce('FULL')}>{t('announceFull')}</Confirm></div>}
@@ -79,7 +80,8 @@ export function AlbumPage({ initial, tab: wanted, paid = false }: { initial: Alb
         </aside></div>
       {over && <div className="drop"><p className="d-l">{t('dropHere')}</p></div>}
       {/* Below 1100 px the aside comes after the photos, so the QR opens from the header. Before the invite sheet: closing this one first returns focus to its button. */}
-      <Sheet open={qr} onClose={() => setQr(false)} label={t('qrOpen')}><div className="stack qr-sheet"><h2 className="d-m">{t('qrOpen')}</h2><div className="qrbox" style={{ width: 'min(260px,70vw)', padding: 0 }}><img src={`/api/studio/albums/${a.id}/qr.svg`} alt={a.link} /></div><QrActions album={a} onInvite={() => { setQr(false); setInvite(true) }} /><a className="link" href={a.live} target="_blank" rel="noopener">{t('live')}</a></div></Sheet>
+      <Sheet open={qr} onClose={() => setQr(false)} label={t('qrOpen')}><div className="stack qr-sheet"><h2 className="d-m">{t('qrOpen')}</h2><div className="qrbox" style={{ width: 'min(260px,70vw)', padding: 0 }}><img src={`/api/studio/albums/${a.id}/qr.svg${qrV(a)}`} alt={a.link} /></div><QrActions album={a} onInvite={() => { setQr(false); setInvite(true) }} onLook={() => { setQr(false); setLook(true) }} /><a className="link" href={a.live} target="_blank" rel="noopener">{t('live')}</a></div></Sheet>
+      <QrLookSheet album={a} open={look} onClose={() => setLook(false)} onSaved={() => void reload()} />
       <MoveSheet a={a} open={move} onClose={() => setMove(false)} onChange={reload} />
       <InviteSheet album={a} open={invite} onClose={() => setInvite(false)} onChange={() => void reload()} onReset={() => { toast(t('inviteResetDone')); void reload() }} />
       <CardSheet album={a} open={card} onClose={() => setCard(false)} />

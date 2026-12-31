@@ -1,0 +1,29 @@
+/* "Вигляд QR-коду". Phones: the card above the choices, and once its code has scrolled out of sight a 128 px copy of the
+   code shows in a strip right under the sheet's sticky handle (first child of .ql, so it is stuck there from the start;
+   height 0 in the flow, so nothing jumps; focus is scrolled clear of handle and strip). From 768 px this sheet alone
+   is wider: the card on the left stays put, the choices scroll on the right. Options copy .sizes (studio.css). */
+.ql-grid{display:grid;gap:24px}.ql-preview{max-width:300px;width:100%;justify-self:center;box-shadow:var(--e2);border-radius:3px;overflow:hidden}
+/* --ql-grab: the height of the sheet's sticky handle, .grab in app/base.css (44 px, none from 640 px). */
+.sheet:has(.ql){--ql-grab:0px}@media (max-width:639px){.sheet:has(.ql){--ql-grab:44px}}
+.ql-mini{position:sticky;top:var(--ql-grab);height:0;z-index:3}
+.ql-mini>div{position:absolute;left:-20px;right:-20px;top:0;height:148px;display:grid;place-items:center;background:var(--surface);border-bottom:1px solid var(--line);opacity:0;visibility:hidden;transition:opacity var(--t-fast),visibility var(--t-fast)}
+.ql-mini.on>div{opacity:1;visibility:visible}.ql-mini svg{width:128px;height:128px}
+@media (max-width:767px){.sheet:has(.ql){scroll-padding-top:calc(var(--ql-grab) + 164px)}.ql-mini+*{margin-top:calc(-1 * var(--s4))}}
+@media (min-width:768px){.sheet:has(.ql){max-width:880px}.ql-mini{display:none}
+  .ql-grid{grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:32px;align-items:start}.ql-preview{position:sticky;top:0;justify-self:stretch;max-width:none}}
+.ql-opts,.ql-looks{border:0;min-width:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.ql-opts legend,.ql-looks legend{margin-bottom:6px}
+.ql-opts label,.ql-looks label{cursor:pointer;min-width:0}
+.ql-opts label>span{display:flex;flex-direction:column;gap:6px;align-items:center;justify-content:center;min-height:44px;padding:8px 6px;border:1px solid var(--field);border-radius:var(--r);text-align:center;line-height:1.2;overflow-wrap:anywhere;transition:background var(--t-fast),color var(--t-fast)}
+.ql-opts svg{width:22px;height:22px;flex:none}
+.ql-opts input:checked+span{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+/* A look is a picture of the code: chosen is an accent ring and a tick, never a filled tile that would hide a dark code.
+   Chosen states use --accent only; the album's own QR colour has nothing to do with the interface accent. */
+.ql-looks label>span{position:relative;display:grid;justify-items:center;gap:6px;padding:8px 6px 10px;border:1px solid var(--line);border-radius:var(--r);text-align:center;line-height:1.2;overflow-wrap:anywhere;font-size:14px}
+.ql-looks svg{width:100%;max-width:72px;aspect-ratio:1;height:auto;border-radius:2px}
+.ql-looks input:checked+span{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.ql-looks .ql-tick{position:absolute;top:4px;right:4px;padding:2px;width:18px;height:18px;max-width:none;aspect-ratio:auto;border-radius:50%;background:var(--accent);color:var(--on-accent);opacity:0}
+.ql-looks input:checked+span .ql-tick{opacity:1}
+.ql-opts input:focus-visible+span,.ql-looks input:focus-visible+span{outline:2px solid var(--accent);outline-offset:3px}
+.ql-opts input:disabled+span{opacity:.35;cursor:default}
+.ql-colour{display:flex;gap:12px;align-items:center;min-height:44px}.ql-colour input{width:44px;height:44px;padding:0;border:1px solid var(--field);border-radius:var(--r);background:none;cursor:pointer}
+.ql-leave{padding:var(--s4);border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}

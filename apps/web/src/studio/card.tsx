@@ -6,7 +6,9 @@ import { CARD_H, CARD_W, cardLayout, TIGHT, type CardDesign, type CardFont, type
 import { CARD_DESIGNS as DESIGNS } from '@app/shared/dist/contracts'
 import { imageUrl, useConfig } from '@/lib/config'
 import { dayText } from '@/lib/format'
-import { CARD_FONT as FONT, CardSvg } from '@/ui/card-svg'
+import type { QrStyle } from '@app/shared/dist/qr'
+import { qrInitials } from '@app/shared/dist/qr'
+import { CARD_FONT as FONT, CardSvg, QrArt } from '@/ui/card-svg'
 import { Sheet } from '@/ui/sheet'
 import { useStudio } from './shell'
 import type { AlbumFull } from './types'
@@ -15,7 +17,7 @@ const SIZES = ['A6', 'A5', 'A3', 'sheet'] as const
 const css = (f: CardFont, s: number) => `${FONT[f].style} ${FONT[f].weight} ${s}px ${FONT[f].family}`
 
 /** The same layout as in the PDF, drawn as SVG. */
-export function CardPicture({ album, design }: { album: AlbumFull; design: CardDesign }) {
+export function CardPicture({ album, design, look }: { album: AlbumFull; design: CardDesign; look?: QrStyle | null }) {
   const { me } = useStudio(), { media } = useConfig(), [ready, setReady] = useState(false)
   useEffect(() => { void Promise.all((['d', 'i', 't'] as const).map((f) => document.fonts.load(css(f, 40), `${album.nameA}${album.nameB ?? ''}Aaі`))).finally(() => setReady(true)) }, [album.nameA, album.nameB])
   const items = useMemo(() => {
@@ -27,7 +29,8 @@ export function CardPicture({ album, design }: { album: AlbumFull; design: CardD
   }, [ready, album, design, me.brand])
   return <CardSvg items={items} aria-hidden style={{ width: '100%', height: 'auto', aspectRatio: `${CARD_W}/${CARD_H}`, background: '#FFFFFF' }}
     photo={(i) => album.cover && <svg x={i.x} y={i.y} width={i.w} height={i.h}><image href={imageUrl(media, album.cover.k, 'g')} x={i.at.x} y={i.at.y} width={i.at.w} height={i.at.h} preserveAspectRatio="none" /></svg>}
-    qr={(i) => <image href={`/api/studio/albums/${album.id}/qr.svg`} x={i.x} y={i.y} width={i.s} height={i.s} />} />
+    // A look being chosen or saved is drawn here from the shared renderer; the plain code stays the server's qr.svg.
+    qr={(i) => { const style = look === undefined ? album.qrStyle : look; return style ? <QrArt link={album.qrLink} look={style} initials={qrInitials(album.nameA, album.nameB)} logo={album.qrLogo} x={i.x} y={i.y} s={i.s} /> : <image href={`/api/studio/albums/${album.id}/qr.svg`} x={i.x} y={i.y} width={i.s} height={i.s} /> }} />
 }
 export function CardSheet({ album, open, onClose }: { album: AlbumFull; open: boolean; onClose: () => void }) {
   const t = useTranslations('studio'); return <Sheet open={open} onClose={onClose} label={t('cardTitle')}><Choice album={album} /></Sheet>
