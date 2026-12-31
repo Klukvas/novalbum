@@ -8,6 +8,12 @@ datasource db {
   extensions = [vector]
 }
 
+/// Who the account is for; only what the studio shows depends on it. NULL: registered before the question, shown as a photographer.
+enum AccountKind {
+  EVENT
+  PHOTOGRAPHER
+}
+
 enum SubStatus {
   TRIAL
   ACTIVE
@@ -95,6 +101,7 @@ model Photographer {
   cancellations   DeletionCancellation[]
   termsAcceptedAt DateTime? @db.Timestamptz
   termsVersion    String?
+  kind            AccountKind?
   id              String    @id @default(uuid(7)) @db.Uuid
   email           String    @unique
   passwordHash    String

@@ -1,5 +1,5 @@
 interface Copy { subject: string; title: string; body: string[]; button?: string }
-type Kinds = 'verify' | 'reset' | 'firstUpload' | 'digest' | 'report' | 'lead' | 'quota' | 'paymentFailed' | 'readOnly' | 'coupleInvite' | 'albumReady' | 'guestReady' | 'selection' | 'export' | 'archive' | 'deletion' | 'notice' | 'referral' | 'referralKept' | 'passEnds' | 'imported' | 'importFailed' | 'wish' | 'unsubscribe'
+type Kinds = 'verify' | 'verifyHost' | 'reset' | 'firstUpload' | 'digest' | 'report' | 'lead' | 'quota' | 'paymentFailed' | 'readOnly' | 'coupleInvite' | 'albumReady' | 'guestReady' | 'selection' | 'export' | 'archive' | 'deletion' | 'notice' | 'referral' | 'referralKept' | 'passEnds' | 'imported' | 'importFailed' | 'wish' | 'unsubscribe'
 
 export const deletionSubscription = {
   uk: 'Підписка діятиме до кінця оплаченого періоду й не поновиться, навіть якщо ви скасуєте видалення акаунта.',
@@ -11,6 +11,7 @@ export const deletionSubscription = {
 export const mailCopy: Record<'uk' | 'pl' | 'en', Record<Kinds, Copy>> = {
   uk: {
     verify: { subject: 'Підтвердьте e-mail', title: 'Підтвердьте e-mail', body: ['Так ми зможемо надсилати вам заявки й сповіщення про альбоми.'], button: 'Підтвердити' },
+    verifyHost: { subject: 'Підтвердьте e-mail', title: 'Підтвердьте e-mail', body: ['Так ми зможемо надсилати вам новини альбому: перші фото гостей і короткі підсумки.'], button: 'Підтвердити' },
     reset: { subject: 'Новий пароль', title: 'Новий пароль', body: ['Посилання діє одну годину. Якщо ви не просили змінити пароль, просто видаліть цей лист.'], button: 'Задати пароль' },
     firstUpload: { subject: '{album}: гості почали додавати фото', title: 'Перші фото від гостей', body: ['В альбомі «{album}» з’явилося перше фото гостя.'], button: 'Відкрити альбом' },
     digest: { subject: '{album}: підсумок дня', title: 'Підсумок дня', body: ['Альбом «{album}» за {day}.', 'Фото й відео від гостей: {uploads}. Перегляди: {views}. Гості: {visitors}. Коментарі: {comments}.'], button: 'Відкрити альбом' },
@@ -37,6 +38,7 @@ export const mailCopy: Record<'uk' | 'pl' | 'en', Record<Kinds, Copy>> = {
   },
   pl: {
     verify: { subject: 'Potwierdź e-mail', title: 'Potwierdź e-mail', body: ['Dzięki temu wyślemy Ci zapytania i powiadomienia o albumach.'], button: 'Potwierdź' },
+    verifyHost: { subject: 'Potwierdź e-mail', title: 'Potwierdź e-mail', body: ['Dzięki temu wyślemy Ci wieści z albumu: pierwsze zdjęcia gości i krótkie podsumowania.'], button: 'Potwierdź' },
     reset: { subject: 'Nowe hasło', title: 'Nowe hasło', body: ['Link działa przez godzinę. Jeśli to nie Ty prosisz o zmianę hasła, usuń tę wiadomość.'], button: 'Ustaw hasło' },
     firstUpload: { subject: '{album}: goście dodają zdjęcia', title: 'Pierwsze zdjęcia od gości', body: ['W albumie „{album}” pojawiło się pierwsze zdjęcie gościa.'], button: 'Otwórz album' },
     digest: { subject: '{album}: podsumowanie dnia', title: 'Podsumowanie dnia', body: ['Album „{album}”, {day}.', 'Zdjęcia i filmy od gości: {uploads}. Wyświetlenia: {views}. Goście: {visitors}. Komentarze: {comments}.'], button: 'Otwórz album' },
@@ -63,6 +65,7 @@ export const mailCopy: Record<'uk' | 'pl' | 'en', Record<Kinds, Copy>> = {
   },
   en: {
     verify: { subject: 'Confirm your email', title: 'Confirm your email', body: ['We use it to send you enquiries and album updates.'], button: 'Confirm' },
+    verifyHost: { subject: 'Confirm your email', title: 'Confirm your email', body: ['We use it to send you news from your album: the first guest photos and short summaries.'], button: 'Confirm' },
     reset: { subject: 'New password', title: 'New password', body: ['The link works for one hour. If you did not ask for it, delete this email.'], button: 'Set password' },
     firstUpload: { subject: '{album}: guests are adding photos', title: 'First guest photos', body: ['The first guest photo is in “{album}”.'], button: 'Open album' },
     digest: { subject: '{album}: the day in numbers', title: 'The day in numbers', body: ['“{album}”, {day}.', 'Guest photos and videos: {uploads}. Views: {views}. Guests: {visitors}. Comments: {comments}.'], button: 'Open album' },

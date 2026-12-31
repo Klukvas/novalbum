@@ -318,8 +318,11 @@ guest.notMeDone	Прибрано з ваших фото. В альбомі во�
 auth.signIn	Увійти	Zaloguj się	Sign in
 auth.signInTitle	З поверненням	Witaj ponownie	Welcome back
 auth.signUp	Створити акаунт	Załóż konto	Create account
-auth.signUpTitle	Почнімо з назви	Zacznijmy od nazwy	Let us start with a name
+auth.signUpTitle	Почнімо	Zaczynamy	Let's start
 auth.signUpText	Безкоштовний тариф, картка не потрібна.	Plan darmowy, karta nie jest potrzebna.	The free plan needs no card.
+auth.kindQuestion	Для чого альбом?	Do czego album?	What is the album for?
+auth.kindEvent	Моя подія	Moje wydarzenie	My event
+auth.kindPhotographer	Я фотограф	Fotografuję	I am a photographer
 auth.studio	Ваше ім’я або студія	Twoje imię i nazwisko lub studio	Your name or studio
 auth.studioHint	Гості побачать його в кожному альбомі.	Goście zobaczą to w każdym albumie.	Guests see it in every album.
 auth.password	Пароль	Hasło	Password
@@ -347,6 +350,7 @@ studio.settings	Налаштування	Ustawienia	Settings
 studio.signOut	Вийти	Wyloguj się	Sign out
 studio.used	{used} з {total}	{used} z {total}	{used} of {total}
 studio.verify	Підтвердьте {email}, щоб отримувати заявки й сповіщення.	Potwierdź {email}, aby otrzymywać zapytania i powiadomienia.	Confirm {email} to get enquiries and updates.
+studio.verifyHost	Підтвердьте {email}, щоб отримувати новини альбому.	Potwierdź {email}, aby otrzymywać wieści z albumu.	Confirm {email} to get news from your album.
 studio.verifySend	Надіслати лист ще раз	Wyślij ponownie	Send the email again
 studio.verifySent	Лист надіслано	Wiadomość wysłana	Email sent
 studio.grace	Оплата не пройшла. Оновіть картку до {date}, потім альбоми стануть лише для перегляду.	Płatność nie przeszła. Zaktualizuj kartę do {date}, potem albumy będzie można tylko oglądać.	The payment did not go through. Update your card by {date}, after that albums become view only.
@@ -354,23 +358,19 @@ studio.readOnly	Альбоми зараз лише для перегляду. О
 studio.deleting	Акаунт буде видалено {date}. До цього дня можна завантажити архіви або скасувати видалення.	Konto zostanie usunięte {date}. Do tego dnia możesz pobrać archiwa lub cofnąć usunięcie.	Your account will be deleted on {date}. Until then you can download archives or cancel.
 studio.newAlbum	Створити альбом	Utwórz album	Create album
 studio.find	Знайти альбом	Znajdź album	Find an album
-studio.noAlbums	Перший альбом займе п’ять хвилин	Pierwszy album zajmie pięć minut	Your first album takes five minutes
-studio.noAlbumsText	Імена, дата, обкладинка, і QR-код уже готовий до друку.	Imiona, data, okładka, a kod QR jest gotowy do druku.	Names, a date, a cover, and the QR code is ready to print.
+studio.noAlbums	Перший альбом займе хвилину	Pierwszy album zajmie minutę	Your first album takes a minute
+studio.noAlbumsText	Імена й дата, і QR-код для гостей уже готовий.	Imiona i data, a kod QR dla gości jest gotowy.	Names and a date, and the QR code for guests is ready.
+studio.demoOpen	Подивитися приклад	Zobacz przykład	See an example
+studio.logoNudge	Додайте логотип, його побачать гості	Dodaj logo, goście je zobaczą	Add your logo, guests will see it
 studio.nothingFound	Такого альбому немає. Перевірте ім’я або дату.	Nie ma takiego albumu. Sprawdź imię lub datę.	No such album. Check the name or date.
 studio.listMeta	{date}, {p} + {g} фото	{date}, {p} + {g} zdjęć	{date}, {p} + {g} photos
 studio.listNew	{date}, QR готовий	{date}, QR gotowy	{date}, QR ready
-studio.step	Крок {n} з 3	Krok {n} z 3	Step {n} of 3
 studio.w1Title	Чиє свято?	Czyje to święto?	Whose day is it?
 studio.nameA	Перше ім’я або назва події	Pierwsze imię lub nazwa wydarzenia	First name or event title
 studio.nameB	Друге ім’я	Drugie imię	Second name
 studio.nameBHint	Можна залишити порожнім	Może pozostać puste	Can stay empty
 studio.date	Дата	Data	Date
 studio.albumLang	Мова альбому	Język albumu	Album language
-studio.cover	Обкладинка	Okładka	Cover
-studio.coverDrop	Перетягніть фото сюди або виберіть файл	Przeciągnij zdjęcie lub wybierz plik	Drop a photo here or choose a file
-studio.coverLater	Можна додати пізніше	Możesz dodać później	You can add it later
-studio.w2Title	Як виглядає ваша студія?	Jak wygląda Twoje studio?	What does your studio look like?
-studio.w2Text	Це побачать гості в кожному альбомі. Змінити можна будь-коли.	To zobaczą goście w każdym albumie. Możesz to zmienić w każdej chwili.	Guests see this in every album. You can change it any time.
 studio.logo	Логотип	Logo	Logo
 studio.logoAdd	Додати логотип	Dodaj logo	Add logo
 studio.logoHint	PNG або SVG з прозорим тлом. Без логотипа покажемо назву.	PNG lub SVG z przezroczystym tłem. Bez logo pokażemy nazwę.	PNG or SVG with a transparent background. Without a logo we show the name.
@@ -380,7 +380,6 @@ studio.accentInk	Чорнило	Atrament	Ink
 studio.accentOwn	Свій колір	Własny kolor	Custom colour
 studio.accentAdjusted	Трохи змінили відтінок, щоб текст на кнопках легко читався.	Lekko zmieniliśmy odcień, aby tekst na przyciskach był czytelny.	We shifted the shade slightly so button text stays readable.
 studio.link	Instagram або сайт	Instagram lub strona	Instagram or website
-studio.skip	Пропустити	Pomiń	Skip
 studio.w3Title	QR готовий	QR gotowy	Your QR is ready
 studio.w3Text	Один код на все життя альбому: до свята, під час і коли буде готова зйомка.	Jeden kod na całe życie albumu: przed uroczystością, w jej trakcie i gdy zdjęcia będą gotowe.	One code for the whole life of the album: before the day, during it, and when the photos are ready.
 studio.copyLink	Копіювати посилання	Kopiuj link	Copy link
@@ -394,6 +393,11 @@ studio.inviteSent	Запрошення надіслано	Zaproszenie wysłane	I
 studio.inviteReset	Скасувати старі посилання	Unieważnij stare linki	Revoke old links
 studio.inviteResetAsk	Доступ зникне в усіх. Скасувати?	Wszyscy stracą dostęp. Unieważnić?	Everyone loses access. Revoke?
 studio.inviteResetDone	Старі посилання більше не діють	Stare linki już nie działają	Old links no longer work
+studio.partnerShare	Поділитися з партнером	Udostępnij drugiej osobie	Share with your partner
+studio.partnerTitle	Поділитися з партнером	Udostępnij drugiej osobie	Share with your partner
+studio.partnerText	Партнер чи співорганізатор зможе приховувати фото, перевіряти нові й вибирати кадри. Кожен, хто має це посилання, отримає той самий доступ.	Druga osoba z pary albo ktoś, kto pomaga w organizacji, będzie mogła ukrywać zdjęcia, sprawdzać nowe i wybierać kadry. Każdy, kto ma ten link, otrzyma ten sam dostęp.	Your partner or co-organiser can hide photos, review new ones and pick shots. Anyone with this link gets the same access.
+studio.partnerEmail	E-mail партнера	E-mail drugiej osoby	Partner’s email
+studio.partnerMessage	Наш альбом «{names}». Це посилання лише для тебе, не пересилай його гостям.	Nasz album „{names}”. Ten link jest tylko dla Ciebie, nie wysyłaj go gościom.	Our album “{names}”. This link is just for you, please do not forward it to guests.
 studio.asGuest	Переглянути як гість	Zobacz jak gość	View as guest
 studio.upload	Завантажити фото	Prześlij zdjęcia	Upload photos
 studio.dropHere	Відпустіть, щоб завантажити	Upuść, aby przesłać	Drop to upload
@@ -419,6 +423,8 @@ studio.nextTitle	Що далі	Co dalej	What is next
 studio.nextPeek	Завантажити перші кадри	Prześlij pierwsze kadry	Upload the first shots
 studio.nextCouple	Запросити пару	Zaproś parę	Invite the couple
 studio.nextFaces	Увімкнути пошук за обличчям	Włącz wyszukiwanie po twarzy	Turn on face search
+studio.nextCover	Вибрати обкладинку	Wybierz okładkę	Choose a cover
+studio.coverHow	Позначте фото й натисніть «Зробити обкладинкою»	Zaznacz zdjęcie i kliknij „Ustaw jako okładkę”	Select a photo and press “Use as cover”
 studio.done	Зроблено	Zrobione	Done
 studio.allTime	За весь час	Od początku	All time
 studio.stViews	переглядів	wyświetleń	views
@@ -432,6 +438,8 @@ studio.announceAsk	Надіслати лист парі й гостям?	Wysła�
 studio.announced	{n, plural, =0 {Готово. Адрес для листа ще немає} one {Надіслано # лист} few {Надіслано # листи} many {Надіслано # листів} other {Надіслано # листа}}	{n, plural, =0 {Gotowe. Nie ma jeszcze adresów} one {Wysłano # wiadomość} few {Wysłano # wiadomości} many {Wysłano # wiadomości} other {Wysłano # wiadomości}}	{n, plural, =0 {Done. There are no addresses yet} one {# email sent} other {# emails sent}}
 studio.announceTitle	Коли фото готові	Gdy zdjęcia są gotowe	When the photos are ready
 studio.announceText	Один лист парі й гостям, які залишили e-mail. Самі фото вже видно в альбомі.	Jeden e-mail do pary i gości, którzy zostawili adres. Same zdjęcia już widać w albumie.	One email to the couple and guests who left their address. The photos themselves are already in the album.
+studio.announceAskHost	Надіслати лист партнеру й гостям?	Wysłać e-mail do drugiej osoby i gości?	Email your partner and the guests?
+studio.announceTextHost	Один лист партнеру й гостям, які залишили e-mail. Самі фото вже видно в альбомі.	Jeden e-mail do drugiej osoby i gości, którzy zostawili adres. Same zdjęcia już widać w albumie.	One email to your partner and the guests who left their address. The photos themselves are already in the album.
 studio.live	Слайдшоу для екрана	Pokaz slajdów na ekran	Slideshow for the screen
 studio.qrOpen	QR і посилання	QR i link	QR code and link
 studio.processing	{n, plural, other {Обробляємо # фото}}	{n, plural, one {Przetwarzamy # zdjęcie} few {Przetwarzamy # zdjęcia} many {Przetwarzamy # zdjęć} other {Przetwarzamy # zdjęcia}}	{n, plural, one {Processing # photo} other {Processing # photos}}
@@ -468,6 +476,7 @@ studio.setDanger	Архів і видалення	Archiwum i usuwanie	Archive an
 studio.guestUploads	Гості можуть додавати фото	Goście mogą dodawać zdjęcia	Guests can add photos
 studio.premoderate	Перевіряти фото перед публікацією	Sprawdzaj zdjęcia przed publikacją	Review photos before publishing
 studio.premoderateHint	Нові фото побачите ви й пара. Гості, коли хтось із вас погодить.	Nowe zdjęcia zobaczysz Ty i para, a goście po akceptacji.	You and the couple see new photos first. Guests see them after approval.
+studio.premoderateHintHost	Нові фото спершу бачите ви. Гості побачать їх, коли ви їх погодите.	Nowe zdjęcia najpierw zobaczysz Ty, a goście po akceptacji.	You see new photos first. Guests see them after approval.
 studio.allowComments	Коментарі	Komentarze	Comments
 studio.guestAlbumGb	Місце для фото гостей, ГБ	Miejsce na zdjęcia gości, GB	Space for guest photos, GB
 studio.videoSeconds	Довжина відео гостя, с	Długość filmu gościa, s	Guest video length, s
@@ -480,6 +489,7 @@ studio.scope	Чиї фото	Czyje zdjęcia	Whose photos
 studio.scopeALL	Усі	Wszystkie	All
 studio.scopeGUESTS	Лише фото гостей	Tylko zdjęcia gości	Guest photos only
 studio.watermark	Водяний знак із назвою студії	Znak wodny z nazwą studia	Watermark with your studio name
+studio.watermarkHost	Водяний знак із вашим іменем	Znak wodny z Twoim imieniem	Watermark with your name
 studio.watermarkHint	Фото переробимо у фоні, це займе кілька хвилин. З водяним знаком гості завантажують лише фото для екрана.	Zdjęcia przerobimy w tle, to potrwa kilka minut. Ze znakiem wodnym goście pobierają tylko zdjęcia na ekran.	Photos are redone in the background within minutes. With a watermark guests only get the screen size.
 studio.keepGps	Зберігати місце зйомки	Zachowaj miejsce wykonania	Keep the location
 studio.keepGpsHint	Стосується лише ваших оригіналів. З фото гостей місце прибираємо завжди.	Dotyczy tylko Twoich oryginałów. Ze zdjęć gości miejsce usuwamy zawsze.	Applies to your originals only. Guest photos never keep it.
@@ -565,6 +575,8 @@ studio.nReports	Скарги	Zgłoszenia	Reports
 studio.nLeads	Нові заявки	Nowe zapytania	New enquiries
 studio.nQuota	Місце заповнено на 80% і 100%	Miejsce zapełnione w 80% i 100%	Storage at 80% and 100%
 studio.nAlways	Листи про оплату й доступ надсилаємо завжди.	Wiadomości o płatnościach i dostępie wysyłamy zawsze.	Emails about payments and access are always sent.
+studio.kindTitle	Тип акаунта	Typ konta	Account type
+studio.kindHint	Змінює лише те, що показує кабінет. Тариф, ціни й місце ті самі.	Zmienia tylko to, co pokazuje panel. Plan, ceny i miejsce bez zmian.	Only changes what the studio shows. Your plan, prices and space stay the same.
 studio.deleteAccount	Видалити акаунт	Usuń konto	Delete account
 studio.deleteSubscription	Підписка діятиме до кінця оплаченого періоду й не поновиться, навіть якщо ви скасуєте видалення акаунта.	Subskrypcja wygaśnie z końcem opłaconego okresu i nie odnowi się, nawet jeśli cofniesz usunięcie konta.	Your subscription will end when the paid period runs out, even if you restore your account.
 studio.deleteAccountText	Усі альбоми зникнуть через 30 днів. До цього дня можна завантажити архіви й скасувати видалення.	Wszystkie albumy znikną za 30 dni. Do tego dnia możesz pobrać archiwa i cofnąć usunięcie.	All albums are erased in 30 days. Until then you can download archives and cancel.
@@ -732,6 +744,7 @@ studio.passMore	Ще рік за {price}	Kolejny rok za {price}	Another year for
 studio.passWaiting	Чекаємо підтвердження оплати. Зазвичай це кілька секунд.	Czekamy na potwierdzenie płatności. Zwykle trwa to kilka sekund.	Waiting for the payment to be confirmed. It usually takes a few seconds.
 studio.passDone	Оплату отримано. Альбом ваш на рік	Płatność dotarła. Album jest Twój na rok	Payment received. The album is yours for a year
 studio.passRare	Знімаєте рідко?	Fotografujesz rzadko?	Shoot rarely?
+studio.passOnce	Лише одна подія?	Tylko jedno wydarzenie?	Just one event?
 studio.passRareText	Можна оплатити одну подію: {size} на рік за {price}. Кнопка є в самому альбомі.	Możesz opłacić jedno wydarzenie: {size} na rok za {price}. Przycisk jest w samym albumie.	You can pay for one event: {size} for a year for {price}. The button is in the album itself.
 studio.passToAlbums	До альбомів	Do albumów	To albums
 auth.ownTitle	Альбом для вашої події	Album na Twoje wydarzenie	An album for your event

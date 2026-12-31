@@ -10,7 +10,8 @@ const fill = (s: string, d: MailData, html: boolean) => s.replace(/\{(\w+)\}/g, 
 /** One quiet layout: studio name, a sentence, one button. Photographer's accent, tables for old clients. */
 export function renderMail(kind: MailKind, locale: Locale, d: MailData, look: { name: string; accent?: string | null }, footer?: { unsubscribe?: string }) {
   if (kind === 'deletion' && d.subscribed) d = { ...d, subscription: deletionSubscription[locale] }
-  const c = mailCopy[locale][kind], common = mailCopy[locale]
+  // The same verify job, worded for a host: they get no enquiries.
+  const c = mailCopy[locale][kind === 'verify' && d.host ? 'verifyHost' : kind], common = mailCopy[locale]
   const { accent, onAccent } = safeAccent(look.accent ?? '#171513', PAPER)
   const lines = c.body.map((l) => fill(l, d, true)).filter((l) => l.trim())
   const url = d.url ? String(d.url) : null

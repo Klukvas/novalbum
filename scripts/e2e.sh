@@ -17,7 +17,7 @@ for u in http://127.0.0.1:4000/api/health http://127.0.0.1:4001/health http://12
 # A finished album for the paths that only look around.
 [ -f /tmp/qr-album-demo.json ] || node scripts/demo.mjs --count 40 --guests 12 --faces > "$logs/demo.txt" 2>&1 || { echo "FAIL demo"; tail -20 "$logs/demo.txt"; exit 1; }
 bad=0
-for t in ${*:-guest guest-refresh photographer care comfort event profile seo}; do
+for t in ${*:-guest guest-refresh photographer care comfort event profile auth-window seo}; do
   # The paths sign up many times from one address, which is what the limits are there to stop.
   docker compose -f infra/docker-compose.dev.yml exec -T redis sh -c 'redis-cli --scan --pattern "rl:*" | xargs -r redis-cli del' > /dev/null
   s=$SECONDS; if node "e2e/$t.mjs" > "$logs/$t.txt" 2>&1; then echo "pass $t, $((SECONDS - s)) s"; else bad=1; echo "FAIL $t"; tail -40 "$logs/$t.txt"; fi

@@ -12,6 +12,7 @@ import { Uploader } from '@/lib/uploader'
 import { Alert, Select, useErrorText, useToast } from '@/ui/controls'
 import { Sheet } from '@/ui/sheet'
 import { watchRun } from '@/lib/runs'
+import { isHost, keepsLeads, studioLinks } from './kind'
 import type { Me } from './types'
 
 const C = createContext<{ me: Me; uploader: (album: string) => Uploader; refresh: () => void } | null>(null)
@@ -27,7 +28,7 @@ export function StudioShell({ me, children }: { me: Me; children: ReactNode }) {
   // Uploads belong to the workspace, not to a page: moving between screens does not interrupt them.
   const ups = useRef(new Map<string, Uploader>()), [active, setActive] = useState<string | null>(null)
   const value = useMemo(() => ({ me, refresh: () => r.refresh(), uploader: (id: string) => { let u = ups.current.get(id); if (!u) { u = new Uploader(`/studio/albums/${id}`, { parallel: 6, persist: false }); u.onSettled = () => r.refresh(); u.subscribe(() => { if (u!.snapshot().total) setActive(id) }); watchRun(id, u); ups.current.set(id, u) } return u } }), [me, r])
-  const base = `/${l}/studio`, links = [['', 'albums'], ['/leads', 'leads'], ['/report', 'report'], ['/brand', 'brand'], ['/profile', 'profile'], ['/billing', 'billing'], ['/settings', 'settings']] as const
+  const base = `/${l}/studio`, host = isHost(me), links = studioLinks(host, keepsLeads(me))
   const at = (h: string) => (h ? path.startsWith(base + h) : path === base || path.startsWith(`${base}/albums`) || path.startsWith(`${base}/new`))
   const here = (h: string) => (going === null ? at(h) : going === h)
   const press = (h: string, e: MouseEvent) => { setMenu(false); if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; setGoing(h); clearTimeout(stop.current); stop.current = window.setTimeout(() => setGoing(null), 10_000) }
@@ -42,7 +43,7 @@ export function StudioShell({ me, children }: { me: Me; children: ReactNode }) {
         <button type="button" className="icon st-burger" aria-label={t('menu')} onClick={() => setMenu(true)}><Menu strokeWidth={1.5} /></button></header>
       {me.deleteAfter && <div className="st-note"><Alert>{t('deleting', { date: day(me.deleteAfter) })}{me.plan.subscribed && ' ' + t('deleteSubscription')}</Alert><button type="button" className="link" onClick={() => void api('POST', '/auth/me/restore').then(() => { toast(t('restored')); r.refresh() }, (e) => toast(text(e)))}>{t('restore')}</button></div>}
       {me.plan.readOnly ? <div className="st-note"><Alert>{t('readOnly')}</Alert><Link className="link" href={`${base}/billing`}>{t('billing')}</Link></div> : me.plan.graceUntil && <div className="st-note"><Alert>{t('grace', { date: day(me.plan.graceUntil) })}</Alert><Link className="link" href={`${base}/billing`}>{t('billing')}</Link></div>}
-      {!me.verified && <div className="st-note mute"><span>{t('verify', { email: me.email })}</span><button type="button" className="link" onClick={() => void api('POST', '/auth/verify/resend').then(() => toast(t('verifySent')), (e) => toast(text(e)))}>{t('verifySend')}</button></div>}
+      {!me.verified && <div className="st-note mute"><span>{t(host ? 'verifyHost' : 'verify', { email: me.email })}</span><button type="button" className="link" onClick={() => void api('POST', '/auth/verify/resend').then(() => toast(t('verifySent')), (e) => toast(text(e)))}>{t('verifySend')}</button></div>}
       <main id="main" className="st-main" aria-busy={going !== null && base + going !== path ? true : undefined}>{children}</main>
       {active && <UploadBar key={active} up={value.uploader(active)} onClose={() => setActive(null)} />}
       <Sheet open={menu} onClose={() => setMenu(false)} label={t('menu')}><nav className="menu">{nav}<button type="button" onClick={() => void out()}>{t('signOut')}</button></nav><Language /></Sheet>
