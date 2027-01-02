@@ -1,0 +1,124 @@
+# Topic queue. The author takes the first topic with `status: todo`.
+# Statuses: todo, done (set in the article's own pull request), dropped (with a `note:` line).
+# Search phrases are working phrases: their search volume has not been measured.
+# `proof` lists where the product part of the article is confirmed. Read those files on the day.
+topics:
+  - slug: choose-wedding-photos-for-album
+    status: todo
+    phrase:
+      uk: як вибрати весільні фото для фотокниги
+      pl: jak wybrać zdjęcia ślubne do albumu
+      en: how to choose wedding photos for an album
+    intent: A couple has hundreds of shots and wants a calm way to narrow them down and tell the photographer which ones.
+    proof:
+      - apps/api/src/guest/guest.controller.ts
+      - apps/api/src/studio/moderation.controller.ts
+      - docs/help/guest.md
+
+  - slug: wedding-audio-guest-book
+    status: todo
+    phrase:
+      uk: голосові побажання на весіллі
+      pl: audio księga gości na weselu
+      en: wedding audio guest book
+    intent: A couple wants spoken wishes from guests and asks how to collect them without renting a telephone.
+    proof:
+      - apps/api/src/guest/wishes.controller.ts
+      - apps/web/src/guest/wishes.tsx
+      - config/plans.ts
+
+  - slug: live-photo-slideshow-at-wedding
+    status: todo
+    phrase:
+      uk: слайдшоу фото гостей на весіллі
+      pl: pokaz zdjęć od gości na żywo na weselu
+      en: live photo slideshow at a wedding
+    intent: An organiser wants guest photos on a screen in the room and needs to know what to prepare.
+    proof:
+      - apps/web/src/app/live/[token]/page.tsx
+      - apps/api/src/guest/public.controller.ts
+      - docs/help/photographer.md
+
+  - slug: moderate-guest-photos-at-event
+    status: todo
+    phrase:
+      uk: модерація фото гостей на святі
+      pl: moderacja zdjęć od gości na imprezie
+      en: how to moderate guest photos at an event
+    intent: A host worries that an awkward picture will reach the screen or the shared album.
+    proof:
+      - apps/api/src/studio/moderation.controller.ts
+      - apps/api/src/studio/albums.controller.ts
+      - config/plans.ts
+
+  - slug: find-your-event-photos-by-selfie
+    status: todo
+    phrase:
+      uk: як знайти себе на фото з події за селфі
+      pl: jak znaleźć swoje zdjęcia z wydarzenia po selfie
+      en: find your event photos with a selfie
+    intent: A guest or host wants to know how selfie search works, what the guest agrees to and where it is not available.
+    proof:
+      - apps/api/src/faces/faces.controller.ts
+      - apps/api/src/faces/faces.service.ts
+      - apps/api/src/studio/eu.ts
+      - packages/shared/src/constants.ts
+
+  - slug: location-data-in-shared-photos
+    status: todo
+    phrase:
+      uk: як прибрати геолокацію з фото перед надсиланням
+      pl: jak usunąć lokalizację ze zdjęcia przed udostępnieniem
+      en: remove location data from photos before sharing
+    intent: Someone sharing event photos wants to know whether a picture gives away where it was taken.
+    proof:
+      - apps/api/src/jobs/metadata.ts
+      - apps/api/src/studio/albums.controller.ts
+
+  - slug: lightroom-classic-client-gallery
+    status: todo
+    phrase:
+      uk: як опублікувати фото з Lightroom Classic в онлайн-галерею
+      pl: jak publikować zdjęcia z Lightroom Classic do galerii online
+      en: publish from Lightroom Classic to a client gallery
+    intent: A photographer wants to send edited frames to a client gallery and get the client's picks back into Lightroom.
+    proof:
+      - apps/api/lightroom/plugin/Publish.lua
+      - apps/api/lightroom/plugin/Selection.lua
+      - apps/api/src/studio/lightroom.controller.ts
+
+  - slug: event-photographer-portfolio-page
+    status: todo
+    phrase:
+      uk: сторінка-портфоліо весільного фотографа
+      pl: strona z portfolio fotografa ślubnego
+      en: one page portfolio for a wedding photographer
+    intent: A photographer without a website wants one page to show work and receive booking requests.
+    proof:
+      - apps/api/src/studio/profile.controller.ts
+      - apps/api/src/studio/profile.service.ts
+      - apps/web/src/app/s/[slug]/page.tsx
+
+  - slug: upload-event-photos-weak-signal
+    status: todo
+    phrase:
+      uk: як завантажити фото при слабкому інтернеті
+      pl: jak wysłać zdjęcia przy słabym zasięgu
+      en: upload event photos with a weak signal
+    intent: A guest at a venue with poor reception wants the photos to get through without sending them again.
+    proof:
+      - apps/web/src/lib/uploader.ts
+      - apps/web/src/lib/store.ts
+      - apps/api/src/media/upload.service.ts
+
+  - slug: move-shoot-archive-to-online-gallery
+    status: todo
+    phrase:
+      uk: як перенести фото з Google Диска в онлайн-галерею
+      pl: jak przenieść zdjęcia z Dysku Google do galerii online
+      en: move photos from Google Drive to an online gallery
+    intent: A photographer keeps old shoots in cloud folders and wants them in client galleries without downloading everything.
+    proof:
+      - apps/api/src/media/imports.controller.ts
+      - apps/api/src/media/import-source.ts
+      - docs/help/photographer.md
