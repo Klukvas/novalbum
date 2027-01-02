@@ -49,7 +49,7 @@ export async function startWorkers() {
   ]
   await cron.schedule()
   const health = createServer((_q, res) => { const ok = workers.every((w) => w.isRunning()); res.writeHead(ok ? 200 : 503).end(ok ? 'ok' : 'down') }).listen(env.WORKER_PORT)
-  log.info('workers ready')
+  log.info({ release: env.APP_RELEASE ?? null }, 'workers ready')
   const stop = async () => { health.close(); await Promise.all(workers.map((w) => w.close())); await app.close(); connection.disconnect() }
   return { app, stop }
 }

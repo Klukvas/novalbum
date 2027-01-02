@@ -2,7 +2,7 @@ import 'server-only'
 import { cookies, headers } from 'next/headers'
 import { cache } from 'react'
 import { brand } from '@app/config'
-import { sentryDsn } from '@app/shared/dist/report'
+import { releaseTag, sentryDsn } from '@app/shared/dist/report'
 import type { RuntimeConfig } from './config'
 
 /** Server-side read with the visitor's own cookies and address. */
@@ -22,6 +22,6 @@ export const loadOrNothing = async <T,>(path: string): Promise<{ status: number;
 }
 export const runtimeConfig = (): RuntimeConfig & { facesEnabled: boolean } => ({
   media: process.env.MEDIA_URL ?? 'http://127.0.0.1:9000/media', brand: { ...brand }, turnstile: process.env.TURNSTILE_SITE_KEY || null,
-  sentry: sentryDsn(process.env.SENTRY_DSN_WEB), yearly: process.env.YEARLY_BILLING === 'true', demo: process.env.DEMO_ALBUM_TOKEN || null, fakeBilling: (process.env.BILLING_DRIVER ?? 'fake') === 'fake',
+  sentry: sentryDsn(process.env.SENTRY_DSN_WEB), release: releaseTag(process.env.APP_RELEASE) ?? null, yearly: process.env.YEARLY_BILLING === 'true', demo: process.env.DEMO_ALBUM_TOKEN || null, fakeBilling: (process.env.BILLING_DRIVER ?? 'fake') === 'fake',
   legal: process.env.LEGAL_PUBLISHED === 'true', termsVersion: process.env.LEGAL_PUBLISHED === 'true' ? process.env.LEGAL_DATE : undefined, facesEnabled: process.env.FACES_ENABLED === 'true', facesEu: process.env.FACES_EU_ENABLED === 'true',
 })

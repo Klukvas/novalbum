@@ -219,6 +219,19 @@ Compose подставляет значения из закрытого файл
 3. В обоих проектах Sentry: хранение IP-адресов выключено, стандартные фильтры данных (default scrubbers) включены, Allowed Domains остаются `*`, потому что у студий свои домены.
 4. `scripts/github-env.sh SENTRY_DSN SENTRY_DSN_WEB`, затем выкатка: следующий пуш в `main` или Actions → Rollback с текущим тегом.
 
+#### Карты кода браузера
+
+Сборка пишет source maps, но в образ web они не попадают (ни `*.map`, ни ссылок `sourceMappingURL`). CI после сборки образов отдаёт их только в Sentry, с `release` = тег образа (`scripts/upload-sourcemaps.sh`). Без токена шаг пишет одну строку «upload skipped», сбой отправки остаётся предупреждением и выкатку не останавливает.
+
+| Имя | Где в GitHub | Значение |
+| --- | --- | --- |
+| `SENTRY_AUTH_TOKEN` | секрет **репозитория** (Settings → Secrets and variables → Actions → Repository secrets) | токен организации: Sentry → Settings → Organization Tokens (Auth Tokens), права `org:ci`, уже их нет. Если только личный токен, то один `project:releases` |
+| `SENTRY_ORG` | переменная репозитория | slug организации |
+| `SENTRY_PROJECT_WEB` | переменная репозитория | slug проекта Browser (того, чей DSN в `SENTRY_DSN_WEB`) |
+| `SENTRY_URL` | переменная репозитория, можно не задавать | токен организации сам знает свой регион. Для личного токена в регионе EU: `https://de.sentry.io/` |
+
+Именно репозиторий, а не окружение `production`: задача сборки образов к окружению не привязана и его секретов не видит. `scripts/github-env.sh` эти имена не сохраняет (он пишет только в `production` и только имена из `.env.example` и `env-prod.spec`), поэтому так: `gh secret set SENTRY_AUTH_TOKEN` (значение вводится скрытно), `gh variable set SENTRY_ORG --body <slug>`, `gh variable set SENTRY_PROJECT_WEB --body <slug>`. На сервер токен не уходит: `scripts/env-render.py` берёт только свои имена и в каждой выкатке пишет «left out: SENTRY_AUTH_TOKEN, …», это нормально.
+
 ### Metrilark
 
 Подсчёт посещений публичных страниц. Сейчас молчит: `LEGAL_PUBLISHED=false`. Код включает его, только когда выполнены все три условия:
@@ -241,6 +254,8 @@ Compose подставляет значения из закрытого файл
 | Переменная | Где | Назначение |
 | --- | --- | --- |
 | `TAG` | Compose, драйвер, репетиция | тег образов из 12 знаков коммита |
+| `APP_RELEASE` | Compose → api, worker, web, faces | тот же `TAG` во время работы: поле `release` в Sentry и строка запуска API. Не настройка, в `.env.prod` не входит. Другой вид значения считается пустым |
+| `STATUS_ROOT`, `STATUS_PROJECT`, `STATUS_PROC`, `STATUS_TIMEOUT` | `scripts/server-status.sh` | только для проверки скрипта на своём стенде |
 | `IMAGE_PREFIX`, `PG_TAG` | compose, `_prod.sh` | откуда образы и тег образа базы; ставит GitHub Actions, на сервере хранит `images.json` поколения |
 | `TEST_JOBS` | `scripts/test.sh` | сколько частей тестов сразу |
 | `ENV_FILE` | `scripts/_prod.sh` | путь к файлу выбранного поколения |

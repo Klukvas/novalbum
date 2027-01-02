@@ -7,6 +7,8 @@ const config: NextConfig = {
   outputFileTracingRoot: join(import.meta.dirname, '../..'),
   turbopack: { root: join(import.meta.dirname, '../..') },
   poweredByHeader: false,
+  // Maps are written for Sentry only: the web image is built without them (infra/node.Dockerfile, scripts/upload-sourcemaps.sh).
+  productionBrowserSourceMaps: true,
   experimental: { globalNotFound: true, inlineCss: true },
   images: { unoptimized: true },
   // In production the edge proxy sends /api straight to the API; this keeps one origin locally too.

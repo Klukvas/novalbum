@@ -1,5 +1,6 @@
 # Production on one server.
 # Usage: scripts/deploy.sh. Values come from infra/.env.prod, which every rollout writes from the GitHub environment production.
+# APP_RELEASE is not a setting: it is the image tag that runs, for error reports.
 name: qr-album
 x-app: &app
   restart: unless-stopped
@@ -42,6 +43,7 @@ x-shared: &shared
   CLOUDFLARE_ZONE_ID: ${CLOUDFLARE_ZONE_ID:-}
   CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:?required}
   SENTRY_DSN: ${SENTRY_DSN:-}
+  APP_RELEASE: ${TAG:-}
   LOG_LEVEL: ${LOG_LEVEL:-}
 x-api: &api
   <<: [*shared, *brand]
@@ -120,6 +122,7 @@ services:
       S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:?required}
       S3_PATH_STYLE: ${S3_PATH_STYLE:-}
       SENTRY_DSN_WEB: ${SENTRY_DSN_WEB:-}
+      APP_RELEASE: ${TAG:-}
       METRILARK_KEY: ${METRILARK_KEY:-}
       YEARLY_BILLING: ${YEARLY_BILLING:-}
       BILLING_DRIVER: ${BILLING_DRIVER:?required}
@@ -158,6 +161,7 @@ services:
     environment:
       FACES_TOKEN: ${FACES_TOKEN:?required}
       SENTRY_DSN: ${SENTRY_DSN:-}
+      APP_RELEASE: ${TAG:-}
       FACE_MIN_SCORE: "0.8"
       FACE_MIN_SIZE: "32"
       ORT_THREADS: "1"
