@@ -105,8 +105,8 @@ export class ErrorFilter implements ExceptionFilter {
     const type = (err as { type?: string })?.type
     if (type === 'entity.too.large') { res.status(413).json({ error: 'too_large' }); return }
     if (type === 'entity.parse.failed') { res.status(400).json({ error: 'invalid_input' }); return }
-    capture(err, { path: req.route?.path, method: req.method })
-    res.status(500).json({ error: 'server_error' })
+    const ref = capture(err, { path: req.route?.path, method: req.method })
+    res.status(500).json({ error: 'server_error', ref })
   }
 }
 /** BigInt byte counters are far below 2^53, so plain numbers are safe on the wire. */

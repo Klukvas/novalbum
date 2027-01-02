@@ -1,6 +1,6 @@
 import { resolve } from 'node:path'
 import { z } from 'zod'
-import { sentryDsn } from '@app/shared'
+import { releaseTag, sentryDsn } from '@app/shared'
 
 const bool = z.enum(['true', 'false']).default('false').transform((v) => v === 'true')
 const optional = z.string().optional().transform((v) => v || undefined)
@@ -72,6 +72,8 @@ const schema = z.object({
   CLOUDFLARE_API_TOKEN: optional,
   /** A malformed value counts as empty, so it never reaches the SDK. */
   SENTRY_DSN: z.string().optional().transform((v) => sentryDsn(v) ?? undefined),
+  /** The image tag that runs, handed over by Compose. Any other shape counts as none. */
+  APP_RELEASE: z.string().optional().transform((v) => releaseTag(v)),
   METRICS_TOKEN: optional,
   IMAGE_CONCURRENCY: positiveInt.default(4),
   VIDEO_CONCURRENCY: positiveInt.default(1),

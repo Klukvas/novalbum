@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { fromOwnScript, scrubEvent, scrubText, sentryDsn } from './report'
+import { errorRef, fromOwnScript, REF, refFromDigest, releaseTag, scrubEvent, scrubText, sentryDsn } from './report'
 
 const TOKEN = 'Qx7vN2kLm9PzR4tW', SHORT = 'aB3dE6gH9jK2', INVITE = 'iNv1t3AbCdEfGhIjKlMnOpQrStUvWxYz', RESET = 'rEs3tAbCdEfGhIjKlMnOpQrStUvWxYz0'
 const EMAIL = 'canary.person@example.test', NAME = 'Canary Person', IP = '203.0.113.77', IP6 = '2001:db8::77'
@@ -110,6 +110,41 @@ test('a browser event keeps script paths of the site only', () => {
   clean(out)
 })
 
+test('a script of the site carries what Sentry needs to apply its map, and nothing of the page', () => {
+  const site = 'https://studio-olena.example'
+  const browser = {
+    event_id: 'b'.repeat(32), platform: 'javascript', level: 'error', release: '0123456789ab', dist: TOKEN,
+    request: { url: `${site}/a/${TOKEN}?i=${INVITE}`, headers: { Referer: `${site}/a/${TOKEN}` } },
+    debug_meta: { images: [{ type: 'sourcemap', code_file: `${site}/a/${TOKEN}`, debug_id: 'c'.repeat(32) }] },
+    exception: { values: [{ type: 'TypeError', value: 'x is undefined', mechanism: { type: 'onerror', handled: false }, stacktrace: { frames: [
+      { filename: `${site}/_next/static/chunks/022v_j6zwaanb.js?dpl=${TOKEN}#${INVITE}`, abs_path: `${site}/a/${TOKEN}?i=${INVITE}`, function: 'onClick', lineno: 1, colno: 2045, in_app: true },
+      { filename: `${site}/a/${TOKEN}?i=${INVITE}`, abs_path: `${site}/a/${TOKEN}`, function: 'inline', lineno: 3, colno: 1 },
+      { filename: `${site}/_next/image?url=%2Fa%2F${TOKEN}`, function: 'img', lineno: 1, colno: 1 },
+      { filename: `${site}/_next/static/css/0a1b2c3d4e5f6.css`, function: 'css', lineno: 1, colno: 1 },
+      { filename: `${site}/_next/data/${TOKEN}/a.json`, function: 'data', lineno: 1, colno: 1 },
+    ] } }] },
+  }
+  const out: { exception: { values: { stacktrace: { frames: { abs_path: string }[] } }[] } } = JSON.parse(JSON.stringify(scrubEvent(browser)))
+  assert.deepEqual(out, {
+    event_id: 'b'.repeat(32), platform: 'javascript', level: 'error', release: '0123456789ab',
+    exception: { values: [{ type: 'TypeError', value: 'x is undefined', mechanism: { type: 'onerror', handled: false }, stacktrace: { frames: [
+      { filename: '/_next/static/chunks/022v_j6zwaanb.js', abs_path: 'app:///_next/static/chunks/022v_j6zwaanb.js', function: 'onClick', lineno: 1, colno: 2045, in_app: true },
+      { filename: '[other]', function: 'inline', lineno: 3, colno: 1 },
+      { filename: '[other]', function: 'img', lineno: 1, colno: 1 },
+      { filename: '/_next/static/css/0a1b2c3d4e5f6.css', function: 'css', lineno: 1, colno: 1 },
+      { filename: '[other]', function: 'data', lineno: 1, colno: 1 },
+    ] } }] },
+  })
+  clean(out)
+  // Sentry looks a frame up by its abs_path and by `~` plus the path of that URL; the upload names files `~/_next/static/<path in .next/static>`.
+  const abs = out.exception.values[0]!.stacktrace.frames[0]!.abs_path
+  assert.equal(`~${new URL(abs).pathname}`, '~/_next/static/chunks/022v_j6zwaanb.js')
+  assert.equal(new URL(abs).host, '')
+  // A server frame never gets one.
+  const server = scrubEvent({ exception: { values: [{ stacktrace: { frames: [{ filename: '/app/apps/api/dist/main.js', abs_path: '/app/apps/api/dist/main.js' }] } }] } }, { root: '/app' })
+  assert.equal(server.exception?.values[0]?.stacktrace?.frames[0]?.abs_path, undefined)
+})
+
 test('rubbish in, an empty event out', () => {
   for (const v of [null, undefined, 'x', 1, [], { exception: { values: 'x' }, tags: [], contexts: 'x', sdk: 1 }]) assert.deepEqual(JSON.parse(JSON.stringify(scrubEvent(v))), {})
   assert.deepEqual(scrubEvent({ tags: { route: `/api/guest/${TOKEN}`, method: 'GET', job: IP } }).tags, { method: 'GET' })
@@ -140,4 +175,29 @@ test('a rejection counts as ours only by a stack frame of our scripts', () => {
   ]
   for (const [stack, message] of no) assert.equal(fromOwnScript(err(stack, message), site), false, String(stack))
   for (const v of [null, 'x', { stack: `at f (${ours}:1:2)`, message: '' }]) assert.equal(fromOwnScript(v, site), false)
+})
+
+test('an error number is 8 characters without look-alikes, random each time', () => {
+  const seen = new Set<string>()
+  for (let i = 0; i < 2000; i++) { const r = errorRef(); assert.match(r, REF); assert.doesNotMatch(r, /[01OIL]/); seen.add(r) }
+  assert.equal(seen.size, 2000)
+  const counts = new Map<string, number>()
+  for (let i = 0; i < 3000; i++) for (const c of errorRef()) counts.set(c, (counts.get(c) ?? 0) + 1)
+  assert.equal(counts.size, 31)
+  for (const n of counts.values()) assert.ok(n > 500 && n < 1050, String(n))
+})
+
+test('a server crash gets the same number from its digest on both sides', () => {
+  assert.equal(refFromDigest('2338285423'), refFromDigest('2338285423'))
+  assert.notEqual(refFromDigest('2338285423'), refFromDigest('2338285424'))
+  for (const d of ['', '1', '2338285423', 'x'.repeat(200)]) assert.match(refFromDigest(d), REF)
+})
+
+test('release and error number pass only in their exact shape', () => {
+  assert.equal(releaseTag('4d1aa2a1b2c3'), '4d1aa2a1b2c3')
+  for (const v of [undefined, null, '', 'latest', 'rehearsal', '4D1AA2A1B2C3', '4d1aa2a1b2c', '4d1aa2a1b2c3d', ' 4d1aa2a1b2c3']) assert.equal(releaseTag(v), undefined, String(v))
+  const out = scrubEvent({ release: '4d1aa2a1b2c3', tags: { ref: 'K7QXM4PA', route: '/api/x' } })
+  assert.deepEqual(JSON.parse(JSON.stringify(out)), { release: '4d1aa2a1b2c3', tags: { route: '/api/x', ref: 'K7QXM4PA' } })
+  for (const ref of ['K7QXM4P0', 'k7qxm4pa', 'K7QXM4PAB', TOKEN, EMAIL, 1]) assert.equal(scrubEvent({ tags: { ref } }).tags, undefined, String(ref))
+  for (const release of [`abc-${TOKEN}`, EMAIL, 'latest']) assert.equal(scrubEvent({ release }).release, undefined)
 })

@@ -17,7 +17,7 @@ from test_env_render import ROOT, SCRIPTS, CREEM_PRODUCTS, GENERATED, Case, fake
 BRAND = set("NEXT_PUBLIC_BRAND_" + k for k in "NAME DOMAIN SUPPORT_EMAIL ABUSE_EMAIL LEGAL_ENTITY".split())
 COMMON = set("""NODE_ENV DATABASE_URL REDIS_URL APP_URL MEDIA_URL FACES_URL FACES_TOKEN FACE_THRESHOLD FACES_ENABLED FACES_EU_ENABLED
 BILLING_DRIVER CREEM_API_KEY CREEM_LIVE CREEM_PRODUCTS GOOGLE_API_KEY CLOUDFLARE_ZONE_ID CLOUDFLARE_API_TOKEN
-SENTRY_DSN LOG_LEVEL S3_ENDPOINT S3_PUBLIC_ENDPOINT S3_REGION S3_ACCESS_KEY S3_SECRET_KEY S3_PATH_STYLE
+SENTRY_DSN APP_RELEASE LOG_LEVEL S3_ENDPOINT S3_PUBLIC_ENDPOINT S3_REGION S3_ACCESS_KEY S3_SECRET_KEY S3_PATH_STYLE
 S3_BUCKET_ORIGINALS S3_BUCKET_MEDIA S3_BUCKET_ARCHIVE MEDIA_S3_ENDPOINT MEDIA_S3_REGION MEDIA_S3_ACCESS_KEY
 MEDIA_S3_SECRET_KEY""".split())
 API = COMMON | BRAND | set("""PORT APP_SECRET TRUST_PROXY METRICS_TOKEN TURNSTILE_SECRET
@@ -27,10 +27,10 @@ IMAGE_CONCURRENCY VIDEO_CONCURRENCY IMPORT_MAX_GB ARCHIVE_DRIVER ARCHIVE_MONTHS"
 INPUTS = {
     "api": API, "worker": WORKER,
     "web": BRAND | set("""NODE_ENV PORT HOSTNAME API_URL APP_URL MEDIA_URL S3_PUBLIC_ENDPOINT S3_PATH_STYLE
-        SENTRY_DSN_WEB TURNSTILE_SITE_KEY YEARLY_BILLING BILLING_DRIVER FACES_ENABLED FACES_EU_ENABLED ARCHIVE_MONTHS
+        SENTRY_DSN_WEB APP_RELEASE TURNSTILE_SITE_KEY YEARLY_BILLING BILLING_DRIVER FACES_ENABLED FACES_EU_ENABLED ARCHIVE_MONTHS
         LEGAL_PUBLISHED LEGAL_ADDRESS LEGAL_DATE DEMO_ALBUM_TOKEN GOOGLE_SITE_VERIFICATION
         BING_SITE_VERIFICATION INDEXNOW_KEY METRILARK_KEY""".split()),
-    "faces": {"FACES_TOKEN", "SENTRY_DSN", "FACE_MIN_SCORE", "FACE_MIN_SIZE", "ORT_THREADS"},
+    "faces": {"FACES_TOKEN", "SENTRY_DSN", "APP_RELEASE", "FACE_MIN_SCORE", "FACE_MIN_SIZE", "ORT_THREADS"},
     "migrate": {"DATABASE_URL", "NODE_ENV"}, "caddy": {"APP_HOST", "ACME_EMAIL"},
     "products": {"CREEM_API_KEY", "NEXT_PUBLIC_BRAND_NAME", "YEARLY_BILLING"},
     "preflight": API | WORKER | set("""APP_HOST POSTGRES_PASSWORD BACKUP_PASSPHRASE BACKUP_PING_URL
@@ -38,7 +38,8 @@ INPUTS = {
         TURNSTILE_SITE_KEY LEGAL_PUBLISHED LEGAL_ADDRESS LEGAL_DATE""".split()),
 }
 FIXED = dict(NODE_ENV="production", FACES_URL="http://faces:8100", WORKER_PORT="4001",
-             HOSTNAME="0.0.0.0", API_URL="http://api:4000", FACE_MIN_SCORE="0.8", FACE_MIN_SIZE="32", ORT_THREADS="1")
+             HOSTNAME="0.0.0.0", API_URL="http://api:4000", FACE_MIN_SCORE="0.8", FACE_MIN_SIZE="32", ORT_THREADS="1",
+             APP_RELEASE="abcdef123456")
 
 
 class ServiceTest(Case):
@@ -100,7 +101,7 @@ class ServiceTest(Case):
             cmd = ["docker", "compose", "--env-file", str(path), "-f", ROOT / "infra/docker-compose.prod.yml",
                    "--profile", "tools", "config", "--format", "json"]
             def render():
-                return subprocess.run(cmd, capture_output=True, env=dict(PATH=os.environ["PATH"], HOME=os.environ["HOME"], APP_ENV_FILE=str(path)))
+                return subprocess.run(cmd, capture_output=True, env=dict(PATH=os.environ["PATH"], HOME=os.environ["HOME"], APP_ENV_FILE=str(path), TAG=FIXED["APP_RELEASE"]))
             result = render()
             self.assertEqual(result.returncode, 0)
             services = json.loads(result.stdout)["services"]
@@ -134,6 +135,63 @@ class ServiceTest(Case):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn(b"FACES_TOKEN", result.stderr)
             self.assertNotIn(b"FAKESECRET", result.stderr)
+
+    def test_release_variable_both_ways(self):
+        # The image tag reaches the apps at run time. A generation from before it has none, and each
+        # generation checks its containers against its own Compose file, so a rollout and a rollback pass.
+        import runpy
+        import types
+        from release_checks import environment, settings, tool_service
+        driver = runpy.run_path(str(SCRIPTS / "release-driver.py"))
+        Stop = driver["Stop"]
+        path = self.tmp / "settings"
+        self.assertEqual(self.render("--out", str(path), secrets=secrets(), variables=variables("local.test")).returncode, 0)
+        values = settings(path.read_bytes())
+        new_text = (ROOT / "infra/docker-compose.prod.yml").read_text()
+        old_text = "".join(line for line in new_text.splitlines(True) if "APP_RELEASE" not in line)
+        self.assertEqual(new_text.count("APP_RELEASE: ${TAG:-}"), 3)
+
+        def render(text, tag):
+            file = self.tmp / ("compose-" + tag + ".yml")
+            file.write_text(text)
+            result = subprocess.run(["docker", "compose", "--project-directory", ROOT / "infra", "--env-file", str(path), "-f", file,
+                                     "--profile", "tools", "config", "--format", "json"], capture_output=True,
+                                    env=dict(PATH=os.environ["PATH"], HOME=os.environ["HOME"], APP_ENV_FILE=str(path), TAG=tag,
+                                             IMAGE_PREFIX=PREFIX, PG_TAG=PG))
+            self.assertEqual(result.returncode, 0)
+            return json.loads(result.stdout)
+
+        new, old = render(new_text, TAG), render(old_text, OLD)
+        for name in ("api", "worker", "web", "faces", "preflight"):
+            self.assertEqual(environment(new["services"][name], values)["APP_RELEASE"], TAG)
+            self.assertNotIn("APP_RELEASE", environment(old["services"][name], values))
+        for name in (*INFRA, "caddy", "migrate", "products"):
+            self.assertNotIn("APP_RELEASE", new["services"][name].get("environment") or {})
+        for config in (new, old):
+            self.assertEqual(tool_service("offline", config["services"], values), "preflight")
+
+        def verify(config, tag, service, env):
+            refs = driver["references"](dict(TAG=tag, IMAGE_PREFIX=PREFIX, PG_TAG=PG))
+            gen = types.SimpleNamespace(config=config, refs=refs, values=values, imported=False, caddy=None,
+                                        ids={s: "id-" + r for s, r in refs.items()},
+                                        images={r: {"Config": {"Env": ["DEFAULT=ok"]}} for r in refs.values()})
+            item = dict(Id=service, Image=gen.ids[service], Mounts=[], State=dict(Running=True, Health=dict(Status="healthy")),
+                        Config=dict(Image=refs[service], Env=["DEFAULT=ok"] + [k + "=" + v for k, v in env.items()]))
+            with patch.dict(driver["checks"], effective=lambda *a: None, mounts=lambda *a: None):
+                driver["Generation"].verify_container(gen, service, item)
+
+        for service in APPS:
+            fresh = environment(new["services"][service], values)
+            before = environment(old["services"][service], values)
+            verify(new, TAG, service, fresh)
+            verify(old, OLD, service, before)
+            # A container of the other generation is recreated, never taken for this one.
+            with self.assertRaisesRegex(Stop, service + " environment differs: APP_RELEASE"):
+                verify(new, TAG, service, before)
+            with self.assertRaisesRegex(Stop, service + " environment differs: APP_RELEASE"):
+                verify(old, OLD, service, dict(before, APP_RELEASE=TAG))
+            with self.assertRaisesRegex(Stop, service + " environment differs: APP_RELEASE"):
+                verify(new, TAG, service, dict(fresh, APP_RELEASE=OLD))
 
 
 class ContextTest(Case):

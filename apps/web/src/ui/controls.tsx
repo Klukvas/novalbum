@@ -2,7 +2,7 @@
 import { TriangleAlert } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react'
-import { errorCode } from '@/lib/api'
+import { errorCode, errorRef } from '@/lib/api'
 import { CONFIRM_DELAY, confirmStep } from '@/lib/confirm'
 
 export const Alert = ({ children }: { children: ReactNode }) => <p className="msg" role="alert"><TriangleAlert size={16} strokeWidth={1.5} aria-hidden /><span>{children}</span></p>
@@ -23,10 +23,13 @@ export function Select({ label, hint, children, ...p }: FieldProps & ComponentPr
 export const Check = ({ children, type = 'checkbox', ...p }: ComponentProps<'input'>) => <label className="check"><input type={type} {...p} /><span>{children}</span></label>
 export const Switch = ({ label, hint, ...p }: { label: string; hint?: ReactNode } & ComponentProps<'input'>) => <label className="switch"><span className="stack-s" style={{ gap: 2 }}><span>{label}</span>{hint && <span className="t-s mute">{hint}</span>}</span><input type="checkbox" role="switch" {...p} /></label>
 
-/** Turns an API error into advice in the reader's language. */
+/** Turns an API error into advice in the reader's language, with the error number when the API gave one. */
 export function useErrorText() {
-  const t = useTranslations('errors')
-  return useCallback((e: unknown) => { const code = typeof e === 'string' ? e : errorCode(e); const known = code as Parameters<typeof t>[0]; return t.has(known) ? t(known) : t('server_error') }, [t])
+  const t = useTranslations('errors'), tc = useTranslations('common')
+  return useCallback((e: unknown) => {
+    const code = typeof e === 'string' ? e : errorCode(e), known = code as Parameters<typeof t>[0], text = t.has(known) ? t(known) : t('server_error'), ref = errorRef(e)
+    return ref ? `${text} ${tc('errorRef', { ref })}` : text
+  }, [t, tc])
 }
 /** Runs an async action once at a time and keeps its error text. */
 export function useAction() {

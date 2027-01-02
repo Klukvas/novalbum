@@ -14,7 +14,7 @@
 
 После начала окончательного удаления аккаунта запросы на изменение данных через Studio и по ключу Lightroom получают 409 `deletion_started`. Чтение данных аккаунта и выход остаются доступны. Альбомы уже отмечены удалёнными, поэтому гостевые загрузки получают 404 `not_found`.
 
-Везде возможны: 400 `invalid_input` (с `fields`) или `bad_request`, 403 `bad_origin` (не GET), 413 `too_large`, 500 `server_error`. Превышение лимита: 429 `rate_limited` с `retryAfter` и заголовком `Retry-After`. Ошибки guard в таблицах не повторяются. «-» в колонке тела: тела нет.
+Везде возможны: 400 `invalid_input` (с `fields`) или `bad_request`, 403 `bad_origin` (не GET), 413 `too_large`, 500 `server_error` с `ref`: номер ошибки из 8 знаков, тот же в строке лога и в теге Sentry `ref`. Превышение лимита: 429 `rate_limited` с `retryAfter` и заголовком `Retry-After`. Ошибки guard в таблицах не повторяются. «-» в колонке тела: тела нет.
 
 ## health (`health.controller.ts`)
 

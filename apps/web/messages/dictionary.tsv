@@ -14,6 +14,7 @@ common.approve	Опублікувати	Opublikuj	Publish
 common.copy	Копіювати	Kopiuj	Copy
 common.copied	Посилання скопійовано	Link skopiowany	Link copied
 common.retry	Спробувати ще раз	Spróbuj ponownie	Try again
+common.errorRef	Номер помилки: {ref}	Numer błędu: {ref}	Error number: {ref}
 common.done	Готово	Gotowe	Done
 common.email	E-mail	E-mail	Email
 common.name	Ім’я	Imię	Name

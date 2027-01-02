@@ -15,6 +15,7 @@
   "copy": "Kopiuj",
   "copied": "Link skopiowany",
   "retry": "Spróbuj ponownie",
+  "errorRef": "Numer błędu: {ref}",
   "done": "Gotowe",
   "email": "E-mail",
   "name": "Imię",

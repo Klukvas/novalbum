@@ -15,7 +15,7 @@ EMAIL = "canary.person@example.test"
 IP = "203.0.113.77"
 COOKIE = "sid=s%3AsIdVaLuE0123.SiGn; g_Qx7vN2kLm9=gUeStVaLuE42"
 CANARIES = [TOKEN, EMAIL, "canary.person", IP, "sIdVaLuE", "gUeStVaLuE", "Olena", "Kovalenko", "Qx7vN2kLm9", "studio-olena.example", "FACEBYTES"]
-EVENT_KEYS = {"event_id", "timestamp", "platform", "level", "environment", "server_name", "sdk", "contexts", "exception"}
+EVENT_KEYS = {"event_id", "timestamp", "platform", "level", "environment", "server_name", "release", "sdk", "contexts", "exception"}
 HEX = "ab" * 16
 
 CHILD = f"""
@@ -82,9 +82,9 @@ def ingest():
     server.shutdown()
 
 
-def run(mode: str, dsn: str) -> subprocess.CompletedProcess:
+def run(mode: str, dsn: str, release: str = "") -> subprocess.CompletedProcess:
     return subprocess.run([sys.executable, "-c", CHILD, mode], capture_output=True, text=True, timeout=60,
-                          env={"PATH": "/usr/bin:/bin", "SENTRY_DSN": dsn, "FACES_TOKEN": TOKEN})
+                          env={"PATH": "/usr/bin:/bin", "SENTRY_DSN": dsn, "FACES_TOKEN": TOKEN, "APP_RELEASE": release})
 
 
 def test_error_report_holds_the_type_and_place_only(ingest) -> None:
@@ -123,3 +123,17 @@ def test_same_error_raised_8_times_sends_5_events(ingest) -> None:
     proc = run("repeat", dsn)
     assert proc.returncode == 0, proc.stderr
     assert len(bodies) == 5
+
+
+@pytest.mark.parametrize(("release", "expected"), [("4d1aa2a1b2c3", "4d1aa2a1b2c3"), ("", None), ("latest", None), ("4D1AA2A1B2C3", None), (f"4d1aa2a1b2c3 {EMAIL}", None)])
+def test_release_is_the_image_tag_or_nothing(ingest, release: str, expected: str | None) -> None:
+    dsn, bodies = ingest
+    proc = run("request", dsn, release)
+    assert proc.returncode == 0, proc.stderr
+    assert len(bodies) == 1
+    for canary in CANARIES:
+        assert canary not in bodies[0], canary
+    event = json.loads(bodies[0].splitlines()[2])
+    assert set(event) <= EVENT_KEYS
+    assert event.get("release") == expected
+

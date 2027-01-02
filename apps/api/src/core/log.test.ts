@@ -11,7 +11,7 @@ const TOKEN = 'Qx7vN2kLm9PzR4tW', INVITE = 'iNv1t3AbCdEfGhIjKlMnOpQrStUvWxYz', E
 const COOKIE = `sid=s%3AsIdVaLuE0123456789.SiGn; g_${TOKEN.slice(0, 10)}=gUeStVaLuE42; p_${TOKEN.slice(0, 10)}=PiNvAlUe77`
 const PRESIGNED = 'https://s3.eu-central.example/originals/a/clx1abc2def/o/clx3ghi4jkl?X-Amz-Signature=CANARYSIG'
 const CANARIES = [TOKEN, TOKEN.slice(0, 10), INVITE, EMAIL, 'canary.person', IP, 'sIdVaLuE', 'gUeStVaLuE', 'PiNvAlUe', 'CANARYSIG', 'clx1abc2def', 'NESTEDCANARY', 'reset-5f2a', 'studio-olena.example', 'Olena Kovalenko']
-const EVENT_KEYS = ['event_id', 'timestamp', 'platform', 'level', 'environment', 'server_name', 'sdk', 'exception', 'message', 'tags', 'contexts']
+const EVENT_KEYS = ['event_id', 'timestamp', 'platform', 'level', 'environment', 'server_name', 'release', 'sdk', 'exception', 'message', 'tags', 'contexts']
 const hex = 'ab'.repeat(16)
 
 let ingest: Server, port = 0, dir = ''
@@ -36,7 +36,7 @@ const run = (name: string, env: Record<string, string>, body: string) => {
   const file = join(dir, `${name}.js`)
   writeFileSync(file, `
 const fs = require('node:fs'), swc = require(${JSON.stringify(require.resolve('@swc/core'))})
-require.extensions['.ts'] = (m, f) => m._compile(swc.transformSync(fs.readFileSync(f, 'utf8'), { filename: f, module: { type: 'commonjs' }, jsc: { parser: { syntax: 'typescript' }, target: 'es2022' } }).code, f)
+require.extensions['.ts'] = (m, f) => m._compile(swc.transformSync(fs.readFileSync(f, 'utf8'), { filename: f, module: { type: 'commonjs' }, jsc: { parser: { syntax: 'typescript', decorators: true }, transform: { legacyDecorator: true, decoratorMetadata: true }, target: 'es2022' } }).code, f)
 const { capture } = require(${JSON.stringify(join(__dirname, 'log.ts'))})
 const Sentry = require(${JSON.stringify(require.resolve('@sentry/node'))}), http = require('node:http')
 ${body}`)
@@ -157,4 +157,54 @@ Sentry.flush(5000).then(() => Sentry.close(2000))`)
   expect(code, out).toBe(0)
   await new Promise((ok) => setTimeout(ok, 200))
   expect(envelopes().filter((e) => e.items.some((i) => i.type === 'event'))).toHaveLength(5)
+})
+
+const REF = /^[2-9A-HJKMNP-Z]{8}$/
+const lines = (out: string) => out.split('\n').filter((l) => l.startsWith('{')).map((l) => JSON.parse(l) as Record<string, unknown>)
+
+test('an unexpected error answers, logs and reports the same number, with the release', async () => {
+  const { code, out } = await run('main', { NODE_ENV: 'development', LOG_LEVEL: 'info', APP_RELEASE: '4d1aa2a1b2c3', SENTRY_DSN: `http://${hex}@127.0.0.1:${port}/1` }, `
+const { ErrorFilter } = require(${JSON.stringify(join(__dirname, 'http.ts'))}), { AppError } = require(${JSON.stringify(join(__dirname, 'errors.ts'))})
+const answer = (err, path) => {
+  const res = { headersSent: false, setHeader() {}, status(s) { this.code = s; return this }, json(b) { this.body = b; return this } }
+  const req = { method: 'POST', route: { path }, cookies: { sid: 'sIdVaLuE' } }
+  new ErrorFilter().catch(err, { switchToHttp: () => ({ getResponse: () => res, getRequest: () => req }) })
+  return { status: res.code, body: res.body }
+}
+const a = answer(new Error('mail to ${EMAIL} failed'), '/api/guest/:token/join')
+const b = answer(new AppError(404, 'not_found'), '/api/guest/:token/join')
+Sentry.flush(5000).then(() => { console.log(JSON.stringify({ a, b })); return Sentry.close(2000) })`)
+  expect(code, out).toBe(0)
+  const { a, b } = JSON.parse(out.trim().split('\n').at(-1)!) as { a: { status: number; body: { error: string; ref: string } }; b: { status: number; body: Record<string, unknown> } }
+  expect(a.status).toBe(500)
+  expect(a.body.error).toBe('server_error')
+  expect(a.body.ref).toMatch(REF)
+  expect(b).toEqual({ status: 404, body: { error: 'not_found' } })
+  const logged = lines(out).filter((l) => l.msg === 'unexpected error')
+  expect(logged).toHaveLength(1)
+  expect(logged[0]).toMatchObject({ ref: a.body.ref, path: '/api/guest/:token/join', method: 'POST' })
+  const sent = envelopes()
+  expect(sent).toHaveLength(1)
+  noCanary(sent[0]!.raw)
+  const event = sent[0]!.items[0]!.payload as { release: string; tags: Record<string, string> }
+  expect(event.release).toBe('4d1aa2a1b2c3')
+  expect(event.tags).toEqual({ route: '/api/guest/:token/join', method: 'POST', ref: a.body.ref })
+})
+
+test('a worker job failure logs and reports its number; a malformed release is left out', async () => {
+  for (const APP_RELEASE of ['', 'latest', '4D1AA2A1B2C3', `4d1aa2a1b2c3 ${EMAIL}`]) {
+    const { code, out } = await run('worker', { NODE_ENV: 'development', LOG_LEVEL: 'info', APP_RELEASE, SENTRY_DSN: `http://${hex}@127.0.0.1:${port}/1` }, `
+const ref = capture(new Error('job failed'), { queue: 'photos', job: 'process', id: '42' })
+Sentry.flush(5000).then(() => { console.log(JSON.stringify({ ref })); return Sentry.close(2000) })`)
+    expect(code, out).toBe(0)
+    const { ref } = JSON.parse(out.trim().split('\n').at(-1)!) as { ref: string }
+    expect(ref).toMatch(REF)
+    expect(lines(out).find((l) => l.msg === 'unexpected error')).toMatchObject({ ref, queue: 'photos', job: 'process' })
+    const sent = envelopes()
+    expect(sent).toHaveLength(1)
+    noCanary(sent[0]!.raw)
+    const event = sent[0]!.items[0]!.payload as { release?: string; tags: Record<string, string> }
+    expect(event.release).toBeUndefined()
+    expect(event.tags).toEqual({ queue: 'photos', job: 'process', ref })
+  }
 })

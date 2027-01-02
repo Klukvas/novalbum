@@ -17,6 +17,8 @@ part api-guests env TEST_SLOT=10 pnpm --filter @app/api exec vitest run test/gue
 part api-records env TEST_SLOT=11 pnpm --filter @app/api exec vitest run test/records.test.ts test/clean-records.test.ts
 part env python3 scripts/test_env_render.py
 part release python3 scripts/test_release.py
+part status python3 scripts/test_server_status.py
+part sourcemaps python3 scripts/test_upload_sourcemaps.py
 part faces bash -c 'cd services/faces && .venv/bin/python -m pytest -q'
 bad=0
 for i in "${!pids[@]}"; do if wait "${pids[$i]}"; then echo "pass ${names[$i]}: $(grep -E 'Tests |passed' "$out/${names[$i]}" | tail -1)"; else bad=1; echo "FAIL ${names[$i]}"; tail -60 "$out/${names[$i]}"; fi; done

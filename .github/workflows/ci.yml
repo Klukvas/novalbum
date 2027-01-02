@@ -73,6 +73,18 @@ jobs:
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           for i in web api faces migrate; do docker push -q "${PREFIX}qr-album-$i:$TAG"; done
           docker push -q "${PREFIX}qr-album-postgres:$PG_TAG"
+      # Browser source maps of the web image go to Sentry only. No token: one line and done; a failure is a warning.
+      - name: Source maps to Sentry
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          TAG: ${{ steps.v.outputs.tag }}
+          IMAGE_PREFIX: ${{ steps.v.outputs.prefix }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT_WEB: ${{ vars.SENTRY_PROJECT_WEB }}
+          SENTRY_URL: ${{ vars.SENTRY_URL }}
+        run: scripts/upload-sourcemaps.sh
 
   deploy:
     name: Roll out

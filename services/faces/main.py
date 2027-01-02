@@ -15,6 +15,8 @@ from report_limit import ReportLimit
 
 # The same shapes as sentryDsn() in packages/shared: any other value counts as empty.
 DSN = re.compile(r"https://[0-9a-f]{32}@o\d+\.ingest(\.[a-z]{2})?\.sentry\.io/\d+|http://[0-9a-f]{32}@(127\.0\.0\.1|localhost):\d{2,5}/\d+")
+# The image tag that runs, as RELEASE in packages/shared: any other value counts as none.
+RELEASE = re.compile(r"[0-9a-f]{12}")
 
 
 def scrub(event: dict) -> dict | None:
@@ -37,6 +39,7 @@ def scrub(event: dict) -> dict | None:
     sdk, runtime = event.get("sdk") or {}, (event.get("contexts") or {}).get("runtime") or {}
     return {
         **{k: event[k] for k in ("event_id", "timestamp", "platform", "level", "environment", "server_name") if k in event},
+        **({"release": event["release"]} if isinstance(event.get("release"), str) and RELEASE.fullmatch(event["release"]) else {}),
         "sdk": {k: sdk[k] for k in ("name", "version") if k in sdk},
         "contexts": {"runtime": {k: runtime[k] for k in ("name", "version") if k in runtime}},
         "exception": {"values": [exception(v) for v in values]},
@@ -51,11 +54,12 @@ def before_send(event: dict, _hint: dict) -> dict | None:
 
 
 if DSN.fullmatch(os.environ.get("SENTRY_DSN", "")):
+    release = os.environ.get("APP_RELEASE", "")
     try:
         # Request bodies are faces: they must never reach error reports.
         sentry_sdk.init(dsn=os.environ["SENTRY_DSN"], send_default_pii=False, max_request_body_size="never", include_local_variables=False,
                         max_breadcrumbs=0, auto_session_tracking=False, send_client_reports=False, traces_sample_rate=None,
-                        trace_propagation_targets=[], server_name="faces", debug=False, spotlight=False, before_send=before_send)
+                        trace_propagation_targets=[], server_name="faces", release=release if RELEASE.fullmatch(release) else None, debug=False, spotlight=False, before_send=before_send)
     except Exception:  # noqa: BLE001 - reporting must never keep face search from starting, and the error could hold the value
         pass
 

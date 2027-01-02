@@ -119,6 +119,10 @@ fi
 docker run --rm --pull never --entrypoint sh "${IMAGE_PREFIX}qr-album-migrate:$TAG" -ec '
   test -f /app/.env.example
   test -z "$(find /app -name node_modules -prune -o \( -name ".env*" ! -path /app/.env.example -o -name .releases -o -name ".incoming.*" \) -print -quit)"'
+# Source maps go to Sentry only (scripts/upload-sourcemaps.sh): the site serves neither a map nor a link to one.
+docker run --rm --pull never --entrypoint sh "${IMAGE_PREFIX}qr-album-web:$TAG" -ec '
+  test -z "$(find /app -name "*.map" -print -quit)"
+  ! grep -rqs "sourceMappingURL=" /app/apps/web/.next/static'
 step "legacy installation"
 earlier_tag=$(openssl rand -hex 6)
 legacy_tags=$legacy_tag
